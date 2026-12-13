@@ -1,11 +1,17 @@
 import { render } from 'preact';
-import { PianoSession } from '../piano/session';
-import { DemoTransport } from '../transport/demo';
+import { KeysApp } from '../app';
+import { detectHost } from '../host';
+import { updates } from '../update';
 import { App } from './App';
 import './style.css';
 
-render(<App session={new PianoSession(new DemoTransport())} />, document.getElementById('app')!);
+const host = detectHost();
+const app = new KeysApp(host.webMidi ? 'web-midi' : host.webBluetooth ? 'web-bluetooth' : 'demo');
 
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch((error) => console.warn('Offline mode unavailable', error));
-}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') app.leave();
+});
+window.addEventListener('pagehide', () => app.leave());
+
+render(<App app={app} />, document.getElementById('app')!);
+void updates.start();

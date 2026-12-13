@@ -1,6 +1,6 @@
 // Offline cache. A new version waits until every open page of the old one is gone:
-// this file must never call skipWaiting() on its own, so nothing changes during a gig.
-const CACHE = 'keys-__VERSION__';
+// skipWaiting() may only run after the user taps "Update", so nothing changes during a gig.
+const CACHE = 'keys-__CACHE__';
 const FILES = __FILES__;
 
 self.addEventListener('install', (event) => {
@@ -15,6 +15,10 @@ self.addEventListener('activate', (event) => {
       Promise.all(keys.filter((k) => k.startsWith('keys-') && k !== CACHE).map((k) => caches.delete(k))),
     ),
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data === 'apply-update') self.skipWaiting();
 });
 
 self.addEventListener('fetch', (event) => {

@@ -2,7 +2,9 @@
 
 A stage controller for the Roland FP-30 (the original, not the FP-30X), for iPhone and iPad.
 
-Status: **M0, foundations**. The core runs against a simulated piano. Nothing here has touched a real FP-30 yet.
+Status: **M1, connect and Lab**. Tested against a simulated piano only, until [HARDWARE_TESTS.md](HARDWARE_TESTS.md) has been run on a real FP-30.
+
+Live: https://jephinjose.github.io/keys/
 
 ## Commands
 
@@ -11,6 +13,7 @@ Status: **M0, foundations**. The core runs against a simulated piano. Nothing he
 | `npm install` | once |
 | `npm run dev` | development server |
 | `npm test` | unit tests |
+| `npm run deploy` | runs every check, then publishes `dist/` to the `gh-pages` branch |
 | `npm run check` | types, unit tests, build and browser tests (uses installed Chrome) |
 
 ## Layout
@@ -21,7 +24,9 @@ Status: **M0, foundations**. The core runs against a simulated piano. Nothing he
 | `src/transport/` | Web MIDI, Web Bluetooth and demo links behind one interface. |
 | `src/piano/` | Send queue, live state, and the session (handshake, watchdog, reconnect). |
 | `src/sim/` | The simulated FP-30. Its assumptions are listed at the top of the file. |
-| `src/ui/` | Placeholder page until M1. |
+| `src/lab/` | Timing tests and the MIDI log. |
+| `src/data/` | The GS sound list. |
+| `src/ui/` | Connect, Settings and Lab screens. |
 
 ## Licence and credits
 

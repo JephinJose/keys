@@ -42,6 +42,14 @@ export class WebBluetoothMidiTransport extends BaseTransport {
     this.options = { ...DEFAULTS, ...options };
   }
 
+  get packetGapMs(): number {
+    return this.options.packetGapMs;
+  }
+
+  set packetGapMs(ms: number) {
+    this.options.packetGapMs = ms;
+  }
+
   static get supported(): boolean {
     return browserBluetooth() !== null;
   }

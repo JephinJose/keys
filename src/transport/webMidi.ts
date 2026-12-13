@@ -1,5 +1,6 @@
 import type { Bytes } from '../protocol/bytes';
 import { MidiStreamParser } from '../protocol/midiStream';
+import { Listeners } from '../util/listeners';
 import { localStore, type KeyValueStore } from '../util/storage';
 import { BaseTransport } from './base';
 import { TransportError } from './types';
@@ -27,6 +28,9 @@ export class WebMidiTransport extends BaseTransport {
   readonly kind = 'web-midi';
   private access: MIDIAccess | null = null;
   private pair: PortPair | null = null;
+  private readonly portChanges = new Listeners<string[]>();
+  /** Fires with the current port names whenever a device appears or goes away. */
+  readonly onPortsChange = this.portChanges.add;
   private readonly parser = new MidiStreamParser(this.receive);
 
   constructor(
@@ -49,6 +53,15 @@ export class WebMidiTransport extends BaseTransport {
     return this.pairs().map((p) => p.name);
   }
 
+  get sysexEnabled(): boolean | null {
+    return this.access?.sysexEnabled ?? null;
+  }
+
+  /** True when connect() would find the piano without asking. */
+  get pianoVisible(): boolean {
+    return this.pick() !== null;
+  }
+
   /** Use this port from the next connect on. */
   choosePort(name: string): void {
     this.store.set(PORT_KEY, name);
@@ -58,7 +71,7 @@ export class WebMidiTransport extends BaseTransport {
     if (this.state === 'connected') return;
     this.setState('connecting');
     try {
-      const access = await this.openAccess();
+      await this.openAccess();
       const pair = this.pick();
       if (!pair) throw new TransportError('not-found', 'The piano is not in the list of MIDI devices.');
       // A disconnect() while we waited wins.
@@ -68,7 +81,6 @@ export class WebMidiTransport extends BaseTransport {
       pair.input.onmidimessage = (event) => {
         if (event.data) this.parser.push(event.data);
       };
-      access.onstatechange = () => this.checkPorts();
       this.store.set(PORT_KEY, pair.name);
       this.setState('connected');
     } catch (error) {
@@ -101,6 +113,10 @@ export class WebMidiTransport extends BaseTransport {
     if (access.sysexEnabled === false) {
       throw new TransportError('sysex-unavailable', 'This browser blocks the messages that control the piano.');
     }
+    access.onstatechange = () => {
+      this.checkPorts();
+      this.portChanges.emit(this.portNames());
+    };
     return (this.access = access);
   }
 

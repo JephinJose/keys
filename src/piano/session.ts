@@ -159,14 +159,21 @@ export class PianoSession {
     this.confirmIdentity?.();
   }
 
+  /** Send a question and wait for the first message that answers it. Resolves null on timeout. */
+  ask(question: Bytes, isAnswer: (msg: Bytes) => boolean, timeoutMs = PROBE_TIMEOUT_MS): Promise<Bytes | null> {
+    const answer = this.waitFor(isAnswer, timeoutMs);
+    void this.queue.send(question);
+    return answer;
+  }
+
   /** Ask the piano for data. Resolves null if it does not answer in time. */
   async read(address: number, size: number, timeoutMs = PROBE_TIMEOUT_MS): Promise<Bytes | null> {
-    const reply = this.waitFor((msg) => {
-      const m = parseRoland(msg);
-      return m?.type === 'dt1' && m.address === address && m.data.length === size;
+    // Area reads may come back shorter than asked for; single settings never do.
+    const enough = Math.min(size, MIN_AREA_REPLY);
+    const msg = await this.ask(buildRq1(address, size), (bytes) => {
+      const m = parseRoland(bytes);
+      return m?.type === 'dt1' && m.address === address && m.data.length >= enough;
     }, timeoutMs);
-    void this.queue.send(buildRq1(address, size));
-    const msg = await reply;
     const parsed = msg && parseRoland(msg);
     return parsed?.type === 'dt1' ? parsed.data : null;
   }

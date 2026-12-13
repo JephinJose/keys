@@ -24,6 +24,8 @@ export interface Transport {
   /** Complete MIDI messages. Returns an unsubscribe function. */
   onMessage(fn: (bytes: Bytes) => void): () => void;
   onStateChange(fn: (state: TransportState) => void): () => void;
+  /** Pause between the packets of one SysEx. Only on links where we do the packeting. */
+  packetGapMs?: number;
 }
 
 export type TransportErrorCode =

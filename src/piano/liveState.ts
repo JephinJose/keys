@@ -24,6 +24,11 @@ export class LiveState {
     return this.raw.get(address);
   }
 
+  /** Every byte heard so far, in address order. */
+  rawEntries(): [address: number, byte: number][] {
+    return [...this.raw].sort((a, b) => a[0] - b[0]);
+  }
+
   apply(address: number, data: Bytes): void {
     const touched = new Set<number>();
     for (let i = 0; i < data.length; i++) {

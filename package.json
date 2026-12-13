@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
+    "deploy": "sh scripts/deploy.sh",
     "check": "npm run typecheck && npm test && npm run build && npm run e2e"
   },
   "dependencies": {

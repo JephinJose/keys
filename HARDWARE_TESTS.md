@@ -1,0 +1,78 @@
+# Hardware checklist, M1
+
+Run this on the real FP-30. It takes about 20 minutes. Tick a box or write what happened instead.
+
+**When you finish each link, open Settings, Lab, Overview and tap Copy report.** Paste the reports back.
+Do this before closing or reloading Keys: the report is not saved.
+
+App: https://jephinjose.github.io/keys/
+Full screen in MIDIWeb: `midiweb://open-url?url=https%3A%2F%2Fjephinjose.github.io%2Fkeys%2F&fullscreen=1`
+
+If the piano ever stays silent, switch it off and on again.
+
+## Before you start
+
+- Close Roland's Piano Partner 2 completely (swipe it away).
+- Bluetooth: hold FUNCTION and press the lowest A (A0) to turn it on, then FUNCTION and the lowest B (B0) to choose MIDI.
+- Set the volume low. Some GS sounds are louder than the piano's own.
+
+## A. Connect
+
+| # | Do this | Expected | MIDIWeb Bluetooth | MIDIWeb USB | Bluefy |
+|---|---|---|---|---|---|
+| A1 | Open Keys | The connect screen appears | [ ] | [ ] | [ ] |
+| A2 | Tap Connect. In MIDIWeb, if the piano isn't found, tap "Connect piano over Bluetooth" and pick it | Ready, with the piano's current sound | [ ] | [ ] | [ ] |
+| A3 | Lab, Overview | SysEx: on. Identity ends in "(FP-30)" | [ ] | [ ] | [ ] |
+
+If the piano is missing but another device name is listed, tap that name and write it down here:
+
+## B. Live state
+
+Open Lab, Live state.
+
+| # | Do this on the piano | Expected | MIDIWeb Bluetooth | MIDIWeb USB | Bluefy |
+|---|---|---|---|---|---|
+| B1 | Change the tone | `tone` changes at once | [ ] | [ ] | [ ] |
+| B2 | Change the volume | `masterVolume` follows | [ ] | [ ] | [ ] |
+| B3 | Turn on Split, then Dual | `keyboardMode` follows | [ ] | [ ] | [ ] |
+| B4 | Change ambience, brilliance and key touch | Each row follows | [ ] | [ ] | [ ] |
+| B5 | Set transpose to +2, then back to 0 | +2 shows. 0 may not show: known quirk | [ ] | [ ] | [ ] |
+
+## C. Timing
+
+Don't play during these.
+
+| # | Do this | Expected | MIDIWeb Bluetooth | MIDIWeb USB | Bluefy |
+|---|---|---|---|---|---|
+| C1 | Timing, Measure round trip | Numbers and a verdict, nothing lost | [ ] | [ ] | [ ] |
+| C2 | Test send gaps | 18 of 18 on at least one row, no warning about your settings | [ ] | [ ] | [ ] |
+
+## D. Local Control and hidden sounds
+
+| # | Do this | Expected | MIDIWeb Bluetooth | MIDIWeb USB | Bluefy |
+|---|---|---|---|---|---|
+| D1 | Local Control, Start the test, keep playing | Silent for 8 seconds, then back | [ ] | [ ] | [ ] |
+| D2 | GS sounds, Wurly 200, play | You hear a Wurlitzer, and no piano under it | [ ] | [ ] | [ ] |
+| D3 | Play fast, use the pedal | No hanging notes. Note how the delay feels: | [ ] | [ ] | [ ] |
+| D4 | While a GS sound is on, go to the Home Screen | The piano plays its own sound again | [ ] | [ ] | [ ] |
+
+## E. Things that go wrong on stage
+
+| # | Do this | Expected | MIDIWeb Bluetooth | MIDIWeb USB | Bluefy |
+|---|---|---|---|---|---|
+| E1 | Switch the piano off, wait 10 seconds, switch it on | Keys returns to Ready without a tap. In MIDIWeb over Bluetooth, note it if you must pair again | [ ] | [ ] | [ ] |
+| E2 | Pull the cable and plug it back in | Reconnects by itself | n/a | [ ] | n/a |
+| E3 | Close Keys, turn on airplane mode, turn Bluetooth back on, open Keys | Keys opens and connects | [ ] | [ ] | [ ] |
+
+## F. One open question for presets
+
+Choose Dual on the piano with two tones from **different** groups. In Lab, Live state, check `tone` and `dualTone2`.
+
+- [ ] Both rows match the piano
+
+Two tones from the same group can't be chosen on the piano, and reports say it then shows the wrong one. M2 tests that.
+
+## G. Optional: unverified addresses
+
+Lab, Addresses. Tap Start fresh, change one thing on the piano (for example metronome volume), tap Read again,
+then Add to report. Useful ones: metronome volume, metronome tone, and headphones 3D ambience.

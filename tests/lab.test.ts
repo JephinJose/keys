@@ -1,0 +1,205 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { KeysApp } from '../src/app';
+import { GS_SOUNDS } from '../src/data/sounds';
+import { detectHost, midiWebLink } from '../src/host';
+import { roundTrip, summarize, tuneGap } from '../src/lab/timing';
+import { applyAndVerify } from '../src/piano/recall';
+import { toHex } from '../src/protocol/bytes';
+import type { FakeOptions } from '../src/sim/fakeFp30';
+import type { DemoTransport } from '../src/transport/demo';
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+const tick = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+const run = async <T>(p: Promise<T>, ms = 30_000): Promise<T> => {
+  await tick(ms);
+  return p;
+};
+
+const connected = async (options: Partial<FakeOptions> = {}) => {
+  const app = new KeysApp('demo', { get: () => null, set: () => {} });
+  const link = app.rig.transport as DemoTransport;
+  Object.assign(link.piano.options, options);
+  expect(await run(app.connect('demo'), 3000)).toBe(true);
+  return { app, link, piano: link.piano, ...app.rig };
+};
+const wurly = GS_SOUNDS.find((s) => s.name === 'Wurly 200')!;
+
+describe('sound list', () => {
+  it('has the documented sounds', () => {
+    expect(GS_SOUNDS).toHaveLength(357);
+    expect(GS_SOUNDS.filter((s) => s.set === 'Drums')).toHaveLength(9);
+    expect(wurly).toMatchObject({ pc: 5, msb: 25, lsb: 64, set: 'Roland' });
+    expect(GS_SOUNDS.find((s) => s.name === 'E. Piano 3')).toMatchObject({ pc: 5, msb: 24, lsb: 65 });
+  });
+});
+
+describe('apply and verify', () => {
+  it('confirms settings by reading them back', async () => {
+    const { session, piano } = await connected();
+    const values = { keyboardMode: 1, transpose: -2, splitLeftTone: { category: 1, index: 0 }, masterTuning: 441.5 };
+    expect(await run(applyAndVerify(session, values))).toMatchObject({ failed: [], attempts: 1 });
+    expect(piano.get('transpose')).toBe(-2);
+    expect(piano.violations).toEqual([]);
+  });
+
+  it('retries what did not arrive and names what never does', async () => {
+    const { session, piano } = await connected();
+    const receive = piano.receive.bind(piano);
+    let dropped = 0;
+    piano.receive = (b) => {
+      const brilliance = b[7] === 0x12 && b[11] === 0x1c;
+      const ambience = b[7] === 0x12 && b[11] === 0x1a;
+      if (brilliance || (ambience && dropped++ === 0)) return;
+      receive(b);
+    };
+    const result = await run(applyAndVerify(session, { ambience: 4, brilliance: 1 }));
+    expect(result).toMatchObject({ failed: ['brilliance'], attempts: 3 });
+    expect(piano.get('ambience')).toBe(4);
+  });
+
+  it('a silent piano is never reported as applied, even if the old value matches', async () => {
+    const { session, piano } = await connected();
+    piano.silent = true;
+    expect((await run(applyAndVerify(session, { ambience: 2 }))).failed).toEqual(['ambience']);
+  });
+});
+
+describe('keys guard', () => {
+  const ways: [string, (c: Awaited<ReturnType<typeof connected>>) => unknown][] = [
+    ['release', ({ guard }) => guard.release()],
+    ['page hidden or closed', ({ app }) => app.leave()],
+    ['disconnect', ({ app }) => app.disconnect()],
+    ['switching to another link', ({ app }) => app.use('web-midi')],
+    ['piano stops answering', async ({ piano }) => { piano.silent = true; await tick(8000); }],
+    ['link drops and comes back', ({ link }) => link.drop()],
+  ];
+  it.each(ways)('gives the keys back on: %s', async (_name, exit) => {
+    const c = await connected();
+    expect(c.guard.take(() => {})).toBe(true);
+    await tick(10);
+    expect(c.piano.localControl).toBe(false);
+    void exit(c);
+    await tick(9000);
+    expect(c.piano.localControl).toBe(true);
+    expect(c.guard.active).toBe(false);
+  });
+
+  it('refuses when not connected', () => {
+    const app = new KeysApp('demo', { get: () => null, set: () => {} });
+    expect(app.rig.guard.take(() => {})).toBe(false);
+  });
+});
+
+describe('sound audition', () => {
+  it('selects the sound and plays the keys through it', async () => {
+    const { audition, piano } = await connected();
+    expect(audition.play(wurly)).toBe(true);
+    expect(piano.received.slice(-4).map(toHex)).toEqual(['B0 7A 00', 'B0 00 19', 'B0 20 40', 'C0 04']);
+    piano.keyDown(60);
+    piano.keyDown(64);
+    await tick(10);
+    expect([...piano.gsNotes]).toEqual(['1:60', '1:64']);
+    piano.keyUp(60);
+    await tick(10);
+    expect([...piano.gsNotes]).toEqual(['1:64']);
+  });
+
+  it.each([
+    ['stop', (c: any) => c.audition.stop()],
+    ['disconnect', (c: any) => c.app.disconnect()],
+    ['link drops and comes back', (c: any) => c.link.drop()],
+  ])('leaves no note or pedal hanging on: %s', async (_name, exit) => {
+    const c = await connected();
+    c.audition.play(wurly);
+    c.piano.pedal(true);
+    c.piano.keyDown(60);
+    await tick(10);
+    expect(c.piano.gsNotes.size).toBe(1);
+    expect(c.piano.gsSustain.size).toBe(1);
+    exit(c);
+    await tick(3000);
+    expect(c.piano.gsNotes.size).toBe(0);
+    expect(c.piano.gsSustain.size).toBe(0);
+    expect(c.piano.localControl).toBe(true);
+    expect(c.audition.current).toBeNull();
+  });
+
+  it('forwards nothing when no sound is chosen', async () => {
+    const { piano } = await connected();
+    const count = piano.received.length;
+    piano.keyDown(60);
+    await tick(10);
+    expect(piano.received).toHaveLength(count);
+  });
+});
+
+describe('timing tests', () => {
+  it('computes the statistics', () => {
+    const s = summarize(Array.from({ length: 100 }, (_, i) => i + 1), 2);
+    expect(s).toEqual({ count: 102, lost: 2, median: 50, p95: 95, worst: 100 });
+    expect(summarize([], 3).median).toBeNaN();
+  });
+
+  it('gives a verdict', async () => {
+    const fast = await connected({ latencyMs: [5, 8] });
+    const good = await run(roundTrip(fast.session));
+    expect(good.ok).toBe(true);
+    expect(good.short.count).toBe(50);
+    const slow = await connected({ latencyMs: [20, 45] });
+    expect((await run(roundTrip(slow.session))).verdict).toBe('Use a USB cable for hidden sounds.');
+  });
+
+  it('gap test tries all gaps and puts everything back', async () => {
+    const { session, piano } = await connected();
+    piano.panelSet('splitBalance', -7);
+    await tick(50);
+    const report = await run(tuneGap(session));
+    expect(report.results.map((r) => [r.gapMs, r.confirmed])).toEqual([[10, 18], [20, 18], [30, 18], [50, 18]]);
+    expect(report).toMatchObject({ restored: true, best: 10 });
+    expect(piano.get('splitBalance')).toBe(-7);
+    expect(piano.get('ambience')).toBe(2);
+    expect(piano.get('masterVolume')).toBe(50);
+    expect(session.queue.gapMs).toBe(30);
+    expect(piano.violations).toEqual([]);
+  });
+
+  it('gap test finds the speed a slow piano needs', async () => {
+    const { session, piano } = await connected();
+    const receive = piano.receive.bind(piano);
+    let last = -Infinity;
+    piano.receive = (b) => {
+      const tooSoon = b[7] === 0x12 && performance.now() - last < 25;
+      if (b[7] === 0x12) last = performance.now();
+      if (!tooSoon) receive(b);
+    };
+    const report = await run(tuneGap(session));
+    expect(report).toMatchObject({ best: 30, restored: true });
+    expect(report.results[0].failed.length).toBeGreaterThan(0);
+  });
+});
+
+describe('host detection', () => {
+  const win = (navigator: object, extra = {}) => ({ navigator, ...extra }) as unknown as Window;
+  const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)';
+  const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)';
+  const midi = { requestMIDIAccess: () => {} };
+  it.each([
+    ['midiweb', win({ userAgent: iphone, maxTouchPoints: 5, ...midi }, { midiweb: {} })],
+    ['midiweb', win({ userAgent: mac, maxTouchPoints: 5, ...midi })],
+    ['bluefy', win({ userAgent: iphone, maxTouchPoints: 5, bluetooth: { setScreenDimEnabled() {} } })],
+    ['ios-unsupported', win({ userAgent: mac, maxTouchPoints: 5 })],
+    ['browser', win({ userAgent: mac, maxTouchPoints: 0, ...midi, bluetooth: {} })],
+    ['unsupported', win({ userAgent: mac, maxTouchPoints: 0 })],
+  ])('%s', (kind, w) => expect(detectHost(w).kind).toBe(kind));
+
+  it('builds the MIDIWeb link', () =>
+    expect(midiWebLink('https://a.io/keys/')).toBe('midiweb://open-url?url=https%3A%2F%2Fa.io%2Fkeys%2F&fullscreen=1'));
+});
+
