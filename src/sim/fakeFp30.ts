@@ -1,0 +1,196 @@
+import type { Bytes } from '../protocol/bytes';
+import { CC, controlChange, noteOff, noteOn } from '../protocol/channel';
+import { FP30_IDENTITY, IDENTITY_REQUEST } from '../protocol/identity';
+import { PARAM_NAMES, PARAMS, decodeParam, encodeParam, paramDef, type ParamName, type ParamValue } from '../protocol/params';
+import { addressAdd, buildDt1, parseRoland } from '../protocol/sysex';
+import { sameBytes } from '../protocol/bytes';
+
+export interface FakeOptions {
+  /** Random reply delay, [min, max] in ms. */
+  latencyMs: [number, number];
+  /** Share of replies that get lost, 0..1. */
+  dropRate: number;
+  /** Seed for delays and drops, so failures can be replayed. */
+  seed: number;
+  identity: Bytes;
+}
+
+const DEFAULT_STATE: { [N in ParamName]?: ParamValue<N> } = {
+  transpose: 0, metronomeTempo: 120, metronomeOn: 0, speakerMode: 1,
+  keyboardMode: 0, splitPoint: 53, splitLeftShift: 0, splitBalance: 0, dualTone2Shift: 0, dualBalance: 0, twinMode: 0,
+  tone: { category: 0, index: 0 }, splitLeftTone: { category: 2, index: 18 }, dualTone2: { category: 2, index: 0 },
+  masterVolume: 50, masterTuning: 440, ambience: 2, brilliance: 0, keyTouch: 3, metronomeBeat: 3,
+};
+
+/** Writes to these show up at the address the value is read from. */
+const READ_AS: Partial<Record<ParamName, ParamName>> = {
+  transposeWrite: 'transpose',
+  metronomeTempoWrite: 'metronomeTempo',
+};
+
+/**
+ * A simulated FP-30, built from the address map and from what fp30remote documents.
+ *
+ * Assumptions not confirmed on hardware:
+ *  - writes from the app are not echoed back as notifications
+ *  - out-of-range and unknown writes are ignored
+ *  - a read past the end of the known data is padded with zeros
+ *  - losing the link does not change remote control, notifications or Local Control
+ */
+export class FakeFP30 {
+  readonly options: FakeOptions;
+  onSend: (bytes: Bytes) => void = () => {};
+
+  localControl = true;
+  remoteEnabled = false;
+  pushEnabled = false;
+  /** Set to true to simulate a piano that is connected but not answering. */
+  silent = false;
+  /** Every message received, for assertions. */
+  readonly received: Bytes[] = [];
+  /** Messages a correct app would never send. Tests expect this to stay empty. */
+  readonly violations: string[] = [];
+  /** Notes sounding in the GS engine, as "channel:note". */
+  readonly gsNotes = new Set<string>();
+  readonly gsSustain = new Set<number>();
+
+  private memory = new Map<number, number>();
+  private random: () => number;
+  private lastDelivery = 0;
+
+  constructor(options: Partial<FakeOptions> = {}) {
+    this.options = { latencyMs: [2, 2], dropRate: 0, seed: 1, identity: FP30_IDENTITY, ...options };
+    this.random = mulberry32(this.options.seed);
+    this.loadDefaults();
+  }
+
+  get<N extends ParamName>(name: N): ParamValue<N> {
+    const { address, length } = paramDef(name);
+    return decodeParam(name, this.read(address, length));
+  }
+
+  /** Change a setting on the piano's own panel. */
+  panelSet<N extends ParamName>(name: N, value: ParamValue<N>): void {
+    this.store(name, encodeParam(name, value));
+    // Real firmware quirk: going back to transpose 0 is not reported.
+    if (name === 'transpose' && value === 0) return;
+    if (this.pushEnabled) this.reply(buildDt1(paramDef(name).address, encodeParam(name, value)));
+  }
+
+  keyDown(note: number, velocity = 80): void {
+    this.reply(noteOn(1, note, velocity));
+  }
+
+  keyUp(note: number): void {
+    this.reply(noteOff(1, note));
+  }
+
+  pedal(down: boolean): void {
+    this.reply(controlChange(1, CC.sustain, down ? 127 : 0));
+  }
+
+  /** Switch the piano off and on again. */
+  powerCycle(): void {
+    this.localControl = true;
+    this.remoteEnabled = false;
+    this.pushEnabled = false;
+    this.gsNotes.clear();
+    this.gsSustain.clear();
+    this.loadDefaults();
+  }
+
+  receive(bytes: Bytes): void {
+    this.received.push(bytes.slice());
+    if (bytes[0] !== 0xf0) return this.channelMessage(bytes);
+    if (bytes[bytes.length - 1] !== 0xf7 || bytes.subarray(1, -1).some((b) => b > 0x7f)) {
+      this.violations.push('Broken SysEx');
+      return;
+    }
+    if (sameBytes(bytes, IDENTITY_REQUEST)) return this.answer(this.options.identity);
+    if (bytes[1] === 0x41 && bytes[3] === 0x42) return; // GS effects: accepted, not modelled
+    const msg = parseRoland(bytes);
+    if (!msg) this.violations.push('Unknown SysEx');
+    else if (msg.type === 'rq1') this.answer(buildDt1(msg.address, this.read(msg.address, msg.size)));
+    else this.write(msg.address, msg.data);
+  }
+
+  private write(address: number, data: Bytes): void {
+    const name = PARAM_NAMES.find((n) => PARAMS[n].address === address);
+    const def = name && paramDef(name);
+    const where = `0x${address.toString(16).padStart(8, '0')}`;
+    if (!name || !def || def.access === 'r' || data.length !== def.length) {
+      this.violations.push(`Bad write to ${where}`);
+      return;
+    }
+    try {
+      encodeParam(name, decodeParam(name, data));
+    } catch {
+      this.violations.push(`Out of range write to ${where}`);
+      return;
+    }
+    if (name === 'remoteControl') this.remoteEnabled = data[0] === 1;
+    else if (name === 'pushNotifications') this.pushEnabled = data[1] === 1;
+    else if (!this.remoteEnabled) return; // documented: settings are ignored until remote control is on
+    else if (name === 'metronomeToggle') this.store('metronomeOn', [this.get('metronomeOn') ? 0 : 1]);
+    else this.store(READ_AS[name] ?? name, data);
+  }
+
+  private channelMessage(bytes: Bytes): void {
+    const channel = (bytes[0] & 0x0f) + 1;
+    const kind = bytes[0] & 0xf0;
+    const key = `${channel}:${bytes[1]}`;
+    if (kind === 0x90 && bytes[2] > 0) this.gsNotes.add(key);
+    else if (kind === 0x80 || kind === 0x90) this.gsNotes.delete(key);
+    else if (kind === 0xb0) {
+      const [, controller, value] = bytes;
+      if (controller === CC.localControl) this.localControl = value >= 64;
+      if (controller === CC.sustain) {
+        if (value >= 64) this.gsSustain.add(channel);
+        else this.gsSustain.delete(channel);
+      }
+      if (controller === CC.resetControllers) this.gsSustain.delete(channel);
+      if (controller === CC.allNotesOff || controller === CC.allSoundOff) {
+        for (const k of [...this.gsNotes]) if (k.startsWith(`${channel}:`)) this.gsNotes.delete(k);
+      }
+    }
+  }
+
+  private answer(bytes: Bytes): void {
+    if (this.random() >= this.options.dropRate) this.reply(bytes);
+  }
+
+  private reply(bytes: Bytes): void {
+    if (this.silent) return;
+    const [min, max] = this.options.latencyMs;
+    // Delays vary but messages never overtake each other.
+    const now = performance.now();
+    this.lastDelivery = Math.max(this.lastDelivery, now + min + this.random() * (max - min));
+    setTimeout(() => this.onSend(bytes), this.lastDelivery - now);
+  }
+
+  private loadDefaults(): void {
+    this.memory.clear();
+    for (const name of PARAM_NAMES) {
+      const value = DEFAULT_STATE[name];
+      if (value !== undefined) this.store(name, encodeParam(name, value as never));
+    }
+  }
+
+  private store(name: ParamName, data: ArrayLike<number>): void {
+    for (let i = 0; i < data.length; i++) this.memory.set(addressAdd(paramDef(name).address, i), data[i]);
+  }
+
+  private read(address: number, size: number): Bytes {
+    return Uint8Array.from({ length: size }, (_, i) => this.memory.get(addressAdd(address, i)) ?? 0);
+  }
+}
+
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
