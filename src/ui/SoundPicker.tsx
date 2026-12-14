@@ -1,65 +1,32 @@
-import { useState } from 'preact/hooks';
-import { findSound, searchSounds, soundKey } from '../presets/expanded';
-import type { LibraryStore } from '../store/libraryStore';
-import { useChanges } from './hooks';
-import { Picker } from './Picker';
+import { useEffect } from 'preact/hooks';
+import type { KeysApp } from '../app';
+import { SoundList, type SoundChoice } from './SoundList';
 
-const FILTERS: [label: string, categories: string[]][] = [
-  ['Piano', ['Piano']], ['E-piano', ['E. Piano']], ['Organ', ['Organ']], ['Strings', ['Strings']],
-  ['Pads', ['Pad', 'Choir', 'Voice']], ['Bass', ['Bass']],
-];
-const FAVORITES = '★';
-const ALL = 'All';
-
-/** The hidden sounds, sorted by instrument. */
-export function SoundPicker({ library, selected, live, pick, close }: {
-  library: LibraryStore;
-  selected: string;
+/** Covers the editor, so the place in the form is still there afterwards. */
+export function SoundPicker({ app, selected, live, builtIn, pick, leave, close }: {
+  app: KeysApp;
+  selected: SoundChoice | null;
+  /** The preset is playing, so a tap can be heard at once. */
   live: boolean;
-  pick: (sound: string) => void;
+  builtIn?: boolean;
+  pick: (choice: SoundChoice) => void;
+  /** Offered where a preset may keep whatever sound the piano has. */
+  leave?: () => void;
   close: () => void;
 }) {
-  useChanges(library.onChange);
-  const [filter, setFilter] = useState<string>(() =>
-    FILTERS.find(([, c]) => c.includes(findSound(selected)?.category ?? ''))?.[0] ?? ALL);
-  const [query, setQuery] = useState('');
-  const favorites = library.library.favoriteSounds;
-  const categories = FILTERS.find(([label]) => label === filter)?.[1];
-  // A search looks everywhere, except when looking through favourites.
-  const sounds = searchSounds(query, (s) => {
-    if (filter === FAVORITES) return favorites.includes(soundKey(s));
-    return query.trim() !== '' || !categories || categories.includes(s.category);
-  });
-
+  useEffect(() => {
+    const before = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = before; };
+  }, []);
   return (
-    <Picker live={live} close={close} top={(
-      <>
-        <div class="row">
-          {[...FILTERS.map(([label]) => label), ALL, FAVORITES].map((label) => (
-            <button type="button" key={label} aria-pressed={label === filter} aria-label={label === FAVORITES ? 'Favourite sounds' : label}
-              onClick={() => { setFilter(label); setQuery(''); }}>{label}</button>
-          ))}
-        </div>
-        <input type="search" placeholder="Search all sounds" aria-label="Search sounds" value={query}
-          onInput={(e) => setQuery(e.currentTarget.value)} />
-      </>
-    )}>
-      <ul class="sounds">
-        {sounds.map((s) => {
-          const key = soundKey(s);
-          const favorite = favorites.includes(key);
-          return (
-            <li key={key}>
-              <button type="button" aria-pressed={key === selected} onClick={() => pick(key)}>
-                <span>{s.name}</span><small>{s.category}</small>
-              </button>
-              <button type="button" class="star" aria-pressed={favorite} aria-label={`Favourite ${s.name}`}
-                onClick={() => library.toggleFavoriteSound(key)}>{favorite ? '★' : '☆'}</button>
-            </li>
-          );
-        })}
-      </ul>
-      {sounds.length === 0 && <p>{filter === FAVORITES && !query ? 'Tap ☆ next to a sound to keep it here.' : 'No sounds match.'}</p>}
-    </Picker>
+    <div class="picker" role="dialog" aria-label="Choose a sound">
+      <div class="picker-top">
+        <p class="hint">{live ? 'Tap a sound and play the piano.' : 'To hear sounds while you choose, connect the piano and tap Hear it.'}</p>
+        <button type="button" class="small" onClick={close}>Done</button>
+      </div>
+      <SoundList app={app} selected={selected} builtIn={builtIn} pick={pick} />
+      {leave && <button type="button" class="plain" aria-pressed={!selected} onClick={leave}>Leave the sound as is</button>}
+    </div>
   );
 }

@@ -118,12 +118,12 @@ The Lab report now lists your last 20 recalls with times, so one report at the e
 
 ## J. Stage (M3)
 
-Make at least four presets that sound clearly different. Tap the first one, then Stage view.
+Make at least four presets that sound clearly different. Tap the first one, then Stage.
 
 | # | Do this | Expected | Mac USB | MIDIWeb Bluetooth | MIDIWeb USB | Bluefy |
 |---|---|---|---|---|---|---|
 | J1 | Tap Next through all the presets | Each song turns green, and it sounds right | [ ] | [ ] | [ ] | [ ] |
-| J2 | Look at the top left | Ready, with USB or BT. Write it down if it says MIDI | [ ] | [ ] | [ ] | [ ] |
+| J2 | Look at the top left | Ready, with USB or Bluetooth. Write it down if it says MIDI | [ ] | [ ] | [ ] | [ ] |
 | J3 | Step with your page-turner pedal, next and back | One step per press. If nothing happens in MIDIWeb, turn off Musical Typing | [ ] | [ ] | [ ] | [ ] |
 | J4 | Leave the device alone for 10 minutes in Stage view | The screen stays on, or Keys shows the Auto-Lock tip | n/a | [ ] | [ ] | [ ] |
 | J5 | Reload or force-close Keys in the middle of the list, then open it | Same song, reconnects, and the sound does not change. Write it down if it needs a tap | [ ] | [ ] | [ ] | [ ] |
@@ -136,7 +136,7 @@ Make at least four presets that sound clearly different. Tap the first one, then
 ## K. Hidden sounds (M4)
 
 Use a USB cable first. Repeat over Bluetooth only if Lab, Timing says the link is fast enough.
-New, Electric piano. It plays straight away.
+New, then pick Wurly 200 (E-piano, with the USB sign). It plays straight away.
 
 | # | Do this | Expected | Mac USB | MIDIWeb Bluetooth | MIDIWeb USB | Bluefy |
 |---|---|---|---|---|---|---|
@@ -174,8 +174,28 @@ then Add to report. Useful ones: metronome volume, metronome tone, and headphone
 | # | Do this | You should see or hear | USB Mac | USB iOS | Bluetooth iOS |
 |---|---|---|---|---|---|
 | M1 | Add starter sounds, then tap all eight pads | Each pad lights up and sounds like its name | [ ] | [ ] | [ ] |
-| M2 | Tap + under Organ. Play softly, then hard | The same loudness both ways | [ ] | [ ] | [ ] |
-| M3 | Hold a chord on that organ and tap Rotary | The speaker speeds up and slows down, and the chord keeps sounding. Write down if the change is sudden | [ ] | [ ] | [ ] |
+| M2 | Tap + under Organ and pick Full Stops. Play softly, then hard | The same loudness both ways | [ ] | [ ] | [ ] |
+| M3 | Hold a chord on that organ and tap "Rotary: slow" (tap Rotary first) | The speaker speeds up and slows down, and the chord keeps sounding. Write down if the change is sudden | [ ] | [ ] | [ ] |
 | M4 | Edit a piano preset and tap Transpose and Ambience while you play | You hear each change at once. Write down any gap or click | [ ] | [ ] | [ ] |
 | M5 | Edit, Split, then slide your finger along the drawn keyboard | The split ends where you let go | [ ] | [ ] | [ ] |
 | M6 | Tap a piano pad, then an organ pad, several times | The right sound every time, and no key stays silent | [ ] | [ ] | [ ] |
+
+## N. The dashboard (transpose, tone and live keys)
+
+| # | Do this | You should see or hear | USB Mac | USB iOS | Bluetooth iOS |
+|---|---|---|---|---|---|
+| N1 | Look at the top left after connecting with a cable | "Ready (USB)". Write down what it says if not, and the name under Settings | [ ] | [ ] | n/a |
+| N2 | Connect over Bluetooth and open New | Sounds with the USB sign are grey | n/a | n/a | [ ] |
+| N3 | Play with transpose at 0, on a normal and on a hidden preset | Exactly the keys you press light up | [ ] | [ ] | [ ] |
+| N4 | The same with transpose at +3 | The same keys light up. Write down if they are 3 keys off | [ ] | [ ] | [ ] |
+| N5 | Set transpose to +2 in Keys, then tap several normal and hidden presets | All sound 2 higher, and it stays at +2 | [ ] | [ ] | [ ] |
+| N6 | Set transpose back to 0 on the piano itself, wait a few seconds | Keys shows 0 too | [ ] | [ ] | [ ] |
+| N7 | Switch the piano off and on with transpose at +2 and a preset chosen | It comes back at +2 | [ ] | [ ] | [ ] |
+| N8 | Move the volume slider on a normal preset, then on a hidden one | **Write down if hidden sounds follow it** | [ ] | [ ] | [ ] |
+| N9 | Tap Rotary on a built-in organ, then Off | It changes to the closest hidden organ and back. Write down how close they sound | [ ] | [ ] | [ ] |
+| N10 | On a piano, tap Brilliance + past the end and try each suggestion, then the same with − | Each is brighter (or mellower) than the one before. Write down any in the wrong place | [ ] | [ ] | [ ] |
+| N11 | On a hidden sound: brightness, then Low, Middle and High all the way both ways | Each is audible. Write down which sounds ignore brightness | [ ] | [ ] | [ ] |
+| N12 | Attack and Release on strings, Reverb length on a piano | Each is audible | [ ] | [ ] | [ ] |
+| N13 | Temperament: Meantone in C, play C major, then F♯ major | C is sweet, F♯ is sour | [ ] | [ ] | [ ] |
+| N14 | After N11 to N13, tap a normal preset | No trace of the equalizer or the temperament | [ ] | [ ] | [ ] |
+| N15 | Edit a piano, choose "Split, two on the right", play both hands | Two sounds on the right, another on the left | [ ] | [ ] | [ ] |

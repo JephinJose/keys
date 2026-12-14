@@ -1,7 +1,7 @@
 import { findSound, sanitizeExpanded } from '../presets/expanded';
 import { COLORS, newId, sanitizeValues, type Preset, type PresetColor } from '../presets/preset';
 
-export const SCHEMA = 3;
+export const SCHEMA = 4;
 export const MAX_FAVORITES = 12;
 
 export interface SetlistItem {
@@ -40,6 +40,14 @@ export class LibraryFormatError extends Error {}
 const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {
   1: (old) => ({ ...old, schema: 2, setlists: [], currentSetlistId: null, favorites: [] }),
   2: (old) => ({ ...old, schema: 3, favoriteSounds: [] }),
+  // Transpose became a setting of the whole keyboard. A saved 0 only meant that nobody had touched it.
+  3: (old) => ({ ...old, schema: 4, presets: (old.presets as unknown[]).map(withoutPlainTranspose) }),
+};
+
+const withoutPlainTranspose = (raw: unknown): unknown => {
+  if (!isObject(raw) || !isObject(raw.values) || raw.values.transpose !== 0) return raw;
+  const { transpose: _, ...values } = raw.values;
+  return { ...raw, values };
 };
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);

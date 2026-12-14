@@ -29,6 +29,8 @@ const SIGNED: ParamName[] = [
 ];
 const NOTES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 
+export const signed = (n: number): string => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
+export const NOTE_NAMES: readonly string[] = NOTES;
 export const noteName = (note: number): string => `${NOTES[note % 12]}${Math.floor(note / 12) - 1}`;
 
 export function formatValue(name: ParamName, value: number | Tone | undefined): string {
@@ -71,6 +73,18 @@ export const splitOf = ({ values, expanded }: Pick<Preset, 'values' | 'expanded'
   if (expanded) return expanded.split;
   return values.keyboardMode === MODE.split ? values.splitPoint ?? DEFAULT_SPLIT : null;
 };
+
+const tones = (...list: (Tone | undefined)[]): string[] => list.flatMap((t) => (t ? [toneName(t)] : []));
+
+/** The sounds under each hand, for a quick look. `left` is null when there is no split. */
+export function handsOf({ values, expanded }: { values: PianoValues | Preset['values']; expanded: ExpandedSetup | null }): { left: string[] | null; right: string[] } {
+  if (expanded) {
+    const names = (layers: ExpandedSetup['right']) => layers.map((l) => soundName(l.sound));
+    return { left: expanded.split === null ? null : names(expanded.left), right: names(expanded.right) };
+  }
+  if (values.keyboardMode === MODE.split) return { left: tones(values.splitLeftTone), right: tones(values.tone) };
+  return { left: null, right: tones(values.tone, values.keyboardMode === MODE.dual ? values.dualTone2 : undefined) };
+}
 
 /** One line in plain words, such as "Split: Accordion | Strings 1, ambience 2". */
 export function summarize(preset: Pick<Preset, 'values' | 'expanded'>): string {

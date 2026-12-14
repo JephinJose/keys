@@ -1,0 +1,131 @@
+import { expect, type Page } from '@playwright/test';
+import { button, lit, nav, newSound, noSidewaysScroll, pad, startDemo, test, toMain } from './helpers';
+
+const transpose = (page: Page) => page.getByRole('group', { name: 'Transpose' }).locator('output');
+const toLab = async (page: Page) => {
+  await nav(page, 'Settings');
+  await button(page, 'Open Lab').click();
+};
+async function starters(page: Page) {
+  await startDemo(page);
+  await button(page, 'Add starter sounds').click();
+}
+
+test('every sound in one list, and the USB ones are grey without a cable', async ({ page }) => {
+  await page.goto('/');
+  await nav(page, 'New');
+  await button(page, 'Organ').click();
+  await expect(button(page, 'Jazz Organ 1 Built in')).toBeEnabled();
+  await expect(button(page, /^Full Stops/)).toBeDisabled();
+  await button(page, 'Jazz Organ 1 Built in').click();
+  await expect(button(page, /^Split, two on the right/)).toBeDisabled();
+  await startDemo(page);
+  await nav(page, 'New');
+  await button(page, 'Organ').click();
+  await expect(button(page, /^Full Stops/)).toBeEnabled();
+});
+
+test('the keys that are down light up, in the colour of their side', async ({ page }, info) => {
+  await startDemo(page);
+  await newSound(page, 'Grand Piano 2');
+  await button(page, 'Split').click();
+  await toLab(page);
+  await button(page, 'Hold a chord').click();
+  await toMain(page);
+  await lit(page, 'Grand Piano 2');
+  await expect(page.locator('.keyboard .right[data-down]')).toHaveCount(3);
+  await expect(page.locator('.keyboard .left[data-down]')).toHaveCount(1);
+  await page.screenshot({ path: info.outputPath('keys.png') });
+  await nav(page, 'Stage');
+  await expect(page.locator('.stage .keyboard [data-down]')).toHaveCount(4);
+  await page.screenshot({ path: info.outputPath('stage-keys.png') });
+});
+
+test('transpose stays when the preset changes, unless a preset has its own', async ({ page }) => {
+  await starters(page);
+  await pad(page, 'Grand Piano 1').click();
+  await button(page, 'Transpose up').click();
+  await button(page, 'Transpose up').click();
+  const shared = '+2';
+  await expect(transpose(page)).toHaveText(shared);
+  await pad(page, 'Jazz Organ 1').click();
+  await lit(page, 'Jazz Organ 1');
+  await expect(transpose(page)).toHaveText(shared);
+  await button(page, 'Edit').click();
+  await page.getByLabel('Only for this preset').check();
+  await button(page, 'Transpose down').click();
+  await toMain(page);
+  await expect(transpose(page)).not.toHaveText(shared);
+  await expect(page.getByRole('group', { name: 'Transpose' })).toContainText('this preset');
+  await pad(page, 'Grand Piano 1').click();
+  await lit(page, 'Grand Piano 1');
+  await expect(transpose(page)).toHaveText(shared);
+});
+
+test('volume and transpose are on the playing screens', async ({ page }) => {
+  await starters(page);
+  await pad(page, 'Grand Piano 1').click();
+  await page.getByLabel('Volume', { exact: true }).fill('35');
+  await nav(page, 'Stage');
+  await expect(page.getByLabel('Volume', { exact: true })).toHaveValue('35');
+  await button(page, 'Transpose up').click();
+  await expect(page.getByText('✓ On the piano')).toBeVisible();
+});
+
+test('effects at a tap, then kept or dropped', async ({ page }, info) => {
+  await starters(page);
+  await pad(page, 'Jazz Organ 1').click();
+  await lit(page, 'Jazz Organ 1');
+  const effects = page.getByRole('group', { name: 'Effects' });
+  await effects.getByRole('button', { name: 'Rotary', exact: true }).click();
+  await expect(page.getByText('✓ Playing')).toBeVisible();
+  await button(page, 'Rotary: slow').click();
+  await expect(button(page, 'Rotary: fast')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('effects.png') });
+  await noSidewaysScroll(page);
+  await button(page, 'Reset').click();
+  await expect(page.getByText('✓ On the piano')).toBeVisible();
+  await effects.getByRole('button', { name: 'Phaser', exact: true }).click();
+  await button(page, 'Keep').click();
+  await pad(page, 'Grand Piano 1').click();
+  await lit(page, 'Grand Piano 1');
+  await pad(page, 'Jazz Organ 1').click();
+  await expect(effects.getByRole('button', { name: 'Phaser', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await nav(page, 'Stage');
+  await effects.getByRole('button', { name: 'No effect', exact: true }).click();
+  await expect(page.getByText('✓ Playing')).toBeVisible();
+});
+
+test('past the end of brilliance come brighter pianos', async ({ page }, info) => {
+  await starters(page);
+  await pad(page, 'Grand Piano 2').click();
+  await lit(page, 'Grand Piano 2');
+  await button(page, 'Brilliance up').click();
+  const ideas = page.getByRole('dialog', { name: 'A brighter piano' });
+  await expect(ideas).toBeVisible();
+  await page.screenshot({ path: info.outputPath('brighter.png') });
+  await ideas.getByRole('button', { name: 'Rock Piano' }).click();
+  await expect(ideas).toBeHidden();
+  await expect(page.getByText('✓ Playing')).toBeVisible();
+  await expect(page.locator('.hand.right')).toHaveText('Rock Piano');
+});
+
+test('two sounds on the right with another on the left', async ({ page }, info) => {
+  await starters(page);
+  await pad(page, 'Grand Piano 1').click();
+  await button(page, 'Edit').click();
+  await button(page, /^Split, two on the right/).click();
+  await expect(page.getByText('✓ Playing')).toBeVisible();
+  await expect(page.locator('.layer')).toHaveCount(3);
+  await page.getByLabel('Tuning', { exact: true }).selectOption('werckmeister');
+  await page.getByLabel('In the key of').selectOption({ label: 'D' });
+  await page.getByLabel('Low', { exact: true }).fill('4');
+  await page.screenshot({ path: info.outputPath('editor.png'), fullPage: true });
+  await noSidewaysScroll(page);
+  await page.reload();
+  await toMain(page);
+  await page.locator('.pad').first().click();
+  await button(page, 'Edit').click();
+  await expect(page.getByLabel('Tuning', { exact: true })).toHaveValue('werckmeister');
+  await expect(page.getByLabel('Low', { exact: true })).toHaveValue('4');
+});

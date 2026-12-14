@@ -2,7 +2,9 @@
 
 A stage controller for the Roland FP-30 (the original, not the FP-30X), for iPhone and iPad.
 
-The presets are the app: piano and organ pads, one tap each, with the sound that plays shown above them as on a keyboard. Stage view locks the same presets full screen. Setlists are optional.
+The presets are the app: piano and organ pads, one tap each, with the sound that plays shown above them as on a keyboard. Transpose, volume, brightness and effects are always at hand, and the drawn keyboard lights the keys you play. Transpose belongs to the keyboard, unless a preset has its own. Stage view locks the same presets full screen. Setlists are optional.
+
+Sounds marked with a USB sign are in the FP-30 but not on its panel. Only an app can play them, so they need a cable. They also allow what the panel does not: an equalizer, effects, temperaments, and two sounds on the right with another on the left.
 
 Status: **complete and waiting for hardware tests**. Connection and Lab are confirmed on a real FP-30 over USB from a Mac. Presets, Stage view, hidden sounds and effects have only run on the simulated piano, and nothing has been tested on iPhone or iPad yet: see [HARDWARE_TESTS.md](HARDWARE_TESTS.md).
 
@@ -26,8 +28,8 @@ Live: https://jephinjose.github.io/keys/
 | `src/transport/` | Web MIDI, Web Bluetooth and demo links behind one interface. |
 | `src/piano/` | Send queue, live state, and the session (handshake, watchdog, reconnect). |
 | `src/sim/` | The simulated FP-30. Its assumptions are listed at the top of the file. |
-| `src/presets/` | What a preset is, capture and recall. `family.ts` decides what counts as piano or organ. |
-| `src/stage/` | Which preset is up, pedals, keeping the screen on. |
+| `src/presets/` | What a preset is, capture and recall. `family.ts` decides what counts as piano or organ, `convert.ts` finds the hidden version of a built-in sound and brighter pianos. |
+| `src/stage/` | Which preset is up, changes made while playing, the shared transpose, pedals, keeping the screen on. |
 | `src/store/` | Saving, history, backup files. |
 | `src/lab/` | Timing tests and the MIDI log. |
 | `src/data/` | The GS sound list. |

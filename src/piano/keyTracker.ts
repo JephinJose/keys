@@ -9,6 +9,9 @@ const PEDAL_DOWN = 16;
 /** What the player's hands and feet are doing right now. */
 export class KeyTracker {
   private readonly lifted = new Listeners<void>();
+  private readonly changes = new Listeners<void>();
+  /** A key went down or came up. Listeners must be quick: this runs while notes are passed on. */
+  readonly onChange = this.changes.add;
   readonly held = new Set<number>();
   /** Last value of each pedal controller. */
   readonly pedals = new Map<number, number>();
@@ -45,6 +48,7 @@ export class KeyTracker {
     this.held.clear();
     this.pedals.clear();
     this.lifted.emit();
+    this.changes.emit();
   }
 
   private track(msg: Bytes): void {
@@ -54,5 +58,6 @@ export class KeyTracker {
     else if (kind === 0xb0) this.pedals.set(msg[1], msg[2]);
     else return;
     if (this.handsUp) this.lifted.emit();
+    if (kind !== 0xb0) this.changes.emit();
   }
 }

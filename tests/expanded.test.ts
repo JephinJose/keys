@@ -89,7 +89,8 @@ describe('playing hidden sounds', () => {
     expect(stage.soundStatus()).toEqual({ kind: 'applied' });
     expect([piano.localControl, piano.get('keyboardMode'), piano.get('transpose')]).toEqual([false, 0, 0]);
     await down(60, 64);
-    expect(sounding()).toEqual([`${WURLY}:60`, `${WURLY}:64`]);
+    // The piano itself is at 0 now, so the app does the transposing.
+    expect(sounding()).toEqual([`${WURLY}:63`, `${WURLY}:67`]);
     await up(60, 64);
     expect([sounding(), [...piano.panelNotes]]).toEqual([[], []]);
     expect(piano.violations).toEqual([]);
@@ -387,20 +388,20 @@ describe('the effect', () => {
   });
 
   it('the rotary switch works while playing, and does not change the preset', async () => {
-    const { app, library, songs, piano, go, down, sounding, stage } = await gig();
+    const { library, songs, piano, go, down, sounding, stage } = await gig();
     library.update(songs[1].id, { expanded: createOrgan('o') });
     await go(1);
     await down(60);
-    const { player } = app.rig;
-    expect(player.rotary).toBe('slow');
+    const speed = () => stage.current!.expanded?.effect?.speed;
+    expect(speed()).toBe('slow');
     piano.received.length = 0;
-    player.toggleRotary();
+    stage.nextSpeed();
     await tick(100);
     expect(piano.received.map(toHex)).toEqual([expect.stringMatching(/^F0 41 10 42 12 40 4. 23 01 22 00 7F 6E 40/)]);
-    expect([player.rotary, sounding(), stage.soundStatus().kind]).toEqual(['fast', ['17/0/69:60'], 'applied']);
+    expect([speed(), sounding(), stage.soundStatus().kind, stage.tweaked]).toEqual(['fast', ['17/0/69:60'], 'applied', false]);
     expect(library.find(songs[1].id)!.expanded!.effect!.speed).toBe('slow');
     await go(2);
-    expect(player.rotary).toBeNull();
+    expect(speed()).toBeUndefined();
   });
 
   it('a new speed sends one message', async () => {
@@ -474,7 +475,7 @@ describe('storage', () => {
     expect(copy.presets.find((p) => p.id === songs[2].id)!.expanded).toEqual(songs[2].expanded);
     expect(copy.favoriteSounds).toEqual([PAD]);
     const { favoriteSounds: _, ...old } = { ...emptyLibrary(), schema: 2, presets: [{ id: 'a', name: 'Old', values: { ambience: 1 } }] };
-    expect(parseLibrary(old)).toMatchObject({ schema: 3, favoriteSounds: [], presets: [{ id: 'a', expanded: null }] });
+    expect(parseLibrary(old)).toMatchObject({ schema: 4, favoriteSounds: [], presets: [{ id: 'a', expanded: null }] });
   });
   it('summarises in plain words', async () => {
     const { songs } = await gig();

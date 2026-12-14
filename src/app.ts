@@ -15,6 +15,7 @@ import type { Transport, TransportKind } from './transport/types';
 import { WebBluetoothMidiTransport } from './transport/webBluetooth';
 import { WebMidiTransport } from './transport/webMidi';
 import { SettingsStore } from './settings';
+import { Globals } from './stage/globals';
 import { Stage } from './stage/stage';
 import { Listeners } from './util/listeners';
 import { localStore, type KeyValueStore } from './util/storage';
@@ -31,6 +32,7 @@ export interface Rig {
   transport: Transport;
   session: PianoSession;
   guard: KeysGuard;
+  keys: KeyTracker;
   audition: Audition;
   player: ExpandedPlayer;
   recaller: Recaller;
@@ -53,6 +55,7 @@ export class KeysApp {
   rig: Rig;
   readonly settings: SettingsStore;
   readonly stage: Stage;
+  readonly globals: Globals;
   /** Unexpected errors, newest last, for the Lab report. */
   readonly errors: string[] = [];
   /** The user wants a piano connected, and has not disconnected on purpose. */
@@ -68,6 +71,8 @@ export class KeysApp {
   ) {
     this.rig = this.build(kind);
     this.settings = new SettingsStore(store);
+    // Before the stage: it has to know the piano's transpose when the first preset goes out.
+    this.globals = new Globals(this);
     this.stage = new Stage(this, this.settings, store);
     setInterval(() => this.retry(), RETRY_MS);
   }
@@ -119,7 +124,7 @@ export class KeysApp {
 
   async recall(preset: Preset): Promise<void> {
     const { recaller, kind } = this.rig;
-    const result = await recaller.recall(preset);
+    const result = await recaller.recall(this.stage.outgoing(preset));
     if (!result) return;
     this.findings.recalls = [{ ...result, name: preset.name, link: kind }, ...this.findings.recalls].slice(0, 20);
     if (result.status !== 'failed') this.library.markUsed(preset.id);
@@ -168,7 +173,7 @@ export class KeysApp {
     const keys = new KeyTracker(session);
     const player = new ExpandedPlayer(session, guard, keys);
     const rig: Rig = {
-      kind, transport, session, guard, player,
+      kind, transport, session, guard, keys, player,
       audition: new Audition(session, guard),
       recaller: new Recaller(session, guard, keys, player),
     };

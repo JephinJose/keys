@@ -369,7 +369,7 @@ describe('setlists in the library', () => {
   it('upgrades a library saved by the previous version', () => {
     const old = { schema: 1, presets: [{ id: 'a', name: 'Old song', values: { ambience: 2 } }] };
     expect(parseLibrary(old)).toMatchObject({
-      schema: 3, presets: [{ id: 'a', name: 'Old song', values: { ambience: 2 }, expanded: null }], setlists: [], favorites: [], favoriteSounds: [],
+      schema: 4, presets: [{ id: 'a', name: 'Old song', values: { ambience: 2 }, expanded: null }], setlists: [], favorites: [], favoriteSounds: [],
     });
   });
 

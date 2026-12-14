@@ -1,0 +1,20 @@
+import type { ComponentChildren } from 'preact';
+
+const Icon = ({ children, class: name = '' }: { children: ComponentChildren; class?: string }) => (
+  <svg class={`icon ${name}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+    stroke-linejoin="round" aria-hidden="true">{children}</svg>
+);
+
+/** Marks what only works with a cable. */
+export const UsbIcon = () => (
+  <Icon class="usb">
+    <path d="M12 20V5M9.5 7.5 12 4l2.5 3.5M12 16l-5-3v-2.5M12 13.5l5-3V8" />
+    <circle cx="12" cy="20.5" r="1.8" fill="currentColor" /><circle cx="7" cy="9.5" r="1.3" fill="currentColor" />
+    <path d="M15.8 5.6h2.4V8h-2.4z" fill="currentColor" />
+  </Icon>
+);
+export const PlayIcon = () => <Icon><path d="M4 5h16v14H4zM9.3 5v8M14.7 5v8M9.3 13v6M14.7 13v6" /></Icon>;
+export const NewIcon = () => <Icon><path d="M12 5v14M5 12h14" /></Icon>;
+export const ListIcon = () => <Icon><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" /></Icon>;
+export const StageIcon = () => <Icon><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></Icon>;
+export const SettingsIcon = () => <Icon><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.5" /><circle cx="8" cy="17" r="2.5" /></Icon>;

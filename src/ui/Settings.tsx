@@ -12,7 +12,7 @@ export function Settings({ app, openLab, openHelp, openConnect }: {
   openHelp: () => void;
   openConnect: () => void;
 }) {
-  useChanges(updates.onChange);
+  useChanges(updates.onChange, app.settings.onChange);
   return (
     <main>
       <h1>Settings</h1>
@@ -27,6 +27,15 @@ export function Settings({ app, openLab, openHelp, openConnect }: {
         <button type="button" onClick={openHelp}>Help</button>
       </div>
       <Backup library={app.library} />
+      <section>
+        <h2>Hidden sounds</h2>
+        <p>They send every note to this device and back, so they are only offered when the piano is on a USB cable.</p>
+        <label class="check">
+          <input type="checkbox" checked={app.settings.values.hiddenAnyway}
+            onChange={(e) => app.settings.set({ hiddenAnyway: e.currentTarget.checked })} />
+          Offer them over Bluetooth too. Notes may come late.
+        </label>
+      </section>
       <HandsFree settings={app.settings} />
       <section>
         <h2>Connection tests</h2>

@@ -1,35 +1,37 @@
 import { useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
+import { brighten, layerFor, toBuiltIn } from '../presets/convert';
 import {
-  CURVES, DEFAULT_ORGAN, DEFAULT_SOUND, LOWER_ORGAN, EFFECTS, EFFECT_NAMES, MAX_LAYERS, createLayer, soundName,
-  type Curve, type EffectName, type Speed, type ExpandedSetup, type Layer, type ZoneName,
+  CURVES, DEFAULT_SOUND, LOWER_ORGAN, EFFECTS, EFFECT_NAMES, FLAT, MAX_GAIN, MAX_LAYERS, MAX_SHAPE, isFlat, soundName,
+  type Curve, type EffectName, type Eq, type Speed, type ExpandedSetup, type Layer, type ZoneName,
 } from '../presets/expanded';
-import { newId } from '../presets/preset';
+import type { Preset } from '../presets/preset';
+import { TEMPERAMENTS, TEMPERAMENT_NAMES, type Temperament, type TemperamentName } from '../presets/temperament';
 import { CHORUS_TYPES, REVERB_TYPES } from '../protocol/gs';
 import { familyOfSound } from '../presets/family';
+import type { Save } from './Editor';
 import { KeyboardStrip } from './KeyboardStrip';
-import { DEFAULT_SPLIT, noteName } from './labels';
+import { DEFAULT_SPLIT, NOTE_NAMES, noteName, signed } from './labels';
+import { LayoutPicker, type Layout } from './LayoutPicker';
+import { hiddenReady, linkType } from './link';
+import { PianoIdeas } from './PlayControls';
+import type { SoundChoice } from './SoundList';
 import { SoundPicker } from './SoundPicker';
 
 const CURVE_NAMES: Record<Curve, string> = { linear: 'Normal', soft: 'Soft, easier to play loud', hard: 'Hard, more control when quiet', organ: 'Organ, always equally loud' };
-const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
+const BASS = '33/0/67';
+const STRINGS = '50/0/71';
+const REVERB_TIMES = [['Very short', 20], ['Short', 45], ['Medium', 64], ['Long', 90], ['Very long', 120]] as const;
 const range = (min: number, max: number) => Array.from({ length: max - min + 1 }, (_, i) => min + i);
 
 function LatencyHint({ app }: { app: KeysApp }) {
   const { roundTrip } = app.findings;
-  const { kind, transport } = app.rig;
-  const bluetooth = kind === 'web-bluetooth' || /bluetooth/i.test(transport.name ?? '');
+  const bluetooth = linkType(app.rig.transport) === 'Bluetooth';
   if (roundTrip) return roundTrip.ok ? null : <p role="alert">{roundTrip.verdict}</p>;
   return bluetooth
     ? <p class="hint">Over Bluetooth, notes may come late. Measure it in Lab under Timing, or use a USB cable.</p>
     : null;
 }
-
-/** A new sound of the same kind as the rest. */
-const another = (like: Layer | undefined, organ = DEFAULT_ORGAN): Layer =>
-  like && familyOfSound(like.sound) === 'organ'
-    ? { ...createLayer(newId(), organ), curve: 'organ' }
-    : createLayer(newId(), DEFAULT_SOUND);
 
 /** Organs have an even touch and other sounds don't, unless the player chose otherwise. */
 function withSound(layer: Layer, sound: string): Partial<Layer> {
@@ -39,31 +41,49 @@ function withSound(layer: Layer, sound: string): Partial<Layer> {
 }
 
 /** A preset that plays hidden sounds through the app. */
-export function ExpandedEditor({ app, id, setup, save }: {
+export function ExpandedEditor({ app, preset, setup, save, live }: {
   app: KeysApp;
-  id: string;
+  preset: Preset;
   setup: ExpandedSetup;
-  save: (setup: ExpandedSetup) => void;
+  save: Save;
+  live: boolean;
 }) {
   const { library } = app;
   const [picking, setPicking] = useState<{ zone: ZoneName; layerId: string } | null>(null);
+  const usb = hiddenReady(app);
 
   const change = (edit: (now: ExpandedSetup) => ExpandedSetup) => {
     // Read the latest version: two quick edits must not undo each other.
-    const now = library.find(id)?.expanded;
-    if (now) save(edit(now));
+    const now = library.find(preset.id)?.expanded;
+    if (now) save({ expanded: edit(now) });
   };
   const changeLayer = (zone: ZoneName, layerId: string, patch: Partial<Layer>) =>
     change((s) => ({ ...s, [zone]: s[zone].map((l) => (l.id === layerId ? { ...l, ...patch } : l)) }));
 
-  const splitAt = (split: number | null) => change((s) => ({
-    ...s, split, left: split !== null && s.left.length === 0 ? [another(s.right[0], LOWER_ORGAN)] : s.left,
-  }));
+  const split = setup.split !== null;
+  const layout: Layout = setup.right.length > 1 ? (split ? 'split2' : 'two') : split ? 'split' : 'one';
+  const splitAt = (at: number) => change((s) => ({ ...s, split: at }));
+  const choose = (next: Layout) => change((s) => {
+    const two = next === 'two' || next === 'split2';
+    const lower = familyOfSound(s.right[0]?.sound ?? '') === 'organ' ? LOWER_ORGAN : BASS;
+    return {
+      ...s,
+      split: next === 'split' || next === 'split2' ? s.split ?? DEFAULT_SPLIT : null,
+      left: next !== 'one' && next !== 'two' && s.left.length === 0 ? [layerFor(lower)] : s.left,
+      right: !two ? s.right.slice(0, 1) : s.right.length < 2 ? [...s.right, layerFor(STRINGS)] : s.right,
+    };
+  });
+  /** Alone on the keyboard, so it may also be one of the piano's own sounds. */
+  const alone = layout === 'one' && setup.right.length === 1;
+  const pick = (zone: ZoneName, layer: Layer, choice: SoundChoice) => {
+    if ('sound' in choice) return changeLayer(zone, layer.id, withSound(layer, choice.sound));
+    save({ expanded: null, values: toBuiltIn(preset, setup, choice.tone) });
+  };
 
   const layerBox = (zone: ZoneName, layer: Layer, index: number) => {
     const at = `${zone}-${index}`;
     const set = (patch: Partial<Layer>) => changeLayer(zone, layer.id, patch);
-    const slider = (field: 'volume' | 'reverb' | 'chorus', label: string) => (
+    const level = (field: 'volume' | 'reverb' | 'chorus', label: string) => (
       <div class="field">
         <label for={`${at}-${field}`}>{label}</label>
         <div class="slider">
@@ -73,6 +93,19 @@ export function ExpandedEditor({ app, id, setup, save }: {
         </div>
       </div>
     );
+    const envelope = (field: 'attack' | 'release', label: string) => {
+      const value = layer[field] ?? 0;
+      return (
+        <div class="field">
+          <label for={`${at}-${field}`}>{label}</label>
+          <div class="slider">
+            <input id={`${at}-${field}`} type="range" min={-MAX_SHAPE} max={MAX_SHAPE} value={value}
+              onInput={(e) => set({ [field]: Number(e.currentTarget.value) || undefined })} />
+            <output>{signed(value)}</output>
+          </div>
+        </div>
+      );
+    };
     const shift = (field: 'octave' | 'transpose', label: string, max: number) => (
       <div class="field">
         <label for={`${at}-${field}`}>{label}</label>
@@ -85,10 +118,10 @@ export function ExpandedEditor({ app, id, setup, save }: {
     );
     return (
       <div class="box layer" key={layer.id}>
-        <button type="button" class={`sound-button ${setup.split === null ? '' : zone}`} onClick={() => setPicking({ zone, layerId: layer.id })}>
+        <button type="button" class={`sound-button ${split ? zone : ''}`} onClick={() => setPicking({ zone, layerId: layer.id })}>
           <small>Change sound</small>{soundName(layer.sound)}
         </button>
-        {slider('volume', 'Volume')}
+        {level('volume', 'Volume')}
         {shift('octave', 'Octave', 3)}
         <details>
           <summary>More</summary>
@@ -101,8 +134,10 @@ export function ExpandedEditor({ app, id, setup, save }: {
               </select>
             </div>
           </div>
-          {slider('reverb', 'Reverb')}
-          {slider('chorus', 'Chorus')}
+          {level('reverb', 'Reverb')}
+          {level('chorus', 'Chorus')}
+          {envelope('attack', 'Attack, slower to the right')}
+          {envelope('release', 'Release, longer to the right')}
           <label class="check">
             <input type="checkbox" checked={layer.pedal} onChange={(e) => set({ pedal: e.currentTarget.checked })} />
             Follows the pedals
@@ -127,7 +162,7 @@ export function ExpandedEditor({ app, id, setup, save }: {
       {setup[zone].map((layer, i) => layerBox(zone, layer, i))}
       {setup[zone].length < MAX_LAYERS && (
         <button type="button" class="plain" onClick={() => {
-          const layer = another(setup.right[0]);
+          const layer = layerFor(setup[zone].length ? STRINGS : DEFAULT_SOUND);
           change((s) => ({ ...s, [zone]: [...s[zone], layer] }));
           setPicking({ zone, layerId: layer.id });
         }}>{setup[zone].length ? 'Add a layer' : 'Add a sound'}</button>
@@ -149,18 +184,31 @@ export function ExpandedEditor({ app, id, setup, save }: {
     </div>
   );
 
+  const slider = (field: string, label: string, value: number, limit: number, set: (value: number) => void, unit = '') => (
+    <div class="field">
+      <label for={field}>{label}</label>
+      <div class="slider">
+        <input id={field} type="range" min={-limit} max={limit} value={value} onInput={(e) => set(Number(e.currentTarget.value))} />
+        <output>{signed(value)}{unit}</output>
+      </div>
+    </div>
+  );
+  const { brightness = 0, eq = FLAT, temperament, reverbTime } = setup;
+  const gain = (band: keyof Eq, label: string) => slider(`eq-${band}`, label, eq[band], MAX_GAIN, (db) => change(({ eq: old = FLAT, ...s }) => {
+    const next = { ...old, [band]: db };
+    return isFlat(next) ? s : { ...s, eq: next };
+  }), ' dB');
+  const tune = (next: Temperament) => change(({ temperament: _, ...s }) => (next.type === 'equal' ? s : { ...s, temperament: next }));
+
   const picked = picking && setup[picking.zone].find((l) => l.id === picking.layerId);
   return (
     <>
       <LatencyHint app={app} />
       <section aria-label="Keyboard">
-        <div class="segments" role="group" aria-label="Keyboard">
-          <button type="button" aria-pressed={setup.split === null} onClick={() => splitAt(null)}>Whole keyboard</button>
-          <button type="button" aria-pressed={setup.split !== null} onClick={() => splitAt(setup.split ?? DEFAULT_SPLIT)}>Split</button>
-        </div>
-        {setup.split !== null && (
+        <LayoutPicker value={layout} usb={usb} choose={choose} />
+        <KeyboardStrip split={setup.split} keys={app.rig.keys} onSplit={split ? splitAt : undefined} />
+        {split && (
           <>
-            <KeyboardStrip split={setup.split} onSplit={splitAt} />
             <p class="hint">Touch the keyboard to move the split.</p>
             <div class="field">
               <label for="split">Right side starts at</label>
@@ -175,8 +223,19 @@ export function ExpandedEditor({ app, id, setup, save }: {
           </>
         )}
       </section>
-      {setup.split !== null && zoneSection('left', 'Left side')}
-      {zoneSection('right', setup.split === null ? 'Sounds' : 'Right side')}
+      {split && zoneSection('left', 'Left side')}
+      {zoneSection('right', split ? 'Right side' : 'Sounds')}
+      <section>
+        <h2>Tone</h2>
+        {slider('brightness', 'Brightness', brightness, MAX_SHAPE, (v) => change((s) => brighten(s, v - (s.brightness ?? 0))))}
+        {Math.abs(brightness) === MAX_SHAPE && (
+          <PianoIdeas app={app} preset={preset} direction={brightness > 0 ? 'brighter' : 'mellower'} choose={save} />
+        )}
+        {gain('low', 'Low')}
+        {!setup.effect && gain('mid', 'Middle')}
+        {gain('high', 'High')}
+        {setup.effect && <p class="hint">With an effect on, the piano has no room for the middle band.</p>}
+      </section>
       <section>
         <h2>Effects</h2>
         <div class="field">
@@ -208,11 +267,45 @@ export function ExpandedEditor({ app, id, setup, save }: {
           </>
         )}
         {effect('reverbType', 'Reverb type', REVERB_TYPES)}
+        <div class="field">
+          <label for="reverbTime">Reverb length</label>
+          <div>
+            <select id="reverbTime" value={String(reverbTime ?? '')} onChange={(e) => {
+              const v = e.currentTarget.value;
+              change(({ reverbTime: _, ...s }) => (v === '' ? s : { ...s, reverbTime: Number(v) }));
+            }}>
+              <option value="">Leave as is</option>
+              {REVERB_TIMES.map(([label, v]) => <option key={v} value={String(v)}>{label}</option>)}
+            </select>
+          </div>
+        </div>
         {effect('chorusType', 'Chorus type', CHORUS_TYPES)}
       </section>
+      <section>
+        <h2>Temperament</h2>
+        <div class="field">
+          <label for="temperament">Tuning</label>
+          <div>
+            <select id="temperament" value={temperament?.type ?? 'equal'} onChange={(e) =>
+              tune({ type: e.currentTarget.value as TemperamentName, key: temperament?.key ?? 0 })}>
+              {TEMPERAMENT_NAMES.map((name) => <option key={name} value={name}>{TEMPERAMENTS[name].name}</option>)}
+            </select>
+          </div>
+        </div>
+        {temperament && (
+          <div class="field">
+            <label for="temperament-key">In the key of</label>
+            <div>
+              <select id="temperament-key" value={String(temperament.key)} onChange={(e) => tune({ ...temperament, key: Number(e.currentTarget.value) })}>
+                {NOTE_NAMES.map((name, i) => <option key={name} value={String(i)}>{name}</option>)}
+              </select>
+            </div>
+          </div>
+        )}
+      </section>
       {picking && picked && (
-        <SoundPicker library={library} selected={picked.sound} live={app.rig.recaller.playingId === id}
-          pick={(sound) => changeLayer(picking.zone, picking.layerId, withSound(picked, sound))} close={() => setPicking(null)} />
+        <SoundPicker app={app} selected={{ sound: picked.sound }} live={live} builtIn={alone}
+          pick={(choice) => pick(picking.zone, picked, choice)} close={() => setPicking(null)} />
       )}
     </>
   );

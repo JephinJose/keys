@@ -1,10 +1,18 @@
 import { useEffect, useState } from 'preact/hooks';
-import { MODE, isRelevant, isValid, type PresetField, type PresetValues } from '../presets/preset';
-import { paramDef, type NumberParam } from '../protocol/params';
+import type { KeysApp } from '../app';
+import { layerFor, toHidden, twinOf } from '../presets/convert';
+import { MODE, isRelevant, isValid, type Preset, type PresetField, type PresetValues } from '../presets/preset';
+import { PARAMS, paramDef, type NumberParam } from '../protocol/params';
 import { toneName, type Tone } from '../protocol/tones';
+import type { Save } from './Editor';
+import { UsbIcon } from './icons';
 import { KeyboardStrip } from './KeyboardStrip';
 import { DEFAULT_SPLIT, FIELD_NAMES, formatValue } from './labels';
-import { TonePicker } from './TonePicker';
+import { LayoutPicker, type Layout } from './LayoutPicker';
+import { hiddenReady } from './link';
+import { PianoIdeas } from './PlayControls';
+import type { SoundChoice } from './SoundList';
+import { SoundPicker } from './SoundPicker';
 
 const LEAVE = 'Leave as is';
 type Patch = { [N in PresetField]?: PresetValues[N] | undefined };
@@ -14,7 +22,6 @@ export type Change = (patch: Patch, soon?: boolean) => void;
 type ToneField = 'tone' | 'splitLeftTone' | 'dualTone2';
 type NumberField = Exclude<PresetField, ToneField>;
 
-const MODES = [['One sound', MODE.single], ['Split', MODE.split], ['Two together', MODE.dual], ['Twin', MODE.twin]] as const;
 const BASS: Tone = { category: 2, index: 18 };
 const STRINGS: Tone = { category: 2, index: 0 };
 /** Where a setting starts when it was left as is. */
@@ -78,17 +85,46 @@ function NumberInput({ field, value, change }: { field: NumberField; value: numb
   );
 }
 
+/** The last one is what matters least. */
+const MORE: NumberField[] = ['masterTuning', 'masterVolume', 'metronomeTempo', 'metronomeBeat', 'keyTouch'];
+
 /** A preset made of the FP-30's own sounds and settings. */
-export function PanelEditor({ values, change, live }: { values: PresetValues; change: Change; live: boolean }) {
+export function PanelEditor({ app, preset, change, save, live }: {
+  app: KeysApp;
+  preset: Preset;
+  change: Change;
+  save: Save;
+  live: boolean;
+}) {
+  const { values } = preset;
   const [picking, setPicking] = useState<ToneField | null>(null);
   const mode = values.keyboardMode;
-  const choose = (next: number) => change({
-    keyboardMode: next,
-    // A new split or pair should sound like one straight away.
-    ...(next === MODE.split && !values.splitLeftTone && { splitLeftTone: BASS }),
-    ...(next === MODE.split && values.splitPoint === undefined && { splitPoint: DEFAULT_SPLIT }),
-    ...(next === MODE.dual && !values.dualTone2 && { dualTone2: STRINGS }),
-  });
+  const usb = hiddenReady(app);
+  const choose = (layout: Layout) => {
+    if (layout === 'split2') {
+      // Only the app can do this one, so the sounds become hidden ones.
+      const setup = toHidden({ ...values, keyboardMode: MODE.split });
+      return save({ expanded: { ...setup, right: [...setup.right, layerFor(twinOf(values.dualTone2 ?? STRINGS))] } });
+    }
+    change({
+      keyboardMode: { one: MODE.single, two: MODE.dual, split: MODE.split }[layout],
+      // A new split or pair should sound like one straight away.
+      ...(layout === 'split' && !values.splitLeftTone && { splitLeftTone: BASS }),
+      ...(layout === 'split' && values.splitPoint === undefined && { splitPoint: DEFAULT_SPLIT }),
+      ...(layout === 'two' && !values.dualTone2 && { dualTone2: STRINGS }),
+    });
+  };
+  const layout: Layout | undefined = mode === MODE.split ? 'split' : mode === MODE.dual ? 'two' : mode === MODE.single ? 'one' : undefined;
+  const pick = (field: ToneField, choice: SoundChoice) => {
+    if ('tone' in choice) return change({ [field]: choice.tone });
+    // One hidden sound takes the others along: the piano plays either its own sounds or hidden ones.
+    const setup = toHidden(values, field === 'tone' ? choice.sound : undefined);
+    const second = layerFor(choice.sound);
+    save({
+      expanded: field === 'splitLeftTone' ? { ...setup, left: [second] }
+        : field === 'dualTone2' ? { ...setup, right: [setup.right[0], second] } : setup,
+    });
+  };
 
   const sound = (field: ToneField, label: string, side = '') => (
     <button type="button" class={`sound-button ${side}`} onClick={() => setPicking(field)}>
@@ -97,26 +133,22 @@ export function PanelEditor({ values, change, live }: { values: PresetValues; ch
   );
   const steppers = (...fields: NumberField[]) =>
     fields.filter((f) => isRelevant(f, mode)).map((f) => <Stepper key={f} field={f} value={values[f]} change={change} />);
+  const picked = picking && values[picking];
+  const end = values.brilliance === PARAMS.brilliance.max ? 'brighter' : values.brilliance === PARAMS.brilliance.min ? 'mellower' : null;
 
   return (
     <>
       <section aria-label="Sound">
-        <div class="segments" role="group" aria-label="Keyboard">
-          {(mode === undefined || !values.tone) && (
-            <button type="button" aria-pressed={mode === undefined} onClick={() => change({ keyboardMode: undefined })}>As is</button>
-          )}
-          {MODES.map(([label, m]) => (
-            <button type="button" key={m} aria-pressed={mode === m} onClick={() => choose(m)}>{label}</button>
-          ))}
-        </div>
+        <LayoutPicker value={layout} usb={usb} choose={choose} />
+        <KeyboardStrip split={mode === MODE.split ? values.splitPoint ?? DEFAULT_SPLIT : null} keys={app.rig.keys} min={35} max={95}
+          onSplit={mode === MODE.split ? (note) => change({ splitPoint: note }) : undefined} />
         {mode === MODE.split ? (
           <>
-            <KeyboardStrip split={values.splitPoint ?? DEFAULT_SPLIT} min={35} max={95} onSplit={(note) => change({ splitPoint: note })} />
+            <p class="hint">Touch the keyboard to move the split.</p>
             <div class="sides">
               {sound('splitLeftTone', 'Left hand', 'left')}
               {sound('tone', 'Right hand', 'right')}
             </div>
-            <p class="hint">Touch the keyboard to move the split.</p>
             {steppers('splitPoint', 'splitLeftShift', 'splitBalance')}
           </>
         ) : mode === MODE.dual ? (
@@ -132,24 +164,44 @@ export function PanelEditor({ values, change, live }: { values: PresetValues; ch
       </section>
 
       <section aria-label="Settings">
-        {steppers('transpose', 'ambience', 'brilliance')}
+        {steppers('brilliance', 'ambience')}
+        {end && <PianoIdeas app={app} preset={preset} direction={end} choose={save} />}
       </section>
 
       <details class="more">
         <summary>More settings</summary>
-        {(['keyTouch', 'twinMode', 'masterVolume', 'masterTuning', 'metronomeTempo', 'metronomeBeat'] as NumberField[])
-          .filter((f) => isRelevant(f, mode) && (f !== 'twinMode' || mode === MODE.twin)).map((field) => {
-            const Control = ['masterVolume', 'masterTuning', 'metronomeTempo'].includes(field) ? NumberInput : NumberSelect;
-            return (
-              <div class="field" key={field}>
-                <label for={field}>{FIELD_NAMES[field]}</label>
-                <div><Control field={field} value={values[field]} change={change} /></div>
-              </div>
-            );
-          })}
+        {MORE.map((field) => {
+          const Control = ['masterVolume', 'masterTuning', 'metronomeTempo'].includes(field) ? NumberInput : NumberSelect;
+          return (
+            <div class="field" key={field}>
+              <label for={field}>{field === 'masterVolume' ? 'Volume for this preset' : FIELD_NAMES[field]}</label>
+              <div><Control field={field} value={values[field]} change={change} /></div>
+            </div>
+          );
+        })}
+        <label class="check">
+          <input type="checkbox" checked={mode === MODE.twin} onChange={(e) => change({ keyboardMode: e.currentTarget.checked ? MODE.twin : MODE.single })} />
+          Twin piano, for two players
+        </label>
+        {mode === MODE.twin && (
+          <div class="field">
+            <label for="twinMode">{FIELD_NAMES.twinMode}</label>
+            <div><NumberSelect field="twinMode" value={values.twinMode} change={change} /></div>
+          </div>
+        )}
+        {values.tone && (
+          <div class="box">
+            <p>Equalizer, effects, temperament, attack and release work on the hidden version of this sound.</p>
+            <button type="button" class="plain" disabled={!usb} onClick={() => save({ expanded: toHidden(values) })}>
+              Use the hidden version <UsbIcon />
+            </button>
+            {!usb && <p class="hint">Connect the piano with a USB cable first.</p>}
+          </div>
+        )}
       </details>
       {picking && (
-        <TonePicker selected={values[picking]} live={live} pick={(tone) => change({ [picking]: tone })} close={() => setPicking(null)} />
+        <SoundPicker app={app} selected={picked ? { tone: picked } : null} live={live} pick={(choice) => pick(picking, choice)}
+          leave={() => change({ [picking]: undefined })} close={() => setPicking(null)} />
       )}
     </>
   );

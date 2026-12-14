@@ -2,22 +2,17 @@ import { useEffect, useState } from 'preact/hooks';
 import type { KeysApp } from '../../app';
 import type { Preset } from '../../presets/preset';
 import type { ScreenAwake } from '../../stage/wakeLock';
-import type { Transport } from '../../transport/types';
 import { Connection } from '../Connection';
 import { useChanges } from '../hooks';
 import { summarize } from '../labels';
+import { linkType } from '../link';
+import { Keybed } from '../MainScreen';
 import { Pads } from '../Pads';
+import { EffectKeys, TransposeDial, VolumeSlider } from '../PlayControls';
 import { SoundState, canResend } from '../SoundState';
 import { HoldButton } from './HoldButton';
-import { RotaryButton } from './RotaryButton';
 
 const RELOCK_MS = 15_000;
-
-const linkName = ({ kind, name }: Transport): string =>
-  kind === 'demo' ? 'demo'
-  : kind === 'web-bluetooth' || /bluetooth/i.test(name ?? '') ? 'BT'
-  : /digital piano/i.test(name ?? '') ? 'USB' // the FP-30's own USB name
-  : 'MIDI';
 
 type Tab = 'song' | 'list' | 'favorites';
 
@@ -75,7 +70,7 @@ export function StageView({ app, awake, editPreset, leave }: {
   return (
     <div class="stage">
       <div class="stage-top">
-        <span class={`pill ${pill[0]}`} role="status">{pill[1]} {link === 'ready' && linkName(transport)}</span>
+        <span class={`pill ${pill[0]}`} role="status">{pill[1]} {link === 'ready' && linkType(transport)}</span>
         <span class="stage-title">{stage.title}</span>
         <strong class="stage-place" aria-label="Position">{inSetlist && selected && entries.length ? `${index + 1} / ${entries.length}` : ''}</strong>
       </div>
@@ -117,6 +112,11 @@ export function StageView({ app, awake, editPreset, leave }: {
         )}
       </div>
 
+      <div class="stage-controls">
+        <Keybed app={app} />
+        <EffectKeys app={app} />
+        <div class="strip"><TransposeDial app={app} /><VolumeSlider app={app} /></div>
+      </div>
       <p class="stage-next">{upcoming ? <>Next: <strong>{upcoming.name || 'Untitled'}</strong></> : entries.length > 0 && inSetlist ? 'Last song' : 'Last preset'}</p>
       <button type="button" class="stage-prev-button" disabled={!selected || (index === 0 && !isGuest)} onClick={() => stage.step('previous')}>
         {isGuest ? 'Back to the list' : 'Previous'}
@@ -127,7 +127,6 @@ export function StageView({ app, awake, editPreset, leave }: {
         <HoldButton ms={500} class="panic" onHold={() => setPanicked(app.panic() ? 'All sound stopped' : 'No piano connected')}>
           {panicked ?? 'Hold: Panic'}
         </HoldButton>
-        {!unlocked && <RotaryButton app={app} />}
         {unlocked ? (
           <>
             {current && <button type="button" onClick={() => editPreset(current.id)}>Edit</button>}

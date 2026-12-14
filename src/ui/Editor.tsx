@@ -1,21 +1,45 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
-import { soundName, zonesOf, type ExpandedSetup } from '../presets/expanded';
+import { soundName, zonesOf } from '../presets/expanded';
 import { familyOf } from '../presets/family';
 import { COLORS, type Preset, type PresetValues } from '../presets/preset';
+import { PARAMS } from '../protocol/params';
 import { toneName } from '../protocol/tones';
 import { MAX_FAVORITES } from '../store/library';
 import { ExpandedEditor } from './ExpandedEditor';
 import { useChanges, useJob } from './hooks';
-import { summarize } from './labels';
+import { signed, summarize } from './labels';
 import type { Notice } from './MainScreen';
 import { PanelEditor, type Change } from './PanelEditor';
+import { Dial, VolumeSlider } from './PlayControls';
 import { SoundState } from './SoundState';
 
 const TYPING_MS = 600;
 
 const mainSound = ({ values, expanded }: Pick<Preset, 'values' | 'expanded'>): string | null =>
   expanded ? (expanded.right[0] ? soundName(expanded.right[0].sound) : null) : values.tone ? toneName(values.tone) : null;
+
+export type Save = (patch: Partial<Pick<Preset, 'values' | 'expanded'>>) => void;
+
+/** Transpose belongs to the keyboard. A preset only has its own when that box is ticked. */
+function Transpose({ app, values, change }: { app: KeysApp; values: PresetValues; change: Change }) {
+  const { globals } = app;
+  useChanges(globals.onChange);
+  const { min, max } = PARAMS.transpose;
+  const own = values.transpose !== undefined;
+  const value = values.transpose ?? globals.sharedTranspose;
+  const set = (next: number) => (own ? change({ transpose: next }) : globals.setShared(next));
+  return (
+    <div>
+      <Dial label="Transpose" value={signed(value)} reset={() => set(0)}
+        down={value > min ? () => set(value - 1) : undefined} up={value < max ? () => set(value + 1) : undefined} />
+      <label class="check">
+        <input type="checkbox" checked={own} onChange={(e) => change({ transpose: e.currentTarget.checked ? value : undefined })} />
+        Only for this preset
+      </label>
+    </div>
+  );
+}
 
 /** Every change is saved and heard straight away, as on a keyboard. */
 export function Editor({ app, id, close, setNotice }: {
@@ -33,8 +57,7 @@ export function Editor({ app, id, close, setNotice }: {
   const refresh = () => {
     clearTimeout(typing.current);
     typing.current = undefined;
-    const now = library.find(id);
-    if (now) app.rig.recaller.refresh(now);
+    if (stage.current?.id === id) stage.refresh();
   };
   useEffect(() => () => { if (typing.current) refresh(); }, [id]);
 
@@ -46,26 +69,31 @@ export function Editor({ app, id, close, setNotice }: {
   const chosen = stage.selected && stage.current?.id === id;
   const status = chosen ? stage.soundStatus() : null;
 
-  const save = (patch: { values?: PresetValues; expanded?: ExpandedSetup }) => {
+  const write: Save = (patch) => {
     const before = library.find(id);
     if (!before) return;
     // A preset still named after its sound keeps following it.
     const name = mainSound({ ...before, ...patch });
     library.update(id, { ...patch, ...(name && before.name === mainSound(before) && { name }) });
   };
+  const save: Save = (patch) => {
+    write(patch);
+    refresh();
+  };
   const change: Change = (patch, soon = false) => {
     // Read the latest version: two quick edits must not undo each other.
     const next: Record<string, unknown> = { ...library.find(id)?.values, ...patch };
     for (const key of Object.keys(next)) if (next[key] === undefined) delete next[key];
-    save({ values: next as PresetValues });
+    write({ values: next as PresetValues });
     if (!soon) return refresh();
     clearTimeout(typing.current);
     typing.current = setTimeout(refresh, TYPING_MS);
   };
+  const live = ready && chosen;
 
   return (
     <main class={`editor f-${familyOf(preset)}`}>
-      <label for="name">Name</label>
+      <label for="name" class="sr-only">Name</label>
       <input id="name" class="name" value={preset.name} maxLength={200} autocomplete="off"
         onInput={(e) => library.update(id, { name: e.currentTarget.value })} />
       <div class="editor-state">
@@ -74,13 +102,18 @@ export function Editor({ app, id, close, setNotice }: {
           {status && <SoundState status={status} hidden={expanded !== null} />}
         </div>
         {status?.kind !== 'applied' && status?.kind !== 'sending' && (
-          <button type="button" class="small" disabled={!ready || silent} onClick={() => stage.play(id)}>Play</button>
+          <button type="button" class="small" disabled={!ready || silent} onClick={() => stage.play(id)}>Hear it</button>
         )}
       </div>
 
       {expanded
-        ? <ExpandedEditor app={app} id={id} setup={expanded} save={(next) => { save({ expanded: next }); refresh(); }} />
-        : <PanelEditor values={values} change={change} live={ready && chosen} />}
+        ? <ExpandedEditor app={app} preset={preset} setup={expanded} save={save} live={live} />
+        : <PanelEditor app={app} preset={preset} change={change} save={save} live={live} />}
+
+      <section aria-label="Transpose and volume" class="strip tall">
+        <Transpose app={app} values={values} change={change} />
+        <VolumeSlider app={app} />
+      </section>
 
       {error && <p role="alert">{error}</p>}
       <details class="more">
@@ -111,7 +144,6 @@ export function Editor({ app, id, close, setNotice }: {
           const captured = await recaller.capture(values);
           if (!captured) throw new Error('The piano did not answer. Nothing was changed. Try again.');
           save({ values: captured });
-          refresh();
         })}>Copy from piano</button>}
         <button type="button" onClick={() => {
           const copy = library.duplicate(id);

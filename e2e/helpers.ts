@@ -13,17 +13,26 @@ export const test = base.extend<{ clean: void }>({
 });
 
 export const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
-export const pill = (page: Page) => page.getByRole('status');
+export const pill = (page: Page) => page.locator('.pill[role=status]');
 export const noSidewaysScroll = async (page: Page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
+/** The bar at the bottom of every screen but Stage view. */
+export const nav = (page: Page, name: 'Play' | 'New' | 'Setlists' | 'Stage' | 'Settings') =>
+  page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true }).click();
+/** A new preset from the list of all sounds. `hidden` takes the one behind the USB sign. */
+export async function newSound(page: Page, sound: string, hidden = false) {
+  await nav(page, 'New');
+  await page.getByLabel('Search sounds').fill(sound);
+  await page.locator('.sounds li').filter({ has: page.locator('span', { hasText: new RegExp(`^${sound}$`) }) })
+    .filter(hidden ? { has: page.locator('.usb') } : { hasText: 'Built in' }).first().getByRole('button').first().click();
+  await expect(page.locator('.editor')).toBeVisible();
+}
+
 /** From any screen to the presets. */
 export async function toMain(page: Page) {
-  await expect(page.locator('.home, header .back').first()).toBeVisible();
-  await expect(async () => {
-    if (await page.locator('.home').isHidden()) await page.locator('header .back').click({ timeout: 500 });
-    await expect(page.locator('.home')).toBeVisible({ timeout: 100 });
-  }).toPass({ intervals: [0, 50] });
+  await nav(page, 'Play');
+  await expect(page.locator('.home')).toBeVisible();
 }
 export const pads = (page: Page) => page.locator('.pad:not(.add)');
 export const pad = (page: Page, name: string) => pads(page).filter({ has: page.locator('strong', { hasText: new RegExp(`^(\\d+\\. )?${name}$`) }) });
@@ -36,14 +45,14 @@ export async function startDemo(page: Page) {
 /** A preset that changes only what you choose. */
 export async function newEmpty(page: Page, name: string) {
   await toMain(page);
-  await button(page, '＋ New').click();
+  await nav(page, 'New');
   await button(page, /^Empty/).click();
   await page.getByLabel('Name', { exact: true }).fill(name);
 }
 
 export async function openDemoLab(page: Page) {
   await toMain(page);
-  await button(page, 'Settings').click();
+  await nav(page, 'Settings');
   await button(page, 'Open Lab').click();
   await button(page, 'Use the demo piano').click();
   await expect(pill(page)).toHaveText('Ready (demo)');

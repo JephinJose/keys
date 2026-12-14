@@ -69,6 +69,8 @@ export class FakeFP30 {
   gsEffect = '0000';
   readonly gsParts = new Map<number, string>();
   readonly gsEffectSends = new Map<string, number>();
+  /** Cents for C to B on each channel. */
+  readonly gsTunings = new Map<number, number[]>();
   panelPedal = false;
 
   private memory = new Map<number, number>();
@@ -122,6 +124,7 @@ export class FakeFP30 {
     this.gsEffect = '0000';
     this.gsParts.clear();
     this.gsEffectSends.clear();
+    this.gsTunings.clear();
     this.panelPedal = false;
     this.loadDefaults();
   }
@@ -134,6 +137,7 @@ export class FakeFP30 {
       return;
     }
     if (sameBytes(bytes, IDENTITY_REQUEST)) return this.answer(this.options.identity);
+    if (bytes[1] === 0x7e && bytes[3] === 0x08) return this.tuningMessage(bytes);
     if (bytes[1] === 0x41 && bytes[3] === 0x42) return this.gsMessage(bytes);
     const msg = parseRoland(bytes);
     if (!msg) this.violations.push('Unknown SysEx');
@@ -148,12 +152,21 @@ export class FakeFP30 {
     return part && part === this.gsEffect && part !== '0000' ? part : null;
   }
 
+  private tuningMessage(bytes: Bytes): void {
+    if (bytes[4] !== 0x08 || bytes.length !== 21) return void this.violations.push('Bad tuning');
+    const cents = [...bytes.subarray(8, 20)].map((b) => b - 64);
+    for (let channel = 1; channel <= 16; channel++) {
+      const [byte, bit] = channel <= 7 ? [7, channel - 1] : channel <= 14 ? [6, channel - 8] : [5, channel - 15];
+      if (bytes[byte] & (1 << bit)) this.gsTunings.set(channel, cents);
+    }
+  }
+
   private gsMessage(bytes: Bytes): void {
     const body = bytes.subarray(5, -1);
     const address = [...body.subarray(0, 3)];
     const data = [...body.subarray(3, -1)];
     const where = address.map((b) => b.toString(16).padStart(2, '0')).join('');
-    const size = /^404.23$/.test(where) ? 6 : where === '400300' ? 2 : ['400130', '400138', '400317', '400318', '40031a'].includes(where) ? 1 : 0;
+    const size = /^404.23$/.test(where) ? 6 : where === '400300' ? 2 : /^4003(0[3-9a-f]|1[0-8a])$/.test(where) || ['400130', '400134', '400138'].includes(where) ? 1 : 0;
     if (body.reduce((a, b) => a + b, 0) % 128 !== 0) this.violations.push(`GS checksum at ${where}`);
     else if (size === 0 || data.length !== size) this.violations.push(`Bad GS write to ${where}`);
     const type = data.slice(0, 2).map((b) => b.toString(16).padStart(2, '0')).join('');

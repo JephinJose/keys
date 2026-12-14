@@ -119,7 +119,7 @@ export class Recaller {
       this.guard.release();
       return { status: 'failed', failed };
     }
-    const started = await this.player.start(preset.expanded!, signal, deadline);
+    const started = await this.player.start(preset.expanded!, signal, deadline, preset.values.transpose);
     // An answer now means everything sent before it has arrived too.
     const ask = async () => (await this.session.readParam('keyboardMode')) !== null;
     const answered = started && ((await ask()) || (await ask()));
@@ -135,7 +135,7 @@ export class Recaller {
       return;
     }
     if (this.running) void this.recall(preset);
-    else if (this.player.playing && !this.player.update(preset.expanded)) void this.recall(preset);
+    else if (this.player.playing && !this.player.update(preset.expanded, preset.values.transpose ?? 0)) void this.recall(preset);
   }
 
   /** Give the keys back to the piano, also when hidden sounds were only just being prepared. */

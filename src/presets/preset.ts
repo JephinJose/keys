@@ -22,7 +22,7 @@ export interface Preset {
   songKey: string;
   notes: string;
   values: PresetValues;
-  /** Set for a preset that plays hidden sounds through the app. `values` is not used then. */
+  /** Set for a preset that plays hidden sounds through the app. Of `values`, only the transpose counts then. */
   expanded: ExpandedSetup | null;
   createdAt: number;
   updatedAt: number;
@@ -50,7 +50,7 @@ export function valuesToSend({ values, expanded }: Pick<Preset, 'values' | 'expa
 }
 
 /** The player's own choices. A capture leaves these out unless the preset already had them. */
-const PERSONAL: PresetField[] = ['masterVolume', 'masterTuning', 'keyTouch'];
+const PERSONAL: PresetField[] = ['masterVolume', 'masterTuning', 'keyTouch', 'transpose'];
 
 export function captureValues(live: ParamValues, previous: PresetValues = {}): PresetValues {
   return pickFields(live as PresetValues, (f) =>

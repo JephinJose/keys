@@ -1,6 +1,7 @@
 import type { KeysApp, Rig } from '../app';
+import { EFFECTS, type ExpandedSetup } from '../presets/expanded';
 import { byFamily } from '../presets/family';
-import { PRESET_FIELDS, valuesToSend, type Preset, type PresetField } from '../presets/preset';
+import { PRESET_FIELDS, valuesToSend, type Preset, type PresetField, type PresetValues } from '../presets/preset';
 import { sameValue } from '../piano/recall';
 import type { SettingsStore, StepAction } from '../settings';
 import type { KeyValueStore } from '../util/storage';
@@ -33,6 +34,12 @@ export type SoundStatus =
   /** Not connected. `willSend`: goes out by itself as soon as the piano is back. */
   | { kind: 'offline'; willSend: boolean };
 
+/** Changes made while playing. They last until another preset is tapped, or become part of this one with keep(). */
+export interface Tweak {
+  values?: PresetValues;
+  expanded?: ExpandedSetup | null;
+}
+
 /** Fields and menus keep their arrow keys and space bar. */
 const isTyping = (target: EventTarget | null): boolean =>
   typeof Element !== 'undefined' && target instanceof Element && target.closest('input, select, textarea, dialog, [role="dialog"]') !== null;
@@ -52,6 +59,7 @@ export class Stage {
   position: StagePosition = { setlistId: null, itemId: null, index: 0 };
   /** A favourite tapped in the grid. The place in the setlist stays where it was. */
   private guest: string | null = null;
+  private live: (Tweak & { id: string }) | null = null;
   /** Chosen while the piano was away. */
   private pending = false;
   /** The current preset plays hidden sounds, so it needs the keys back after an interruption. */
@@ -88,9 +96,97 @@ export class Stage {
     return found >= 0 ? found : Math.max(0, Math.min(this.position.index, entries.length - 1));
   }
 
+  /** The preset that is up, with what was changed while playing. */
   get current(): Preset | null {
+    const { saved, live } = this;
+    if (!saved || live?.id !== saved.id) return saved;
+    return {
+      ...saved,
+      values: { ...saved.values, ...live.values },
+      expanded: live.expanded === undefined ? saved.expanded : live.expanded,
+    };
+  }
+
+  /** The same preset as it is in the library. */
+  private get saved(): Preset | null {
     const guest = this.guest && this.app.library.find(this.guest);
     return guest || (this.entries[this.index]?.preset ?? null);
+  }
+
+  /** Something was changed that keep() would save. The speed of an effect is played, not set. */
+  get tweaked(): boolean {
+    const { saved, current } = this;
+    const plain = (p: Preset) => JSON.stringify([
+      PRESET_FIELDS.map((f) => p.values[f] ?? null),
+      p.expanded && { ...p.expanded, effect: p.expanded.effect?.type ?? null },
+    ]);
+    return this.selected && saved !== null && current !== null && saved !== current && plain(saved) !== plain(current);
+  }
+
+  /** Change what plays now. The saved preset stays as it is. */
+  tweak({ values, expanded }: Tweak): void {
+    const { saved, live } = this;
+    if (!saved || !this.selected) return;
+    const before = live?.id === saved.id ? live : null;
+    this.live = {
+      id: saved.id,
+      values: { ...before?.values, ...values },
+      expanded: expanded === undefined ? before?.expanded : expanded,
+    };
+    this.changes.emit();
+    this.refresh();
+  }
+
+  /** Make the changes part of the preset. Returns a function that takes them out again. */
+  keep(): () => void {
+    const { saved, current } = this;
+    if (!saved || !current || saved === current) return () => {};
+    const { values, expanded } = saved;
+    this.live = null;
+    this.app.library.update(saved.id, { values: current.values, expanded: current.expanded });
+    return () => {
+      this.app.library.update(saved.id, { values, expanded });
+      if (this.current?.id === saved.id) this.refresh();
+    };
+  }
+
+  /** Back to the preset as it was saved. */
+  dropTweaks(): void {
+    if (!this.live) return;
+    this.live = null;
+    this.changes.emit();
+    this.refresh();
+  }
+
+  /** The next speed of the effect that plays: the switch of a rotary speaker. */
+  nextSpeed(): void {
+    const setup = this.current?.expanded;
+    if (!setup?.effect) return;
+    const { type, speed } = setup.effect;
+    const speeds: readonly (typeof speed)[] = EFFECTS[type].speeds;
+    this.tweak({ expanded: { ...setup, effect: { type, speed: speeds[(speeds.indexOf(speed) + 1) % speeds.length] } } });
+  }
+
+  /** The preset as the piano should get it: with the transpose of the keyboard, unless it has its own. */
+  outgoing(preset: Preset): Preset {
+    return { ...preset, values: { ...preset.values, transpose: preset.values.transpose ?? this.app.globals.sharedTranspose } };
+  }
+
+  /** Bring the piano up to date after an edit. False when this preset is not the one on the piano. */
+  refresh(): boolean {
+    const { current } = this;
+    const { recaller, session, player } = this.app.rig;
+    const { last } = recaller;
+    if (!current || !this.selected || last?.presetId !== current.id || session.snapshot.status !== 'ready') return false;
+    const hidden = current.expanded !== null;
+    if (last.expanded !== hidden) {
+      this.apply(); // from the piano's own sounds to hidden ones, or back
+      return true;
+    }
+    // The player took the keys back. An edit must not grab them again.
+    if (hidden && !player.playing && last.status !== 'sending') return false;
+    recaller.refresh(this.outgoing(current));
+    return true;
   }
 
   get isGuest(): boolean {
@@ -148,6 +244,7 @@ export class Stage {
   /** Show another list. The sound does not change until a preset is tapped. */
   show(setlistId: string | null): void {
     const { current, selected } = this;
+    this.live = null;
     this.position = { setlistId, itemId: null, index: 0 };
     this.guest = null;
     // Stay on the preset that is sounding, if the new list has it.
@@ -178,6 +275,7 @@ export class Stage {
     const entry = this.entries[index];
     if (!entry) return; // at either end: never wrap around by surprise
     this.guest = null;
+    this.live = null;
     this.selected = true;
     this.position = { ...this.position, itemId: entry.id, index };
     this.save();
@@ -186,6 +284,7 @@ export class Stage {
 
   playFavorite(presetId: string): void {
     this.guest = presetId;
+    this.live = null;
     this.selected = true;
     this.apply();
   }
@@ -228,7 +327,7 @@ export class Stage {
     if (!preset || session.snapshot.status !== 'ready') return { kind: 'offline', willSend: this.pending };
     const last = recaller.last?.presetId === preset.id ? recaller.last : null;
     if (last?.status === 'sending') return { kind: 'sending' };
-    const wanted = valuesToSend(preset);
+    const wanted = valuesToSend(this.outgoing(preset));
     const live = session.state.values;
     const fields = PRESET_FIELDS.filter((f) => wanted[f] !== undefined && !sameValue(live[f], wanted[f]));
     if (last?.status === 'failed') return { kind: 'failed' };

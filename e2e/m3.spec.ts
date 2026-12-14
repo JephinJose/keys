@@ -1,10 +1,9 @@
 import { expect, type Page } from '@playwright/test';
-import { button, newEmpty, noSidewaysScroll, pad, pill, startDemo, test, toMain } from './helpers';
+import { button, nav, newEmpty, noSidewaysScroll, pad, pill, startDemo, test, toMain } from './helpers';
 
 async function openSetlists(page: Page) {
   await toMain(page);
-  await page.locator('.pads-bar button').first().click();
-  await button(page, 'Setlists').click();
+  await nav(page, 'Setlists');
 }
 
 /** Three presets that differ in ambience, in one setlist, with the demo piano connected. */
@@ -67,6 +66,7 @@ test('every stage button is at least 64 px and on screen', async ({ page }) => {
   await hold(page, 'Hold: Unlock', 1200);
   const size = page.viewportSize()!;
   for (const b of await page.locator('.stage button').all()) {
+    await b.scrollIntoViewIfNeeded(); // the effects slide sideways
     const box = (await b.boundingBox())!;
     expect(Math.min(box.width, box.height), await b.innerText()).toBeGreaterThanOrEqual(64);
     expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= size.width && box.y + box.height <= size.height).toBe(true);
@@ -136,13 +136,13 @@ test('drag to reorder', async ({ page }) => {
 test('learning a pedal button', async ({ page }) => {
   await page.goto('/');
   await toMain(page);
-  await button(page, 'Settings').click();
+  await nav(page, 'Settings');
   await button(page, 'Learn Next').click();
   await page.keyboard.press('F9');
   await expect(page.getByText(/^Next:.*F9/)).toBeVisible();
   await page.reload();
   await toMain(page);
-  await button(page, 'Settings').click();
+  await nav(page, 'Settings');
   await expect(page.getByText(/^Next:.*F9/)).toBeVisible();
 });
 

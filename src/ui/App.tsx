@@ -9,14 +9,17 @@ import { Help } from './Help';
 import { useChanges } from './hooks';
 import { Lab } from './lab/Lab';
 import { MainScreen, StatusPill, type Notice } from './MainScreen';
-import { NewPreset, addFor } from './NewPreset';
+import { NavBar, type Place } from './NavBar';
+import { NewPreset } from './NewPreset';
+import type { Family } from '../presets/family';
 import { SetlistEditor } from './SetlistEditor';
 import { SetlistsScreen } from './SetlistsScreen';
 import { Settings } from './Settings';
 import { EmergencyStage, StageView } from './stage/StageView';
 
 type Screen =
-  | { name: 'main' | 'connect' | 'new' | 'arrange' | 'setlists' | 'settings' | 'lab' }
+  | { name: 'main' | 'connect' | 'arrange' | 'setlists' | 'settings' | 'lab' }
+  | { name: 'new'; family?: Family }
   | { name: 'help'; from: 'connect' | 'settings' }
   | { name: 'setlist' | 'editor'; id: string };
 
@@ -57,6 +60,8 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
   /** A new preset is played at once, so every change can be heard. */
   const edit = (id: string, isNew = false) => {
     if (isNew) stage.play(id);
+    // Changes made while playing come along: in the editor, everything is saved.
+    else if (stage.tweaked && stage.current?.id === id) stage.keep();
     go({ name: 'editor', id });
   };
 
@@ -70,6 +75,8 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
     );
   }
 
+  /** The tab that is lit, also on the screens behind it. */
+  const places: { [N in Screen['name']]?: Place } = { main: 'main', editor: 'main', arrange: 'main', new: 'new', setlists: 'setlists', setlist: 'setlists' };
   const parent = screen.name === 'help' ? screen.from : PARENT[screen.name] ?? 'main';
   const back = () => {
     if (screen.name === 'connect') app.settings.set({ introSeen: true }); // once is enough
@@ -100,13 +107,13 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
         </main>
       )}>
         {screen.name === 'main' && (
-          <MainScreen app={app} edit={edit} addPreset={(family) => edit(addFor(app, family).id, true)}
+          <MainScreen app={app} edit={edit} addPreset={(family) => go({ name: 'new', family })}
             goNew={() => go({ name: 'new' })} goConnect={() => go({ name: 'connect' })} goSetlists={() => go({ name: 'setlists' })}
-            goArrange={() => go({ name: 'arrange' })} goSettings={() => go({ name: 'settings' })}
+            goArrange={() => go({ name: 'arrange' })}
             notice={notice} setNotice={setNotice} />
         )}
         {screen.name === 'connect' && <ConnectScreen app={app} openHelp={() => go({ name: 'help', from: 'connect' })} />}
-        {screen.name === 'new' && <NewPreset app={app} edit={edit} done={() => go({ name: 'main' })} />}
+        {screen.name === 'new' && <NewPreset app={app} key={screen.family} family={screen.family} edit={edit} done={() => go({ name: 'main' })} />}
         {screen.name === 'editor' && (
           <Editor app={app} key={screen.id} id={screen.id} close={() => setScreen({ name: 'main' })} setNotice={setNotice} />
         )}
@@ -125,6 +132,11 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
         {screen.name === 'lab' && <Lab app={app} />}
         {screen.name === 'help' && <Help />}
       </ErrorBoundary>
+      <NavBar place={places[screen.name] ?? (screen.name === 'connect' ? null : 'settings')} stage={() => stage.lock()}
+        go={(place) => {
+          if (screen.name === 'connect') app.settings.set({ introSeen: true });
+          go({ name: place });
+        }} />
     </>
   );
 }

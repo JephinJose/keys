@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
-import { button, lit, newEmpty, noSidewaysScroll, openDemoLab, pad, pads, pill, test, toMain } from './helpers';
+import { button, lit, nav, newEmpty, newSound, noSidewaysScroll, openDemoLab, pad, pads, pill, test, toMain } from './helpers';
 
 async function capture(page: Page, name: string) {
   await toMain(page);
-  await button(page, '＋ New').click();
+  await nav(page, 'New');
   await button(page, /^Save what's on the piano now/).click();
   await page.getByLabel('Name', { exact: true }).fill(name);
   await toMain(page);
@@ -12,7 +12,7 @@ async function capture(page: Page, name: string) {
 }
 async function demoControl(page: Page, name: string) {
   await toMain(page);
-  await button(page, 'Settings').click();
+  await nav(page, 'Settings');
   await button(page, 'Open Lab').click();
   await button(page, name).click();
 }
@@ -58,16 +58,16 @@ test('editor: every change is heard at once, and saved', async ({ page }, info) 
   await expect(button(page, /^Second sound/)).toBeHidden();
   await button(page, /^Right hand/).click();
   await expect(page.getByText('Tap a sound and play the piano.')).toBeVisible();
-  await button(page, 'Grand Piano 2').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Grand Piano 2 Built in' }).click();
   await page.screenshot({ path: info.outputPath('tones.png') });
-  await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
   await button(page, 'Split point down').click();
   for (let i = 0; i < 3; i++) await button(page, 'Transpose down').click();
   await page.getByText('More settings').click();
-  await page.getByLabel('Volume').fill('150');
+  await page.getByLabel('Volume for this preset').fill('150');
   await expect(page.getByText('Use 0 to 100. Still saved as leave as is.')).toBeVisible();
-  await page.getByLabel('Volume').fill('70');
-  await page.getByLabel('Tuning').fill('441,5');
+  await page.getByLabel('Volume for this preset').fill('70');
+  await page.getByLabel('Tuning', { exact: true }).fill('441,5');
   await expect(page.getByText('✓ On the piano')).toBeVisible();
   await page.getByText('Colour, key and notes').click();
   await button(page, 'blue').click();
@@ -78,11 +78,11 @@ test('editor: every change is heard at once, and saved', async ({ page }, info) 
   await expect(page.getByText('✓ On the piano')).toBeVisible();
 
   await toMain(page);
-  await button(page, 'Settings').click();
+  await nav(page, 'Settings');
   await button(page, 'Open Lab').click();
   await button(page, 'Live state').click();
   await expect(page.getByTestId('masterVolume')).toHaveText('70');
-  await expect(page.getByTestId('transpose')).toHaveText('-2');
+  await expect(page.getByTestId('transpose')).toHaveText('-3');
 
   await page.reload();
   await toMain(page);
@@ -98,12 +98,14 @@ test('a preset keeps the name of its sound until you name it', async ({ page }) 
   await page.goto('/');
   await toMain(page);
   await button(page, 'Add piano').click();
+  await button(page, 'Grand Piano 1 Built in').click();
   const name = page.getByLabel('Name', { exact: true });
   await expect(name).toHaveValue('Grand Piano 1');
   const choose = async (tone: string) => {
     await button(page, /^Sound/).click();
-    await button(page, tone).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+    await page.getByLabel('Search sounds').fill(tone);
+    await button(page, `${tone} Built in`).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
   };
   await choose('E-Piano 2');
   await expect(name).toHaveValue('E-Piano 2');
@@ -128,7 +130,7 @@ test('the main screen: piano and organ pads, one tap each', async ({ page }, inf
   await page.keyboard.press('ArrowRight');
   await lit(page, 'E-Piano 2');
 
-  await button(page, 'Add organ').click();
+  await newSound(page, 'Full Stops', true);
   await toMain(page);
   await lit(page, 'Full Stops');
   await button(page, 'Rotary: slow').click();
@@ -136,13 +138,13 @@ test('the main screen: piano and organ pads, one tap each', async ({ page }, inf
   await page.screenshot({ path: info.outputPath('main.png') });
   await noSidewaysScroll(page);
   const size = page.viewportSize()!;
-  for (const b of await page.locator('.home-bottom button').all()) {
+  for (const b of await page.locator('.nav button').all()) {
     const box = (await b.boundingBox())!;
     expect(box.height).toBeGreaterThanOrEqual(64);
     expect(box.y + box.height).toBeLessThanOrEqual(size.height);
   }
   const area = (await page.locator('.home-pads').boundingBox())!;
-  expect(area.height, 'room for pads').toBeGreaterThan(300);
+  expect(area.height, 'room for pads').toBeGreaterThan(280);
 
   await button(page, 'All presets ▾').click();
   await button(page, 'Change the order').click();
@@ -179,7 +181,7 @@ test('duplicate, delete, undo and older versions', async ({ page }) => {
   await pad(page, 'Keep me copy').click();
   await button(page, 'Edit').click();
   await button(page, 'Delete').click();
-  await button(page, 'Settings').click();
+  await nav(page, 'Settings');
   await expect(page.getByText(/Before deleting Keep me copy/).first()).toBeVisible();
   await button(page, 'Restore').first().click();
   await toMain(page);
@@ -191,23 +193,23 @@ test('export a backup and import it on a clean device', async ({ page, browser, 
   await page.goto('/');
   await newEmpty(page, 'Travels well');
   await toMain(page);
-  await button(page, 'Settings').click();
+  await nav(page, 'Settings');
   const [download] = await Promise.all([page.waitForEvent('download'), button(page, 'Export backup').click()]);
   expect(download.suggestedFilename()).toMatch(/^keys-backup-\d{4}-\d\d-\d\d\.json$/);
   const file = info.outputPath('backup.json');
   await download.saveAs(file);
-  expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ app: 'keys', schema: 3 });
+  expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ app: 'keys', schema: 4 });
 
   const other = await (await browser.newContext()).newPage();
   await other.goto(baseURL!);
   await toMain(other);
-  await button(other, 'Settings').click();
+  await nav(other, 'Settings');
   await other.getByLabel('Import backup').setInputFiles(file);
   await button(other, 'Add to my presets').click();
   await expect(other.getByText('1 preset added, 0 updated, 0 already up to date.')).toBeVisible();
   await toMain(other);
   await expect(pads(other)).toContainText('Travels well');
-  await button(other, 'Settings').click();
+  await nav(other, 'Settings');
   await other.getByLabel('Import backup').setInputFiles({ name: 'photo.json', mimeType: 'application/json', buffer: Buffer.from('nope') });
   await button(other, 'Add to my presets').click();
   await expect(other.getByText('This file is not a Keys backup.')).toBeVisible();

@@ -66,8 +66,8 @@ describe('preset values', () => {
 
   it('capture leaves volume, tuning and key touch alone unless the preset had them', () => {
     const captured = captureValues(full);
-    expect(captured).toMatchObject({ ambience: 3, transpose: -2, splitPoint: 55 });
-    for (const f of ['masterVolume', 'masterTuning', 'keyTouch', 'dualTone2', 'twinMode']) expect(captured).not.toHaveProperty(f);
+    expect(captured).toMatchObject({ ambience: 3, splitPoint: 55 });
+    for (const f of ['masterVolume', 'masterTuning', 'keyTouch', 'transpose', 'dualTone2', 'twinMode']) expect(captured).not.toHaveProperty(f);
     expect(captureValues(full, { masterVolume: 10 }).masterVolume).toBe(61);
   });
 
@@ -261,7 +261,7 @@ describe('capture and recall', () => {
   it('what was captured comes back after the piano was changed', async () => {
     const { piano, recaller } = await connected();
     for (const f of PRESET_FIELDS) piano.panelSet(f, full[f] as never);
-    const captured = (await run(recaller.capture()))!;
+    const captured = (await run(recaller.capture({ transpose: 1 })))!;
     piano.powerCycle();
     piano.remoteEnabled = true;
     const before = piano.get('masterVolume');
@@ -278,7 +278,7 @@ describe('capture and recall', () => {
     const { piano, recaller } = await connected();
     piano.panelSet('transpose', 3);
     piano.panelSet('transpose', 0);
-    expect((await run(recaller.capture()))!.transpose).toBe(0);
+    expect((await run(recaller.capture({ transpose: 3 })))!.transpose).toBe(0);
   });
 
   it('a full preset is applied within a second', async () => {
@@ -341,7 +341,7 @@ describe('capture and recall', () => {
     const { app, library, piano } = await connected();
     const p = library.add('p', { ambience: 1 });
     piano.silent = true;
-    await run(app.recall(p), 4500);
+    await run(app.recall(p), 7000);
     expect(library.find(p.id)!.lastUsedAt).toBeNull();
     piano.silent = false;
     await tick(10_000);

@@ -1,5 +1,6 @@
 import { GS_SOUNDS, type GsSound } from '../data/sounds';
 import type { EffectCode } from '../protocol/gs';
+import { TEMPERAMENTS, type Temperament, type TemperamentName } from './temperament';
 
 /** A preset played through the app with the piano's hidden (GS) sounds. */
 
@@ -10,16 +11,26 @@ export type ZoneName = 'left' | 'right';
 
 export const SPEEDS = { slow: 20, medium: 64, fast: 110 } as const;
 export type Speed = keyof typeof SPEEDS;
-/** Effects whose first control is their speed. */
+/** Effects whose first control is their speed. `tone`: the parameters for low and high gain. */
 export const EFFECTS = {
-  rotary: { name: 'Rotary speaker', code: [0x01, 0x22], speeds: ['slow', 'fast'] },
-  tremolo: { name: 'Tremolo', code: [0x01, 0x25], speeds: ['slow', 'medium', 'fast'] },
-  autoPan: { name: 'Auto pan', code: [0x01, 0x26], speeds: ['slow', 'medium', 'fast'] },
-  phaser: { name: 'Phaser', code: [0x01, 0x20], speeds: ['slow', 'medium', 'fast'] },
-  chorus: { name: 'Stereo chorus', code: [0x01, 0x42], speeds: ['slow', 'medium', 'fast'] },
-} as const satisfies Record<string, { name: string; code: EffectCode; speeds: readonly Speed[] }>;
+  rotary: { name: 'Rotary speaker', code: [0x01, 0x22], speeds: ['slow', 'fast'], tone: [14, 15] },
+  tremolo: { name: 'Tremolo', code: [0x01, 0x25], speeds: ['slow', 'medium', 'fast'], tone: [6, 7] },
+  autoPan: { name: 'Auto pan', code: [0x01, 0x26], speeds: ['slow', 'medium', 'fast'], tone: [6, 7] },
+  phaser: { name: 'Phaser', code: [0x01, 0x20], speeds: ['slow', 'medium', 'fast'], tone: [10, 11] },
+  chorus: { name: 'Stereo chorus', code: [0x01, 0x42], speeds: ['slow', 'medium', 'fast'], tone: [9, 10] },
+} as const satisfies Record<string, { name: string; code: EffectCode; speeds: readonly Speed[]; tone: readonly [low: number, high: number] }>;
 export type EffectName = keyof typeof EFFECTS;
 export const EFFECT_NAMES = Object.keys(EFFECTS) as EffectName[];
+
+/** The four-band equalizer. It takes the place of an effect, because the piano has room for one. */
+export const EQUALIZER = { code: [0x01, 0x00] as EffectCode, low: 2, mid1: 4, mid2: 7, high: 10 };
+export const MAX_GAIN = 12;
+export interface Eq { low: number; mid: number; high: number }
+export const FLAT: Eq = { low: 0, mid: 0, high: 0 };
+export const isFlat = (eq: Eq | undefined): boolean => !eq || (eq.low === 0 && eq.mid === 0 && eq.high === 0);
+
+/** Filter and envelope settings go from -50 to 50. Some sounds react only a little. */
+export const MAX_SHAPE = 50;
 
 export interface Layer {
   id: string;
@@ -35,6 +46,9 @@ export interface Layer {
   pedal: boolean;
   /** Goes through the preset's effect, if it has one. */
   effect: boolean;
+  /** Slower or faster than the sound's own, 0 when absent. */
+  attack?: number;
+  release?: number;
 }
 
 export interface ExpandedSetup {
@@ -47,6 +61,11 @@ export interface ExpandedSetup {
   chorusType: number | null;
   /** The piano has one effect, shared by all layers that use it. */
   effect: { type: EffectName; speed: Speed } | null;
+  /** Darker or brighter, for all sounds. The rest is absent when it is left alone. */
+  brightness?: number;
+  eq?: Eq;
+  temperament?: Temperament;
+  reverbTime?: number;
 }
 
 export const createSetup = (right: Layer[]): ExpandedSetup => ({
@@ -83,6 +102,10 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const int = (v: unknown, min: number, max: number, fallback: number): number =>
   Number.isInteger(v) && (v as number) >= min && (v as number) <= max ? (v as number) : fallback;
 
+/** A setting that is only written down when it does something. */
+const unless = <K extends string, V>(usual: V, key: K, value: V): { [P in K]?: V } =>
+  (value === usual ? {} : { [key]: value }) as { [P in K]?: V };
+
 function sanitizeLayers(raw: unknown, newId: () => string): Layer[] {
   if (!Array.isArray(raw)) return [];
   return raw
@@ -100,7 +123,21 @@ function sanitizeLayers(raw: unknown, newId: () => string): Layer[] {
       chorus: int(l.chorus, 0, 127, 0),
       pedal: l.pedal !== false,
       effect: l.effect !== false,
+      ...unless(0, 'attack', int(l.attack, -MAX_SHAPE, MAX_SHAPE, 0)),
+      ...unless(0, 'release', int(l.release, -MAX_SHAPE, MAX_SHAPE, 0)),
     }));
+}
+
+function sanitizeEq(raw: unknown): { eq?: Eq } {
+  if (!isObject(raw)) return {};
+  const gain = (v: unknown) => int(v, -MAX_GAIN, MAX_GAIN, 0);
+  const eq = { low: gain(raw.low), mid: gain(raw.mid), high: gain(raw.high) };
+  return isFlat(eq) ? {} : { eq };
+}
+
+function sanitizeTemperament(raw: unknown): { temperament?: Temperament } {
+  if (!isObject(raw) || !Object.hasOwn(TEMPERAMENTS, String(raw.type)) || raw.type === 'equal') return {};
+  return { temperament: { type: raw.type as TemperamentName, key: int(raw.key, 0, 11, 0) } };
 }
 
 function sanitizeEffect(raw: unknown): ExpandedSetup['effect'] {
@@ -123,6 +160,10 @@ export function sanitizeExpanded(raw: unknown, newId: () => string): ExpandedSet
     reverbType: reverb < 0 ? null : reverb,
     chorusType: chorus < 0 ? null : chorus,
     effect: sanitizeEffect(raw.effect),
+    ...unless(0, 'brightness', int(raw.brightness, -MAX_SHAPE, MAX_SHAPE, 0)),
+    ...sanitizeEq(raw.eq),
+    ...sanitizeTemperament(raw.temperament),
+    ...unless(-1, 'reverbTime', int(raw.reverbTime, 0, 127, -1)),
   };
 }
 

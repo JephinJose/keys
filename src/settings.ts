@@ -12,6 +12,8 @@ export interface Settings {
   trigger: MidiTrigger;
   autoLockTipSeen: boolean;
   introSeen: boolean;
+  /** Offer the hidden sounds without a cable too. */
+  hiddenAnyway: boolean;
 }
 
 export const DEFAULT_PEDAL_KEYS: Settings['pedalKeys'] = {
@@ -20,7 +22,7 @@ export const DEFAULT_PEDAL_KEYS: Settings['pedalKeys'] = {
 };
 
 const defaults = (): Settings => ({
-  pedalKeys: structuredClone(DEFAULT_PEDAL_KEYS), trigger: { type: 'off' }, autoLockTipSeen: false, introSeen: false,
+  pedalKeys: structuredClone(DEFAULT_PEDAL_KEYS), trigger: { type: 'off' }, autoLockTipSeen: false, introSeen: false, hiddenAnyway: false,
 });
 
 /** Preferences of this device. Not part of the backup: another device has other pedals. */
@@ -68,6 +70,7 @@ function parse(json: string | null): Settings {
       trigger: validNote ? { type: 'note', note: trigger.note } : trigger?.type === 'soft-pedal' ? { type: 'soft-pedal' } : base.trigger,
       autoLockTipSeen: raw.autoLockTipSeen === true,
       introSeen: raw.introSeen === true,
+      hiddenAnyway: raw.hiddenAnyway === true,
     };
   } catch {
     return base;

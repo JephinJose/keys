@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { button, noSidewaysScroll, pad, startDemo, test, toMain } from './helpers';
+import { button, nav, newSound, noSidewaysScroll, pad, startDemo, test, toMain } from './helpers';
 
 test('the intro shows once', async ({ page }, info) => {
   await page.goto('/');
@@ -30,15 +30,14 @@ test('help opens from the connect screen and from Settings', async ({ page }, in
   await page.screenshot({ path: info.outputPath('help.png'), fullPage: true });
   await noSidewaysScroll(page);
   await toMain(page);
-  await button(page, 'Settings').click();
+  await nav(page, 'Settings');
   await button(page, 'Help').click();
   await expect(page.getByRole('heading', { name: 'Help', exact: true })).toBeVisible();
 });
 
 test('an effect with a speed, left out of one layer', async ({ page }, info) => {
   await startDemo(page);
-  await button(page, '＋ New').click();
-  await button(page, /^Electric piano/).click();
+  await newSound(page, 'Wurly 200', true);
   await page.getByLabel('Effect', { exact: true }).selectOption('Rotary speaker');
   await expect(page.getByLabel('Effect speed').locator('option')).toHaveText(['Slow', 'Fast']);
   await page.getByLabel('Effect speed').selectOption('Fast');

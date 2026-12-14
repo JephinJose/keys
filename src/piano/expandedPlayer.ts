@@ -1,11 +1,13 @@
 import { toHex, type Bytes } from '../protocol/bytes';
 import { CC, controlChange, noteOff, noteOn, selectSound } from '../protocol/channel';
 import {
-  NO_EFFECT, chorusType, effectDepth, effectToChorus, effectToReverb, insertEffect, partEffect, reverbType,
+  NO_EFFECT, chorusType, effectDepth, effectParam, effectToChorus, effectToReverb, insertEffect, partEffect, reverbTime, reverbType,
+  scaleTuning,
 } from '../protocol/gs';
 import {
-  EFFECTS, SPEEDS, findSound, layerNote, shapeVelocity, zonesOf, type ExpandedSetup, type Layer, type Speed, type ZoneName,
+  EFFECTS, EQUALIZER, FLAT, SPEEDS, findSound, isFlat, layerNote, shapeVelocity, zonesOf, type ExpandedSetup, type Layer, type ZoneName,
 } from '../presets/expanded';
+import { centsFor } from '../presets/temperament';
 import { Listeners } from '../util/listeners';
 import type { KeysGuard } from './keysGuard';
 import type { KeyTracker } from './keyTracker';
@@ -17,6 +19,11 @@ import type { PianoSession } from './session';
  * by their bank, which works on any channel.
  */
 const CHANNEL_SETS = [[1, 2, 3, 4, 5, 6], [11, 12, 13, 14, 15, 16]];
+const ALL_CHANNELS = Array.from({ length: 16 }, (_, i) => i + 1);
+/** Gain in dB as an effect parameter, and as a part control that stands for the same one. */
+const gain = (db: number): number => db + 15;
+const gainControl = (db: number): number => Math.round((gain(db) / 30) * 127);
+const shape = (value = 0): number => value + 64;
 const PEDALS: number[] = [CC.sustain, CC.sostenuto, CC.soft];
 
 interface Voice {
@@ -29,6 +36,8 @@ interface Voice {
 interface Part {
   set: number;
   setup: ExpandedSetup;
+  /** Semitones on top of what the layers do themselves. */
+  transpose: number;
   voices: Voice[];
   /** Key on the piano, and the notes it started here. */
   held: Map<number, { channel: number; note: number }[]>;
@@ -48,6 +57,8 @@ export class ExpandedPlayer {
   private unsilenced = new Set<number>();
   /** Effect settings the piano has already been given, by name. Empty: anything may be set. */
   private readonly effects = new Map<string, string>();
+  /** The tuning of each set of channels. Null: unknown, so both are set before playing. */
+  private tunings: [string, string] | null = null;
 
   constructor(
     private readonly session: PianoSession,
@@ -57,7 +68,10 @@ export class ExpandedPlayer {
     session.onMessage((msg) => this.route(msg));
     session.onChange((s) => {
       if (s.status === 'ready') this.silenceLeftovers();
-      else this.effects.clear(); // it may have been switched off
+      else {
+        this.effects.clear(); // it may have been switched off
+        this.tunings = null;
+      }
     });
   }
 
@@ -69,7 +83,7 @@ export class ExpandedPlayer {
    * Prepare the sounds, then switch the keys over to them. False if that did not
    * work. A chord held on the piano's own sound may delay the switch until `deadline`.
    */
-  async start(setup: ExpandedSetup, signal: AbortSignal, deadline: number): Promise<boolean> {
+  async start(setup: ExpandedSetup, signal: AbortSignal, deadline: number, transpose = 0): Promise<boolean> {
     // Never the set under the player's fingers, also when an earlier start was cancelled.
     const set = this.current ? 1 - this.current.set : 0;
     const voices = assign(setup, set);
@@ -78,13 +92,14 @@ export class ExpandedPlayer {
     if (this.fading) this.silence(this.fading);
     this.fading = null;
 
-    const part: Part = { set, setup, voices, held: new Map(), pedals: new Map() };
+    const part: Part = { set, setup, transpose, voices, held: new Map(), pedals: new Map() };
     const { queue } = this.session;
     const sends: Promise<boolean>[] = [];
     if (setup.reverbType !== null) sends.push(queue.send(reverbType(setup.reverbType)));
     if (setup.chorusType !== null) sends.push(queue.send(chorusType(setup.chorusType)));
-    sends.push(...this.sendEffect(setup, voices));
-    for (const voice of part.voices) for (const msg of voiceMessages(voice)) sends.push(queue.send(msg));
+    if (setup.reverbTime !== undefined) sends.push(queue.send(reverbTime(setup.reverbTime)));
+    sends.push(...this.sendEffect(setup, voices), ...this.sendTuning(part));
+    for (const voice of part.voices) for (const msg of voiceMessages(voice, setup)) sends.push(queue.send(msg));
     const sent = (await Promise.all(sends)).every(Boolean);
     if (!sent || signal.aborted) return false;
 
@@ -109,7 +124,7 @@ export class ExpandedPlayer {
    * Apply an edit while playing. False when the sounds or zones changed, which
    * needs start().
    */
-  update(setup: ExpandedSetup): boolean {
+  update(setup: ExpandedSetup, transpose = this.current?.transpose ?? 0): boolean {
     const part = this.current;
     if (!part) return false;
     const next = assign(setup, part.set);
@@ -123,19 +138,28 @@ export class ExpandedPlayer {
       if (layer.volume !== old.volume) void queue.send(controlChange(channel, CC.volume, layer.volume));
       if (layer.reverb !== old.reverb) void queue.send(controlChange(channel, CC.reverbSend, layer.reverb));
       if (layer.chorus !== old.chorus) void queue.send(controlChange(channel, CC.chorusSend, layer.chorus));
+      if (layer.attack !== old.attack) void queue.send(controlChange(channel, CC.attack, shape(layer.attack)));
+      if (layer.release !== old.release) void queue.send(controlChange(channel, CC.release, shape(layer.release)));
+      if (setup.brightness !== part.setup.brightness) void queue.send(controlChange(channel, CC.cutoff, shape(setup.brightness)));
       if (!layer.pedal && old.pedal) for (const p of PEDALS) void queue.send(controlChange(channel, p, 0));
     });
-    const { reverbType: oldReverb, chorusType: oldChorus } = part.setup;
+    const { reverbType: oldReverb, chorusType: oldChorus, reverbTime: oldTime } = part.setup;
     part.voices = next;
     part.setup = setup;
+    part.transpose = transpose; // held keys remember the notes they started
     this.sendEffect(setup, next);
+    this.sendTuning(part);
     if (setup.reverbType !== null && setup.reverbType !== oldReverb) void queue.send(reverbType(setup.reverbType));
+    // A new type brings its own time, so the player's choice has to follow it.
+    if (setup.reverbTime !== undefined && (setup.reverbTime !== oldTime || setup.reverbType !== oldReverb)) {
+      void queue.send(reverbTime(setup.reverbTime));
+    }
     if (setup.chorusType !== null && setup.chorusType !== oldChorus) void queue.send(chorusType(setup.chorusType));
     return true;
   }
 
   /** Sends only what changed: each message costs a pause, and a change on stage should be quick. */
-  private sendEffect({ effect }: ExpandedSetup, voices: Voice[]): Promise<boolean>[] {
+  private sendEffect({ effect, eq = FLAT }: ExpandedSetup, voices: Voice[]): Promise<boolean>[] {
     const sends: Promise<boolean>[] = [];
     const set = (name: string, msg: Bytes): boolean => {
       const hex = toHex(msg);
@@ -144,41 +168,57 @@ export class ExpandedPlayer {
       sends.push(this.session.queue.send(msg));
       return true;
     };
-    const code = effect ? EFFECTS[effect.type].code : NO_EFFECT;
-    if (set('type', insertEffect(code))) ['reverb', 'chorus', 'depth'].forEach((name) => this.effects.delete(name));
-    if (!effect) return sends; // without a type, no part can be connected
+    const equalizer = !effect && !isFlat(eq);
+    const code = effect ? EFFECTS[effect.type].code : equalizer ? EQUALIZER.code : NO_EFFECT;
+    if (set('type', insertEffect(code))) ['reverb', 'chorus', 'depth', 'low', 'mid1', 'mid2', 'high'].forEach((name) => this.effects.delete(name));
+    if (!effect && !equalizer) return sends; // without a type, no part can be connected
     // Sound that went through the effect has one shared reverb and chorus.
     const users = voices.filter((v) => v.layer.effect).map((v) => v.layer);
     set('reverb', effectToReverb(Math.max(0, ...users.map((l) => l.reverb))));
     set('chorus', effectToChorus(Math.max(0, ...users.map((l) => l.chorus))));
     set('depth', effectDepth(127));
+    if (effect) {
+      const [low, high] = EFFECTS[effect.type].tone;
+      // Flat is how an effect starts, so that needs no message.
+      if (eq.low !== 0 || this.effects.has('low')) set('low', effectParam(low, gain(eq.low)));
+      if (eq.high !== 0 || this.effects.has('high')) set('high', effectParam(high, gain(eq.high)));
+    } else {
+      set('low', effectParam(EQUALIZER.low, gain(eq.low)));
+      set('mid1', effectParam(EQUALIZER.mid1, gain(eq.mid)));
+      set('mid2', effectParam(EQUALIZER.mid2, gain(0)));
+      set('high', effectParam(EQUALIZER.high, gain(eq.high)));
+    }
+    // On the equalizer, the two part controls are its low and high gain.
+    const controls: [number, number] = effect ? [SPEEDS[effect.speed], 64] : [gainControl(eq.low), gainControl(eq.high)];
     for (const { channel, layer } of voices) {
       set(`part ${channel}`, layer.effect
-        ? partEffect(channel, code, 127, SPEEDS[effect.speed], 64)
+        ? partEffect(channel, code, 127, ...controls)
         : partEffect(channel, NO_EFFECT, 0, 0, 0));
     }
     return sends;
   }
 
-  /** Speed of the rotary speaker under the player's fingers, or null when there is none. */
-  get rotary(): Speed | null {
-    const effect = this.current?.setup.effect;
-    return effect?.type === 'rotary' ? effect.speed : null;
-  }
-
-  /** The switch on the organ: for this moment only, the preset keeps its own speed. */
-  toggleRotary(): void {
-    const { rotary, current } = this;
-    if (!rotary || !current) return;
-    this.update({ ...current.setup, effect: { type: 'rotary', speed: rotary === 'slow' ? 'fast' : 'slow' } });
-    this.changes.emit();
+  private sendTuning({ set, setup, transpose }: Part): Promise<boolean>[] {
+    const cents = centsFor(setup.temperament, transpose);
+    const wanted = String(cents);
+    if (this.tunings?.[set] === wanted) return [];
+    const channels = this.tunings ? CHANNEL_SETS[set] : ALL_CHANNELS;
+    if (this.tunings) this.tunings[set] = wanted;
+    else this.tunings = [wanted, wanted];
+    return [this.session.queue.send(scaleTuning(channels, cents))];
   }
 
   private stopped(): void {
     for (const part of [this.fading, this.current]) if (part) this.silence(part);
     // Leave nothing behind that could colour other sounds.
-    if (this.current?.setup.effect && this.session.transport.state === 'connected') {
-      this.sendEffect({ ...this.current.setup, effect: null }, []);
+    if (this.current && this.session.transport.state === 'connected') {
+      const { setup } = this.current;
+      if (setup.effect || !isFlat(setup.eq)) this.sendEffect({ ...setup, effect: null, eq: FLAT }, []);
+      const plain = centsFor(undefined, 0);
+      if (this.tunings?.some((t) => t !== String(plain))) {
+        void this.session.queue.send(scaleTuning(ALL_CHANNELS, plain));
+        this.tunings = [String(plain), String(plain)];
+      }
     }
     this.fading = null;
     this.current = null;
@@ -236,7 +276,9 @@ export class ExpandedPlayer {
     const zone: ZoneName = part.setup.split !== null && key < part.setup.split ? 'left' : 'right';
     const started: { channel: number; note: number }[] = [];
     for (const { channel, zone: z, layer } of part.voices) {
-      const note = layerNote(layer, key);
+      // Another key of a drum kit is another drum.
+      const drums = findSound(layer.sound)?.set === 'Drums';
+      const note = layerNote(layer, key + (drums ? 0 : part.transpose));
       if (z !== zone || note === null) continue;
       void this.session.queue.send(noteOn(channel, note, shapeVelocity(velocity, layer.curve)));
       started.push({ channel, note });
@@ -270,7 +312,7 @@ function assign(setup: ExpandedSetup, set: number): Voice[] {
     .map((v, i) => ({ ...v, channel: CHANNEL_SETS[set][i] }));
 }
 
-function voiceMessages({ channel, layer }: Voice): Bytes[] {
+function voiceMessages({ channel, layer }: Voice, setup: ExpandedSetup): Bytes[] {
   const sound = findSound(layer.sound);
   if (!sound) return [];
   return [
@@ -281,5 +323,9 @@ function voiceMessages({ channel, layer }: Voice): Bytes[] {
     controlChange(channel, CC.pan, 64),
     controlChange(channel, CC.reverbSend, layer.reverb),
     controlChange(channel, CC.chorusSend, layer.chorus),
+    // These survive a change of sound, so they are always set.
+    controlChange(channel, CC.cutoff, shape(setup.brightness)),
+    controlChange(channel, CC.attack, shape(layer.attack)),
+    controlChange(channel, CC.release, shape(layer.release)),
   ];
 }

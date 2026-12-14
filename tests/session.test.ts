@@ -220,7 +220,7 @@ describe('live state', () => {
 
 describe('watchdog and reconnect', () => {
   const volumeProbes = (piano: FakeFP30) =>
-    piano.received.filter((m) => m[7] === 0x11 && m[10] === 0x02 && m[11] === (PARAMS.masterVolume.address & 0x7f));
+    piano.received.filter((m) => m[7] === 0x11 && m[10] === 0x01 && m[11] === (PARAMS.transpose.address & 0x7f));
 
   it('asks every 5 s when idle and stays Ready', async () => {
     const { piano, session, history } = setup();

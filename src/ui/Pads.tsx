@@ -2,7 +2,9 @@ import type { ComponentChildren } from 'preact';
 import type { KeysApp } from '../app';
 import { FAMILIES, FAMILY_NAMES, familyOf, type Family } from '../presets/family';
 import type { StageEntry } from '../stage/stage';
+import { UsbIcon } from './icons';
 import { summarize } from './labels';
+import { hiddenReady } from './link';
 
 /** One preset. Lit only when the piano really has it. */
 export function Pad({ entry, app, number, onPlay }: { entry: StageEntry; app: KeysApp; number?: number; onPlay?: () => void }) {
@@ -14,6 +16,7 @@ export function Pad({ entry, app, number, onPlay }: { entry: StageEntry; app: Ke
   const summary = summarize(preset);
   return (
     <button type="button" class={`pad f-${familyOf(preset)} c-${preset.color}`} data-light={light} aria-pressed={chosen}
+      data-cable={preset.expanded !== null && !hiddenReady(app) ? 'missing' : undefined}
       ref={(el) => { if (el && chosen && !el.dataset.seen) { el.dataset.seen = '1'; el.scrollIntoView({ block: 'nearest' }); } }}
       onClick={() => {
         const index = stage.entries.findIndex((e) => e.id === entry.id);
@@ -23,6 +26,7 @@ export function Pad({ entry, app, number, onPlay }: { entry: StageEntry; app: Ke
       }}>
       <strong>{number !== undefined && `${number}. `}{preset.name || 'Untitled'}</strong>
       {summary !== preset.name && <small>{summary}</small>}
+      {preset.expanded && <UsbIcon />}
     </button>
   );
 }

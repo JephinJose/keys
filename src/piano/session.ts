@@ -318,9 +318,12 @@ export class PianoSession {
     }
   }
 
-  /** The cheapest question there is: one byte of volume. */
+  /**
+   * The cheapest question there is: one byte. Transpose, because the piano does not
+   * announce it when its own buttons set it back to 0.
+   */
   private async probe(timeoutMs: number, signal: AbortSignal): Promise<boolean> {
-    const { address, length } = PARAMS.masterVolume;
+    const { address, length } = PARAMS.transpose;
     return (await abortable(this.read(address, length, timeoutMs), signal)) !== null;
   }
 

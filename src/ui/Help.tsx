@@ -50,6 +50,14 @@ export function Help() {
           <p>It works on the main screen and in Stage view, not while you edit. Check its buttons in Settings with Learn. In MIDIWeb, turn off Musical Typing.</p>
         </details>
         <details>
+          <summary>Some sounds are grey</summary>
+          <p>Sounds with the USB sign are inside the FP-30, but only an app can play them. Connect the piano with a USB cable. If you use Bluetooth and accept late notes, switch them on in Settings.</p>
+        </details>
+        <details>
+          <summary>Where are the lid, string resonance and key noise?</summary>
+          <p>The FP-30 has no such settings. Roland added them in the FP-30X. What you can change is brilliance, ambience, tuning and key touch, and for sounds with the USB sign also brightness, equalizer, attack, release, reverb and temperament.</p>
+        </details>
+        <details>
           <summary>Hidden sounds feel late</summary>
           <p>Every note travels to this device and back. Use a USB cable.</p>
         </details>
