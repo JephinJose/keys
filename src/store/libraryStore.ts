@@ -1,4 +1,5 @@
 import type { ExpandedSetup } from '../presets/expanded';
+import { familyOf } from '../presets/family';
 import { createPreset, newId, type Preset, type PresetValues } from '../presets/preset';
 import { Listeners } from '../util/listeners';
 import { localStore, type KeyValueStore } from '../util/storage';
@@ -138,6 +139,17 @@ export class LibraryStore {
       if (this.find(id)) return;
       this.commit({ presets: insert(this.presets, index, preset) });
     };
+  }
+
+  /** Move a preset among its own family: `to` is its new place there. */
+  movePreset(id: string, to: number): void {
+    const preset = this.find(id);
+    if (!preset) return;
+    const family = familyOf(preset);
+    const isMember = (p: Preset) => familyOf(p) === family;
+    const rest = this.presets.filter((p) => isMember(p) && p !== preset);
+    const members = insert(rest, Math.max(0, Math.min(to, rest.length)), preset);
+    this.commit({ presets: this.presets.map((p) => (isMember(p) ? members.shift()! : p)) });
   }
 
   // --- setlists -------------------------------------------------------------

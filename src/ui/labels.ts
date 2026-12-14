@@ -1,6 +1,6 @@
 import type { PianoValues } from '../piano/liveState';
 import { soundName, zonesOf, type ExpandedSetup } from '../presets/expanded';
-import { valuesToSend, type Preset, type PresetField } from '../presets/preset';
+import { MODE, valuesToSend, type Preset, type PresetField } from '../presets/preset';
 import type { SessionStatus } from '../piano/session';
 import type { ParamName } from '../protocol/params';
 import { toneName, type Tone } from '../protocol/tones';
@@ -62,6 +62,14 @@ export const fieldList = (fields: PresetField[]): string =>
 const describeSetup = (setup: ExpandedSetup): string => {
   const zones = zonesOf(setup).map(({ layers }) => layers.map((l) => soundName(l.sound)).join(' + ') || 'no sound');
   return setup.split === null ? zones[0] : `Split: ${zones.join(' | ')}`;
+};
+
+/** The piano's own default, F♯3. */
+export const DEFAULT_SPLIT = 54;
+/** Where the right hand's sound starts, or null when all keys sound the same. */
+export const splitOf = ({ values, expanded }: Pick<Preset, 'values' | 'expanded'>): number | null => {
+  if (expanded) return expanded.split;
+  return values.keyboardMode === MODE.split ? values.splitPoint ?? DEFAULT_SPLIT : null;
 };
 
 /** One line in plain words, such as "Split: Accordion | Strings 1, ambience 2". */

@@ -4,7 +4,7 @@ import type { EffectCode } from '../protocol/gs';
 /** A preset played through the app with the piano's hidden (GS) sounds. */
 
 export const MAX_LAYERS = 3;
-export const CURVES = ['linear', 'soft', 'hard'] as const;
+export const CURVES = ['linear', 'soft', 'hard', 'organ'] as const;
 export type Curve = (typeof CURVES)[number];
 export type ZoneName = 'left' | 'right';
 
@@ -67,9 +67,11 @@ export const zonesOf = (s: ExpandedSetup): { zone: ZoneName; layers: Layer[] }[]
     ? [{ zone: 'right', layers: s.right }]
     : [{ zone: 'left', layers: s.left }, { zone: 'right', layers: s.right }];
 
-const CURVE_POWER: Record<Curve, number> = { linear: 1, soft: 0.6, hard: 1.6 };
+/** An organ is equally loud however hard you play. */
+const ORGAN_VELOCITY = 100;
+const CURVE_POWER = { linear: 1, soft: 0.6, hard: 1.6 };
 export const shapeVelocity = (velocity: number, curve: Curve): number =>
-  Math.max(1, Math.min(127, Math.round(127 * (velocity / 127) ** CURVE_POWER[curve])));
+  curve === 'organ' ? ORGAN_VELOCITY : Math.max(1, Math.min(127, Math.round(127 * (velocity / 127) ** CURVE_POWER[curve])));
 
 /** The note a layer plays for a key, or null when it falls off the keyboard. */
 export function layerNote(layer: Layer, key: number): number | null {
@@ -125,6 +127,15 @@ export function sanitizeExpanded(raw: unknown, newId: () => string): ExpandedSet
 }
 
 export const DEFAULT_SOUND = '5/25/64'; // Wurly 200
+export const DEFAULT_ORGAN = '17/0/69'; // Full Stops
+
+/** Quieter and rounder, for the left hand of an organ split. */
+export const LOWER_ORGAN = '17/0/66';
+
+/** An organ that behaves like one: even touch, and a rotary speaker to switch while playing. */
+export const createOrgan = (id: string, sound = DEFAULT_ORGAN): ExpandedSetup => ({
+  ...createSetup([{ ...createLayer(id, sound), curve: 'organ' }]), effect: { type: 'rotary', speed: 'slow' },
+});
 
 /** Every word must appear in the name or category. */
 export function searchSounds(query: string, accept: (s: GsSound) => boolean = () => true): GsSound[] {

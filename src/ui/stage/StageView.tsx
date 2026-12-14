@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { KeysApp } from '../../app';
-import { canPairInApp, openPairingSheet } from '../../host';
 import type { Preset } from '../../presets/preset';
-import type { SoundStatus } from '../../stage/stage';
 import type { ScreenAwake } from '../../stage/wakeLock';
 import type { Transport } from '../../transport/types';
+import { Connection } from '../Connection';
 import { useChanges } from '../hooks';
-import { fieldList, summarize } from '../labels';
+import { summarize } from '../labels';
+import { Pads } from '../Pads';
+import { SoundState, canResend } from '../SoundState';
 import { HoldButton } from './HoldButton';
+import { RotaryButton } from './RotaryButton';
 
 const RELOCK_MS = 15_000;
 
@@ -16,37 +18,6 @@ const linkName = ({ kind, name }: Transport): string =>
   : kind === 'web-bluetooth' || /bluetooth/i.test(name ?? '') ? 'BT'
   : /digital piano/i.test(name ?? '') ? 'USB' // the FP-30's own USB name
   : 'MIDI';
-
-function SoundLine({ status, hidden }: { status: SoundStatus; hidden: boolean }) {
-  switch (status.kind) {
-    case 'sending': return <p class="sound">Sending</p>;
-    case 'applied': return <p class="sound good">{hidden ? '✓ Playing' : '✓ On the piano'}</p>;
-    case 'differs': return <p class="sound warn">Different on the piano: {fieldList(status.fields)}</p>;
-    case 'partial': return <p class="sound warn">Partly applied. Not changed: {fieldList(status.fields)}</p>;
-    case 'failed': return <p class="sound bad">✕ Not applied</p>;
-    case 'released': return <p class="sound warn">Hidden sound is off. The piano plays its own sound.</p>;
-    case 'offline': return <p class="sound bad">{status.willSend ? 'Waiting. Goes out when the piano is back.' : 'Piano not connected'}</p>;
-  }
-}
-
-function Connection({ app }: { app: KeysApp }) {
-  const { session, transport } = app.rig;
-  const { status, error } = session.snapshot;
-  if (status === 'ready') return null;
-  const reconnecting = status !== 'disconnected';
-  const connect = () => {
-    if (canPairInApp() && transport.kind === 'web-midi' && error?.code === 'not-found') openPairingSheet();
-    else void app.connect(app.rig.kind);
-  };
-  // While reconnecting, a tap only helps where the Bluetooth sheet can be opened.
-  const showButton = !reconnecting || (canPairInApp() && error?.code === 'not-found');
-  return (
-    <div class="stage-banner" role="alert">
-      <span>{reconnecting ? 'Connecting to the piano. Your last sound keeps playing.' : error?.message ?? 'The piano is not connected.'}</span>
-      {showButton && <button type="button" onClick={connect}>Connect piano</button>}
-    </div>
-  );
-}
 
 type Tab = 'song' | 'list' | 'favorites';
 
@@ -59,7 +30,7 @@ export function StageView({ app, awake, editPreset, leave }: {
   const { stage, library, settings } = app;
   const { session, transport, guard } = app.rig;
   useChanges(stage.onChange, app.onRigChange, session.onChange, awake.onChange, settings.onChange, guard.onChange);
-  const [tab, setTab] = useState<Tab>('song');
+  const [tab, setTab] = useState<Tab>(stage.selected ? 'song' : 'list');
   const [unlocked, setUnlocked] = useState(false);
   const [panicked, setPanicked] = useState<string | null>(null);
 
@@ -78,20 +49,22 @@ export function StageView({ app, awake, editPreset, leave }: {
     return () => clearTimeout(timer);
   }, [panicked]);
 
-  const { entries, index, current, upcoming, isGuest } = stage;
+  const { entries, index, upcoming, isGuest, selected } = stage;
+  const current = selected ? stage.current : null;
   const status = stage.soundStatus();
   const { status: link } = session.snapshot;
   const pill = link === 'ready' ? ['ready', 'Ready'] : link === 'disconnected' ? ['off', 'Disconnected']
     : link === 'degraded' ? ['busy', 'Not answering'] : ['busy', 'Connecting'];
   const favorites = library.favorites;
-  const needsApply = status.kind === 'differs' || status.kind === 'partial' || status.kind === 'failed' || status.kind === 'released';
+  const needsApply = current !== null && canResend(status);
+  const inSetlist = library.findSetlist(stage.position.setlistId) !== undefined;
   const tip = awake.working === false && !settings.values.autoLockTipSeen;
 
   const song = (preset: Preset) => (
     <div class="stage-song">
       <h1 class={preset.name.length > 18 ? 'long' : preset.name.length <= 9 ? 'short' : ''}>{preset.name || 'Untitled'}</h1>
       <p class="summary">{summarize(preset)}</p>
-      <SoundLine status={status} hidden={current?.expanded != null} />
+      <SoundState status={status} hidden={current?.expanded != null} />
       {needsApply && <button type="button" class="apply" onClick={() => stage.apply()}>Send again</button>}
       {(preset.songKey || preset.notes) && (
         <p class="stage-notes">{preset.songKey && <strong>{preset.songKey}</strong>} {preset.notes}</p>
@@ -104,13 +77,13 @@ export function StageView({ app, awake, editPreset, leave }: {
       <div class="stage-top">
         <span class={`pill ${pill[0]}`} role="status">{pill[1]} {link === 'ready' && linkName(transport)}</span>
         <span class="stage-title">{stage.title}</span>
-        <strong class="stage-place" aria-label="Position">{entries.length ? `${index + 1} / ${entries.length}` : ''}</strong>
+        <strong class="stage-place" aria-label="Position">{inSetlist && selected && entries.length ? `${index + 1} / ${entries.length}` : ''}</strong>
       </div>
       <div class="stage-messages">
         <Connection app={app} />
-        {guard.active && <div class="stage-banner" role="alert"><span>Keys are playing through the app.</span></div>}
+        {guard.active && <div class="notice" role="alert"><span>Keys are playing through the app.</span></div>}
         {tip && (
-          <div class="stage-banner calm">
+          <div class="notice calm">
             <span>This browser can't keep the screen on. In iOS Settings, Display & Brightness, set Auto-Lock to Never.</span>
             <button type="button" onClick={() => settings.set({ autoLockTipSeen: true })}>OK</button>
           </div>
@@ -118,23 +91,17 @@ export function StageView({ app, awake, editPreset, leave }: {
       </div>
 
       <div class="stage-tabs" role="group" aria-label="View">
-        {([['song', 'Song'], ['list', 'List'], ...(favorites.length ? [['favorites', 'Favourites']] : [])] as [Tab, string][]).map(([t, label]) => (
+        {([['song', 'Now'], ['list', inSetlist ? 'Setlist' : 'Presets'], ...(favorites.length ? [['favorites', 'Favourites']] : [])] as [Tab, string][]).map(([t, label]) => (
           <button type="button" key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>{label}</button>
         ))}
       </div>
       <div class="stage-center">
-        {!current && <p class="sound">{library.loaded ? 'This setlist is empty. Hold Unlock to leave.' : 'Loading'}</p>}
+        {!library.loaded && <p class="sound">Loading</p>}
+        {library.loaded && entries.length === 0 && <p class="sound">Nothing here yet. Hold Unlock, then tap Leave.</p>}
+        {!current && tab === 'song' && upcoming && <p class="sound">Tap Next to start with {upcoming.name || 'Untitled'}.</p>}
         {current && tab === 'song' && song(current)}
         {tab === 'list' && (
-          <ol class="stage-list">
-            {entries.map((e, i) => (
-              <li key={e.id}>
-                <button type="button" class={`c-${e.preset.color}`} aria-current={i === index && !isGuest ? 'true' : undefined}
-                  ref={(el) => { if (el && i === index && !el.dataset.seen) { el.dataset.seen = '1'; el.scrollIntoView({ block: 'center' }); } }}
-                  onClick={() => { stage.goTo(i); setTab('song'); }}>{i + 1}. {e.preset.name || 'Untitled'}</button>
-              </li>
-            ))}
-          </ol>
+          <Pads app={app} onPlay={() => setTab('song')} />
         )}
         {tab === 'favorites' && (
           <>
@@ -144,15 +111,15 @@ export function StageView({ app, awake, editPreset, leave }: {
                   onClick={() => stage.playFavorite(p.id)}>{p.name || 'Untitled'}</button>
               ))}
             </div>
-            <SoundLine status={status} hidden={current?.expanded != null} />
+            <SoundState status={status} hidden={current?.expanded != null} />
             {needsApply && <button type="button" class="apply" onClick={() => stage.apply()}>Send again</button>}
           </>
         )}
       </div>
 
-      <p class="stage-next">{upcoming ? <>Next: <strong>{upcoming.name || 'Untitled'}</strong></> : entries.length > 0 && 'Last song'}</p>
-      <button type="button" class="stage-prev-button" disabled={index === 0 && !isGuest} onClick={() => stage.step('previous')}>
-        {isGuest ? 'Back to setlist' : 'Previous'}
+      <p class="stage-next">{upcoming ? <>Next: <strong>{upcoming.name || 'Untitled'}</strong></> : entries.length > 0 && inSetlist ? 'Last song' : 'Last preset'}</p>
+      <button type="button" class="stage-prev-button" disabled={!selected || (index === 0 && !isGuest)} onClick={() => stage.step('previous')}>
+        {isGuest ? 'Back to the list' : 'Previous'}
       </button>
       <button type="button" class="stage-next-button" disabled={!upcoming} onClick={() => stage.step('next')}>Next</button>
 
@@ -160,6 +127,7 @@ export function StageView({ app, awake, editPreset, leave }: {
         <HoldButton ms={500} class="panic" onHold={() => setPanicked(app.panic() ? 'All sound stopped' : 'No piano connected')}>
           {panicked ?? 'Hold: Panic'}
         </HoldButton>
+        {!unlocked && <RotaryButton app={app} />}
         {unlocked ? (
           <>
             {current && <button type="button" onClick={() => editPreset(current.id)}>Edit</button>}

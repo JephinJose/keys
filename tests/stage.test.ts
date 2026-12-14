@@ -7,6 +7,7 @@ import { actionFor, keyId } from '../src/stage/input';
 import { ScreenAwake } from '../src/stage/wakeLock';
 import { emptyLibrary, mergeLibraries, parseBackup, parseLibrary } from '../src/store/library';
 import { LibraryStore } from '../src/store/libraryStore';
+import { byFamily } from '../src/presets/family';
 import type { DemoTransport } from '../src/transport/demo';
 
 beforeEach(() => {
@@ -100,6 +101,83 @@ describe('stepping through a gig', () => {
   });
 });
 
+describe('the main screen', () => {
+  const families = async () => {
+    const library = new LibraryStore(noStorage);
+    await library.load();
+    const tone = (category: number, index: number) => ({ tone: { category, index } });
+    const add = (name: string, values: object) => library.add(name, values);
+    return { library, presets: [add('Strings', tone(2, 0)), add('Jazz organ', tone(2, 3)), add('Grand', tone(0, 0)), add('Church', tone(2, 5)), add('E-piano', tone(1, 0))] };
+  };
+  const names = (list: readonly { name: string }[]) => list.map((p) => p.name).join(', ');
+
+  it('lists pianos first, then organs, then the rest, and Next follows that order', async () => {
+    const { library } = await families();
+    const { stage } = await gig(memory(), library);
+    expect(names(stage.entries.map((e) => e.preset))).toBe('Grand, E-piano, Jazz organ, Church, Strings');
+    stage.setPlayable(true);
+    expect([stage.selected, stage.upcoming!.name]).toEqual([false, 'Grand']);
+    stage.step('previous');
+    expect(stage.selected).toBe(false);
+    stage.step('next');
+    expect([stage.current!.name, stage.upcoming!.name]).toEqual(['Grand', 'E-piano']);
+  });
+
+  it('arranging stays inside a family', async () => {
+    const { library, presets } = await families();
+    library.movePreset(presets[3].id, 0);
+    expect(names(byFamily(library.presets))).toBe('Grand, E-piano, Church, Jazz organ, Strings');
+    library.movePreset(presets[2].id, 99);
+    expect(names(byFamily(library.presets))).toBe('E-piano, Grand, Church, Jazz organ, Strings');
+  });
+
+  it('switching lists keeps the sound and the preset', async () => {
+    const { stage, piano, setlist, library } = await gig();
+    stage.setPlayable(true);
+    stage.play(library.presets[2].id);
+    await tick(500);
+    piano.received.length = 0;
+    stage.show(setlist.id);
+    expect([stage.index, stage.selected, stage.soundStatus().kind]).toEqual([2, true, 'applied']);
+    stage.show(null);
+    library.updateSetlist(setlist.id, { items: setlist.items.slice(0, 1) });
+    stage.show(setlist.id);
+    expect([stage.selected, stage.active]).toEqual([false, false]);
+    await tick(200);
+    expect(piano.received.filter((m) => m[7] === 0x12)).toEqual([]);
+  });
+
+  it('a preset tapped while disconnected goes out later, but nothing is sent unasked', async () => {
+    const { stage, piano, link, library } = await gig();
+    stage.setPlayable(true);
+    link.available = false;
+    link.drop();
+    await tick(1000);
+    stage.play(library.presets[3].id);
+    link.available = true;
+    await tick(6000);
+    expect(piano.get('ambience')).toBe(4);
+  });
+
+  it('edits to the preset that is playing are sent at once, and only what changed', async () => {
+    const { app, stage, piano, library } = await gig();
+    stage.setPlayable(true);
+    const { id } = library.presets[0];
+    stage.play(id);
+    await tick(500);
+    piano.received.length = 0;
+    for (const ambience of [2, 3, 1, 3, 4, 1]) { // ends where it began
+      library.update(id, { values: { ...library.find(id)!.values, ambience } });
+      app.rig.recaller.refresh(library.find(id)!);
+      await tick(7);
+    }
+    await tick(600);
+    expect([piano.get('ambience'), stage.soundStatus().kind]).toEqual([1, 'applied']);
+    const written = new Set(piano.received.filter((m) => m[7] === 0x12).map((m) => toHex(m.slice(8, 12))));
+    expect([...written]).toEqual(['01 00 02 1A']);
+  });
+});
+
 describe('when the link fails during a gig', () => {
   it('a song chosen while disconnected goes out when the piano is back', async () => {
     const { stage, piano, link, setlist } = await gig();
@@ -168,7 +246,7 @@ describe('crash recovery', () => {
     const second = await gig(first.kv, first.library);
     expect([second.stage.active, second.stage.index, second.stage.current!.name]).toEqual([true, 2, 'Song 3']);
     expect(second.piano.received.filter((m) => m[7] === 0x12 && m[10] === 0x02)).toEqual([]);
-    second.stage.leave();
+    second.stage.unlock();
     expect((await gig(first.kv, first.library)).stage.active).toBe(false);
   });
 

@@ -25,7 +25,7 @@ function Ports({ app, transport }: { app: KeysApp; transport: WebMidiTransport }
   );
 }
 
-export function Home({ app, openHelp }: { app: KeysApp; openHelp: () => void }) {
+export function ConnectScreen({ app, openHelp }: { app: KeysApp; openHelp: () => void }) {
   const { session, transport } = app.rig;
   useChanges(session.onChange, session.state.onChange, app.settings.onChange);
   const { status, error, identity, needsIdentityConfirmation } = session.snapshot;

@@ -1,16 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
-import { button, noSidewaysScroll, openDemoLab, pill, test } from './helpers';
-
-const presets = (page: Page) => page.locator('.presets li');
+import { button, lit, newEmpty, noSidewaysScroll, openDemoLab, pad, pads, pill, test, toMain } from './helpers';
 
 async function capture(page: Page, name: string) {
-  await button(page, 'Presets').click();
-  await button(page, 'Capture from piano').click();
+  await toMain(page);
+  await button(page, '＋ New').click();
+  await button(page, /^Save what's on the piano now/).click();
   await page.getByLabel('Name', { exact: true }).fill(name);
-  await button(page, 'Done').click();
+  await toMain(page);
+  await lit(page, name);
 }
 async function demoControl(page: Page, name: string) {
+  await toMain(page);
   await button(page, 'Settings').click();
   await button(page, 'Open Lab').click();
   await button(page, name).click();
@@ -21,19 +22,19 @@ test('capture, change the piano, recall, and find it after a reload', async ({ p
   await openDemoLab(page);
   await capture(page, 'Opening song');
   await demoControl(page, 'Change tone');
-  await button(page, 'Presets').click();
-  await presets(page).getByRole('button', { name: /^Opening song/ }).click();
-  await expect(page.getByText(/✓ Applied in 0\.\d s/)).toBeVisible();
+  await toMain(page);
+  await pad(page, 'Opening song').click();
+  await lit(page, 'Opening song');
   await page.screenshot({ path: info.outputPath('presets.png'), fullPage: true });
 
   await demoControl(page, 'Change tone');
-  await button(page, 'Presets').click();
+  await toMain(page);
   await expect(page.getByText('Changed on the piano: tone')).toBeVisible();
 
   await page.reload();
-  await button(page, 'Presets').click();
-  await expect(presets(page)).toHaveCount(1);
-  await expect(presets(page)).toContainText('Opening song');
+  await toMain(page);
+  await expect(pads(page)).toHaveCount(1);
+  await expect(pad(page, 'Opening song')).toBeVisible();
 });
 
 test('a setting the piano refuses is named', async ({ page }, info) => {
@@ -42,67 +43,154 @@ test('a setting the piano refuses is named', async ({ page }, info) => {
   await capture(page, 'Verse');
   await demoControl(page, 'Change ambience');
   await button(page, 'Refuse ambience').click();
-  await button(page, 'Presets').click();
-  await presets(page).getByRole('button', { name: /^Verse/ }).click();
+  await toMain(page);
+  await pad(page, 'Verse').click();
   await expect(page.getByText('Partly applied. Not changed: ambience')).toBeVisible();
   await page.screenshot({ path: info.outputPath('partial.png'), fullPage: true });
 });
 
-test('editor: modes, leave as is, typed values', async ({ page }, info) => {
+test('editor: every change is heard at once, and saved', async ({ page }, info) => {
   await page.goto('/');
-  await button(page, 'Presets').click();
-  await button(page, 'New empty preset').click();
-  await page.getByLabel('Name', { exact: true }).fill('Split song');
-  await expect(page.getByLabel('Ambience')).toHaveValue('');
-  await page.getByLabel('Keyboard mode').selectOption('Split');
-  await expect(page.getByLabel('Second tone', { exact: true })).toBeHidden();
-  await page.getByLabel('Tone', { exact: true }).selectOption('Strings 1');
-  await page.getByLabel('Left tone').selectOption('Acoustic Bass');
-  await page.getByLabel('Split point').selectOption('F3');
+  await openDemoLab(page);
+  await newEmpty(page, 'Split song');
+  await expect(page.getByRole('group', { name: 'Ambience' })).toContainText('As is');
+  await button(page, 'Split').click();
+  await expect(button(page, /^Second sound/)).toBeHidden();
+  await button(page, /^Right hand/).click();
+  await expect(page.getByText('Tap a sound and play the piano.')).toBeVisible();
+  await button(page, 'Grand Piano 2').click();
+  await page.screenshot({ path: info.outputPath('tones.png') });
+  await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+  await button(page, 'Split point down').click();
+  for (let i = 0; i < 3; i++) await button(page, 'Transpose down').click();
+  await page.getByText('More settings').click();
   await page.getByLabel('Volume').fill('150');
   await expect(page.getByText('Use 0 to 100. Still saved as leave as is.')).toBeVisible();
   await page.getByLabel('Volume').fill('70');
   await page.getByLabel('Tuning').fill('441,5');
-  await page.getByLabel('Transpose').selectOption('-2');
-  await page.getByRole('button', { name: 'blue' }).click();
+  await expect(page.getByText('✓ On the piano')).toBeVisible();
+  await page.getByText('Colour, key and notes').click();
+  await button(page, 'blue').click();
   await page.getByLabel('Song key').fill('E♭');
   await noSidewaysScroll(page);
   await page.screenshot({ path: info.outputPath('editor.png'), fullPage: true });
+  await page.waitForTimeout(900); // half-typed numbers are sent after a pause
+  await expect(page.getByText('✓ On the piano')).toBeVisible();
+
+  await toMain(page);
+  await button(page, 'Settings').click();
+  await button(page, 'Open Lab').click();
+  await button(page, 'Live state').click();
+  await expect(page.getByTestId('masterVolume')).toHaveText('70');
+  await expect(page.getByTestId('transpose')).toHaveText('-2');
+
   await page.reload();
-  await button(page, 'Presets').click();
-  await expect(presets(page)).toContainText('Split: Acoustic Bass | Strings 1, transpose -2, volume 70');
-  await button(page, 'Edit Split song').click();
+  await toMain(page);
+  await expect(pad(page, 'Split song')).toContainText('Split: Acoustic Bass | Grand Piano 2');
+  await pad(page, 'Split song').click();
+  await button(page, 'Edit').click();
+  await expect(page.getByRole('group', { name: 'Split point' })).toContainText('F3');
+  await page.getByText('More settings').click();
   await expect(page.getByLabel('Tuning')).toHaveValue('441.5');
-  await expect(page.getByLabel('Split point')).toHaveValue('53');
+});
+
+test('a preset keeps the name of its sound until you name it', async ({ page }) => {
+  await page.goto('/');
+  await toMain(page);
+  await button(page, 'Add piano').click();
+  const name = page.getByLabel('Name', { exact: true });
+  await expect(name).toHaveValue('Grand Piano 1');
+  const choose = async (tone: string) => {
+    await button(page, /^Sound/).click();
+    await button(page, tone).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+  };
+  await choose('E-Piano 2');
+  await expect(name).toHaveValue('E-Piano 2');
+  await name.fill('My tune');
+  await choose('Grand Piano 3');
+  await expect(name).toHaveValue('My tune');
+});
+
+test('the main screen: piano and organ pads, one tap each', async ({ page }, info) => {
+  await page.goto('/');
+  await openDemoLab(page);
+  await toMain(page);
+  await button(page, 'Add starter sounds').click();
+  await expect(page.getByRole('region', { name: 'Piano' }).locator('.pad:not(.add)')).toHaveCount(4);
+  await expect(page.getByRole('region', { name: 'Organ' }).locator('.pad:not(.add)')).toHaveCount(4);
+  await pad(page, 'Church Organ 1').click();
+  await lit(page, 'Church Organ 1');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Church Organ 1');
+  await pad(page, 'E-Piano 1').click();
+  await lit(page, 'E-Piano 1');
+  await expect(page.locator('.pad[data-light="on"]')).toHaveCount(1);
+  await page.keyboard.press('ArrowRight');
+  await lit(page, 'E-Piano 2');
+
+  await button(page, 'Add organ').click();
+  await toMain(page);
+  await lit(page, 'Full Stops');
+  await button(page, 'Rotary: slow').click();
+  await expect(button(page, 'Rotary: fast')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('main.png') });
+  await noSidewaysScroll(page);
+  const size = page.viewportSize()!;
+  for (const b of await page.locator('.home-bottom button').all()) {
+    const box = (await b.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(64);
+    expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+  }
+  const area = (await page.locator('.home-pads').boundingBox())!;
+  expect(area.height, 'room for pads').toBeGreaterThan(300);
+
+  await button(page, 'All presets ▾').click();
+  await button(page, 'Change the order').click();
+  await button(page, 'Move Church Organ 1 up').click();
+  await toMain(page);
+  await expect(page.getByRole('region', { name: 'Organ' }).locator('.pad strong')).toHaveText(
+    ['Jazz Organ 1', 'Church Organ 1', 'Jazz Organ 2', 'Church Organ 2', 'Full Stops']);
+});
+
+test('a change made on the piano can be kept', async ({ page }) => {
+  await page.goto('/');
+  await openDemoLab(page);
+  await capture(page, 'Verse');
+  await demoControl(page, 'Change ambience');
+  await toMain(page);
+  await expect(page.getByText('Changed on the piano: ambience')).toBeVisible();
+  await button(page, 'Keep the change').click();
+  await lit(page, 'Verse');
+  await button(page, 'Undo').click();
+  await expect(page.getByText('Changed on the piano: ambience')).toBeVisible();
 });
 
 test('duplicate, delete, undo and older versions', async ({ page }) => {
   await page.goto('/');
-  await button(page, 'Presets').click();
-  await button(page, 'New empty preset').click();
-  await page.getByLabel('Name', { exact: true }).fill('Keep me');
+  await newEmpty(page, 'Keep me');
   await button(page, 'Duplicate').click();
-  await expect(presets(page)).toHaveCount(2);
-  await button(page, 'Edit Keep me copy').click();
+  await expect(pads(page)).toHaveCount(2);
+  await pad(page, 'Keep me copy').click();
+  await button(page, 'Edit').click();
   await button(page, 'Delete').click();
-  await expect(presets(page)).toHaveCount(1);
+  await expect(pads(page)).toHaveCount(1);
   await button(page, 'Undo').click();
-  await expect(presets(page)).toHaveCount(2);
-  await button(page, 'Edit Keep me copy').click();
+  await expect(pads(page)).toHaveCount(2);
+  await pad(page, 'Keep me copy').click();
+  await button(page, 'Edit').click();
   await button(page, 'Delete').click();
   await button(page, 'Settings').click();
   await expect(page.getByText(/Before deleting Keep me copy/).first()).toBeVisible();
   await button(page, 'Restore').first().click();
-  await button(page, 'Presets').click();
-  await expect(presets(page)).toHaveCount(2);
+  await toMain(page);
+  await expect(pads(page)).toHaveCount(2);
   await noSidewaysScroll(page);
 });
 
 test('export a backup and import it on a clean device', async ({ page, browser, baseURL }, info) => {
   await page.goto('/');
-  await button(page, 'Presets').click();
-  await button(page, 'New empty preset').click();
-  await page.getByLabel('Name', { exact: true }).fill('Travels well');
+  await newEmpty(page, 'Travels well');
+  await toMain(page);
   await button(page, 'Settings').click();
   const [download] = await Promise.all([page.waitForEvent('download'), button(page, 'Export backup').click()]);
   expect(download.suggestedFilename()).toMatch(/^keys-backup-\d{4}-\d\d-\d\d\.json$/);
@@ -112,12 +200,13 @@ test('export a backup and import it on a clean device', async ({ page, browser, 
 
   const other = await (await browser.newContext()).newPage();
   await other.goto(baseURL!);
+  await toMain(other);
   await button(other, 'Settings').click();
   await other.getByLabel('Import backup').setInputFiles(file);
   await button(other, 'Add to my presets').click();
   await expect(other.getByText('1 preset added, 0 updated, 0 already up to date.')).toBeVisible();
-  await button(other, 'Presets').click();
-  await expect(presets(other)).toContainText('Travels well');
+  await toMain(other);
+  await expect(pads(other)).toContainText('Travels well');
   await button(other, 'Settings').click();
   await other.getByLabel('Import backup').setInputFiles({ name: 'photo.json', mimeType: 'application/json', buffer: Buffer.from('nope') });
   await button(other, 'Add to my presets').click();
@@ -131,7 +220,7 @@ test('presets can be used offline', async ({ page, context }) => {
   await page.reload();
   await openDemoLab(page);
   await capture(page, 'Basement venue');
-  await presets(page).getByRole('button', { name: /^Basement venue/ }).click();
-  await expect(page.getByText(/✓ Applied/)).toBeVisible();
+  await pad(page, 'Basement venue').click();
+  await lit(page, 'Basement venue');
   await expect(pill(page)).toHaveText('Ready (demo)');
 });

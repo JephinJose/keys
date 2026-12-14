@@ -29,6 +29,8 @@ const fieldsOf = (values: PresetValues): PresetField[] => PRESET_FIELDS.filter((
 interface Run {
   abort: AbortController;
   values: PresetValues;
+  /** Settings this run or an interrupted one may have changed, whatever the piano last reported. */
+  inFlight: PresetField[];
 }
 
 /** Moves presets between the app and the piano. The latest recall always wins. */
@@ -55,20 +57,21 @@ export class Recaller {
   }
 
   /** Resolves with the outcome, or null when a newer recall took over. */
-  async recall(preset: Preset): Promise<Recall | null> {
+  async recall(preset: Preset, { onlyChanges = false } = {}): Promise<Recall | null> {
     const own = valuesToSend(preset);
     // Stepping quickly through presets must end the same way as stepping slowly, so
     // take along what the interrupted one would have set.
-    const values = { ...this.running?.values, ...own };
+    const { values: interrupted = {}, inFlight = [] } = this.running ?? {};
+    const values = { ...interrupted, ...own };
     this.running?.abort.abort();
-    const run: Run = (this.running = { abort: new AbortController(), values });
+    const run: Run = (this.running = { abort: new AbortController(), values, inFlight });
     const started = performance.now();
     this.sent = own;
     const fields = fieldsOf(own);
     const base = { presetId: preset.id, count: fields.length, expanded: preset.expanded !== null };
     this.set({ ...base, status: 'sending', failed: [], ms: 0 });
 
-    const outcome = preset.expanded ? await this.sendExpanded(preset, run) : await this.sendPanel(values, fields, run);
+    const outcome = preset.expanded ? await this.sendExpanded(preset, run) : await this.sendPanel(onlyChanges ? this.changesIn(run) : values, fields, run);
     if (this.running !== run) return null;
     this.running = null;
     const recall: Recall = { ...base, ...outcome, ms: performance.now() - started };
@@ -76,9 +79,23 @@ export class Recaller {
     return recall;
   }
 
+  /** The settings the piano does not have yet. */
+  private changesIn(run: Run): PresetValues {
+    const { values, inFlight } = run;
+    const live = this.session.state.values;
+    return Object.fromEntries(
+      fieldsOf(values).filter((f) => inFlight.includes(f) || !sameValue(live[f], values[f])).map((f) => [f, values[f]]),
+    );
+  }
+
+  private send(values: PresetValues, run: Run): ReturnType<typeof applyAndVerify> {
+    run.inFlight = [...new Set([...run.inFlight, ...fieldsOf(values)])];
+    return applyAndVerify(this.session, values, { signal: run.abort.signal });
+  }
+
   private async sendPanel(values: PresetValues, fields: PresetField[], run: Run): Promise<Pick<Recall, 'status' | 'failed'>> {
     this.guard.release();
-    const result = await applyAndVerify(this.session, values, { signal: run.abort.signal });
+    const result = await this.send(values, run);
     const failed = fields.filter((f) => result.failed.includes(f));
     if (failed.length > 0) return { status: failed.length < fields.length ? 'partial' : 'failed', failed };
     // A preset with nothing to send still needs a piano to be "applied" to.
@@ -88,17 +105,13 @@ export class Recaller {
   private async sendExpanded(preset: Preset, run: Run): Promise<Pick<Recall, 'status' | 'failed'>> {
     const { signal } = run.abort;
     const deadline = performance.now() + HANDS_UP_MS;
-    const live = this.session.state.values;
     if (!this.player.playing) {
       // The piano may never notice a release that happens after Local Control goes
       // off, so let the old sound finish first.
       await this.keys.waitHandsUp(HANDS_UP_MS, signal);
     }
     // Usually right already, which keeps the change between two hidden presets quick.
-    const wrong = Object.fromEntries(
-      fieldsOf(run.values).filter((f) => !sameValue(live[f], run.values[f])).map((f) => [f, run.values[f]]),
-    );
-    const result = await applyAndVerify(this.session, wrong, { signal });
+    const result = await this.send(this.changesIn(run), run);
     const failed = fieldsOf(valuesToSend(preset)).filter((f) => result.failed.includes(f));
     if (signal.aborted) return { status: 'failed', failed };
     if (failed.length > 0) {
@@ -114,9 +127,13 @@ export class Recaller {
     return { status: answered && this.player.playing ? 'verified' : 'failed', failed: [] };
   }
 
-  /** Edits to the hidden-sound preset that is playing are heard at once. */
+  /** Edits to the preset that is on the piano are heard at once. */
   refresh(preset: Preset): void {
-    if (this.last?.presetId !== preset.id || !this.last.expanded || !preset.expanded) return;
+    if (this.last?.presetId !== preset.id || this.session.snapshot.status !== 'ready') return;
+    if (!preset.expanded) {
+      void this.recall(preset, { onlyChanges: true });
+      return;
+    }
     if (this.running) void this.recall(preset);
     else if (this.player.playing && !this.player.update(preset.expanded)) void this.recall(preset);
   }

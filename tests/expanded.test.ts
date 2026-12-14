@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KeysApp } from '../src/app';
 import { GS_SOUNDS } from '../src/data/sounds';
-import { createLayer, layerNote, sanitizeExpanded, searchSounds, shapeVelocity, soundKey, type ExpandedSetup } from '../src/presets/expanded';
+import { createLayer, createOrgan, layerNote, sanitizeExpanded, searchSounds, shapeVelocity, soundKey, type ExpandedSetup } from '../src/presets/expanded';
 import { fromHex, toHex } from '../src/protocol/bytes';
 import { emptyLibrary, parseBackup, parseLibrary, toBackup } from '../src/store/library';
 import { LibraryStore } from '../src/store/libraryStore';
@@ -68,6 +68,7 @@ describe('layer maths', () => {
       expect(all).toEqual([...all].sort((a, b) => a - b));
       expect([Math.min(...all) >= 1, all[126]]).toEqual([true, 127]);
     }
+    expect([1, 64, 127].map((v) => shapeVelocity(v, 'organ'))).toEqual([100, 100, 100]);
     expect(shapeVelocity(64, 'linear')).toBe(64);
     expect(shapeVelocity(40, 'soft')).toBeGreaterThan(shapeVelocity(40, 'hard'));
   });
@@ -214,6 +215,19 @@ describe('changing presets while playing', () => {
   });
 });
 
+describe('changing quickly between normal and hidden presets', () => {
+  it.each([5, 20, 40, 60, 90, 130])('ends in single mode without transpose, %i ms after a split preset', async (ms) => {
+    const { library, songs, stage, piano, go } = await gig();
+    library.update(songs[0].id, { values: { transpose: 3, keyboardMode: 1, tone: { category: 0, index: 1 } } });
+    await go(3);
+    stage.goTo(0);
+    await tick(ms);
+    stage.goTo(1);
+    await tick(1500);
+    expect([piano.get('keyboardMode'), piano.get('transpose'), stage.soundStatus().kind]).toEqual([0, 0, 'applied']);
+  });
+});
+
 describe('the keys always come back', () => {
   it('when the page is hidden, and hidden sounds resume when it returns', async () => {
     const { app, stage, piano, go, down, sounding } = await gig();
@@ -262,12 +276,19 @@ describe('the keys always come back', () => {
     expect(piano.localControl).toBe(false);
   });
 
-  it('when leaving Stage view', async () => {
+  it('when leaving the screens where presets are played', async () => {
     const { stage, piano, go } = await gig();
     await go(1);
-    stage.leave();
+    stage.setPlayable(true);
+    stage.unlock();
+    await tick(50);
+    expect(piano.localControl).toBe(false); // the main screen plays presets too
+    stage.setPlayable(false);
     await tick(50);
     expect(piano.localControl).toBe(true);
+    stage.setPlayable(true);
+    await tick(500);
+    expect([piano.localControl, stage.soundStatus().kind]).toEqual([false, 'applied']);
   });
 
   it('after a lost link the sound comes back by itself, with nothing left hanging', async () => {
@@ -363,6 +384,23 @@ describe('the effect', () => {
     piano.powerCycle();
     await tick(6000);
     expect(through(piano)).toEqual([WURLY]);
+  });
+
+  it('the rotary switch works while playing, and does not change the preset', async () => {
+    const { app, library, songs, piano, go, down, sounding, stage } = await gig();
+    library.update(songs[1].id, { expanded: createOrgan('o') });
+    await go(1);
+    await down(60);
+    const { player } = app.rig;
+    expect(player.rotary).toBe('slow');
+    piano.received.length = 0;
+    player.toggleRotary();
+    await tick(100);
+    expect(piano.received.map(toHex)).toEqual([expect.stringMatching(/^F0 41 10 42 12 40 4. 23 01 22 00 7F 6E 40/)]);
+    expect([player.rotary, sounding(), stage.soundStatus().kind]).toEqual(['fast', ['17/0/69:60'], 'applied']);
+    expect(library.find(songs[1].id)!.expanded!.effect!.speed).toBe('slow');
+    await go(2);
+    expect(player.rotary).toBeNull();
   });
 
   it('a new speed sends one message', async () => {
@@ -506,7 +544,9 @@ describe('a very bad gig', () => {
     stage.apply();
     await tick(3000);
     expect(stage.soundStatus().kind).toBe('applied');
-    stage.leave();
+    stage.setPlayable(true);
+    stage.unlock();
+    stage.setPlayable(false);
     await tick(200);
     expect(piano.localControl).toBe(true);
     expect(piano.violations).toEqual([]);

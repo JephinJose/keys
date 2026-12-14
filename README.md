@@ -2,7 +2,9 @@
 
 A stage controller for the Roland FP-30 (the original, not the FP-30X), for iPhone and iPad.
 
-Status: **M5, complete and waiting for hardware tests**. Connection and Lab are confirmed on a real FP-30 over USB from a Mac. Presets, Stage, hidden sounds and effects have only run on the simulated piano, and nothing has been tested on iPhone or iPad yet: see [HARDWARE_TESTS.md](HARDWARE_TESTS.md).
+The presets are the app: piano and organ pads, one tap each, with the sound that plays shown above them as on a keyboard. Stage view locks the same presets full screen. Setlists are optional.
+
+Status: **complete and waiting for hardware tests**. Connection and Lab are confirmed on a real FP-30 over USB from a Mac. Presets, Stage view, hidden sounds and effects have only run on the simulated piano, and nothing has been tested on iPhone or iPad yet: see [HARDWARE_TESTS.md](HARDWARE_TESTS.md).
 
 Live: https://jephinjose.github.io/keys/
 
@@ -24,8 +26,8 @@ Live: https://jephinjose.github.io/keys/
 | `src/transport/` | Web MIDI, Web Bluetooth and demo links behind one interface. |
 | `src/piano/` | Send queue, live state, and the session (handshake, watchdog, reconnect). |
 | `src/sim/` | The simulated FP-30. Its assumptions are listed at the top of the file. |
-| `src/presets/` | What a preset is, capture and recall. |
-| `src/stage/` | Place in the gig, pedals, keeping the screen on. |
+| `src/presets/` | What a preset is, capture and recall. `family.ts` decides what counts as piano or organ. |
+| `src/stage/` | Which preset is up, pedals, keeping the screen on. |
 | `src/store/` | Saving, history, backup files. |
 | `src/lab/` | Timing tests and the MIDI log. |
 | `src/data/` | The GS sound list. |

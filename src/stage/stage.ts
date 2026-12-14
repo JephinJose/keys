@@ -1,4 +1,5 @@
 import type { KeysApp, Rig } from '../app';
+import { byFamily } from '../presets/family';
 import { PRESET_FIELDS, valuesToSend, type Preset, type PresetField } from '../presets/preset';
 import { sameValue } from '../piano/recall';
 import type { SettingsStore, StepAction } from '../settings';
@@ -32,11 +33,22 @@ export type SoundStatus =
   /** Not connected. `willSend`: goes out by itself as soon as the piano is back. */
   | { kind: 'offline'; willSend: boolean };
 
-/** The gig: which preset is up, and what moves it on. */
+/** Fields and menus keep their arrow keys and space bar. */
+const isTyping = (target: EventTarget | null): boolean =>
+  typeof Element !== 'undefined' && target instanceof Element && target.closest('input, select, textarea, dialog, [role="dialog"]') !== null;
+
+/** Which preset is up, and what moves it on. Used by the main screen and by Stage view. */
 export class Stage {
   private readonly changes = new Listeners<void>();
   readonly onChange = this.changes.add;
+  /** Stage view: full screen and locked. */
   active = false;
+  /** The main screen or the preset editor is open, where presets are played as well. */
+  private playable = false;
+  /** Pedals step through presets on the main screen, but not while one is being edited. */
+  private stepping = false;
+  /** A preset has been chosen. Until then, the piano simply has its own sound. */
+  selected = false;
   position: StagePosition = { setlistId: null, itemId: null, index: 0 };
   /** A favourite tapped in the grid. The place in the setlist stays where it was. */
   private guest: string | null = null;
@@ -65,7 +77,7 @@ export class Stage {
   get entries(): StageEntry[] {
     const { library } = this.app;
     const setlist = library.findSetlist(this.position.setlistId);
-    if (!setlist) return library.presets.map((preset) => ({ id: preset.id, preset }));
+    if (!setlist) return byFamily(library.presets).map((preset) => ({ id: preset.id, preset }));
     return library.entries(setlist).map(({ item, preset }) => ({ id: item.id, preset }));
   }
 
@@ -86,7 +98,7 @@ export class Stage {
   }
 
   get upcoming(): Preset | null {
-    return this.entries[this.index + 1]?.preset ?? null;
+    return this.entries[this.selected ? this.index + 1 : this.index]?.preset ?? null;
   }
 
   /** Start on purpose: opens Stage view and sends the preset. */
@@ -98,18 +110,67 @@ export class Stage {
     this.goTo(index);
   }
 
-  leave(): void {
-    this.active = false;
-    this.pending = false;
-    this.guest = null;
-    this.wantsKeys = false;
-    this.app.rig.recaller.letGo();
+  /** Lock what is on screen now. Nothing is sent. */
+  lock(): void {
+    this.active = true;
     this.save();
     this.changes.emit();
   }
 
+  /** Back to the main screen. The sound stays. */
+  unlock(): void {
+    this.active = false;
+    this.save();
+    this.changes.emit();
+  }
+
+  /** Whether presets can be played from the screen that is open. Elsewhere the piano has its own keys back. */
+  setPlayable(on: boolean, steps = on): void {
+    this.stepping = steps;
+    if (on === this.playable) return;
+    this.playable = on;
+    const { last } = this.app.rig.recaller;
+    const underway = last?.status === 'sending' && last.presetId === this.current?.id;
+    if (on && !underway) this.resume();
+    else if (on) return;
+    else if (!this.active) this.app.rig.recaller.letGo();
+  }
+
+  /** Presets can be played right now. */
+  get on(): boolean {
+    return this.active || this.playable;
+  }
+
+  private get steps(): boolean {
+    return this.active || this.stepping;
+  }
+
+  /** Show another list. The sound does not change until a preset is tapped. */
+  show(setlistId: string | null): void {
+    const { current, selected } = this;
+    this.position = { setlistId, itemId: null, index: 0 };
+    this.guest = null;
+    // Stay on the preset that is sounding, if the new list has it.
+    const index = current && selected ? this.entries.findIndex((e) => e.preset.id === current.id) : -1;
+    if (index >= 0) this.position = { setlistId, itemId: this.entries[index].id, index };
+    this.selected = index >= 0;
+    this.save();
+    this.changes.emit();
+  }
+
+  /** Play a preset, wherever it is. */
+  play(presetId: string): void {
+    const index = this.entries.findIndex((e) => e.preset.id === presetId);
+    if (index >= 0) this.goTo(index);
+    else this.playFavorite(presetId);
+  }
+
   step(action: StepAction): void {
     if (this.guest && action === 'previous') return this.goTo(this.index); // back to the setlist
+    if (!this.selected) {
+      if (action === 'next') this.goTo(this.index); // nothing chosen yet: start here
+      return;
+    }
     this.goTo(this.index + (action === 'next' ? 1 : -1));
   }
 
@@ -117,6 +178,7 @@ export class Stage {
     const entry = this.entries[index];
     if (!entry) return; // at either end: never wrap around by surprise
     this.guest = null;
+    this.selected = true;
     this.position = { ...this.position, itemId: entry.id, index };
     this.save();
     this.apply();
@@ -124,6 +186,7 @@ export class Stage {
 
   playFavorite(presetId: string): void {
     this.guest = presetId;
+    this.selected = true;
     this.apply();
   }
 
@@ -135,7 +198,7 @@ export class Stage {
   /** After a lost link or a trip to another app, hidden sounds need to be started again. */
   resume(): void {
     const { session, player } = this.app.rig;
-    if (this.active && this.wantsKeys && !player.playing && session.snapshot.status === 'ready') this.apply();
+    if (this.on && this.wantsKeys && !player.playing && session.snapshot.status === 'ready') this.apply();
   }
 
   /** Send the current preset, now or when the piano is back. */
@@ -153,7 +216,7 @@ export class Stage {
     void this.app.recall(preset).finally(stop).then(() => {
       // The link broke while sending, so some settings may be missing even if it is back by now.
       const { last } = recaller;
-      if (!dropped || !this.active || this.current?.id !== preset.id) return;
+      if (!dropped || !this.on || this.current?.id !== preset.id) return;
       if (last?.presetId === preset.id && last.status !== 'verified' && last.status !== 'sending') this.apply();
     });
   }
@@ -177,7 +240,7 @@ export class Stage {
 
   /** Page-turner pedals arrive as key presses. */
   handleKey(event: KeyboardEvent): void {
-    if (!this.active || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (!this.steps || isTyping(event.target) || event.metaKey || event.ctrlKey || event.altKey) return;
     const action = actionFor(this.settings.values.pedalKeys, keyId(event));
     if (!action) return;
     event.preventDefault(); // no scrolling, and no pressing of a focused button
@@ -187,24 +250,25 @@ export class Stage {
 
   private follow(rig: Rig): void {
     // The key or pedal that means "next" should not be heard while we play the notes.
-    rig.player.swallow = (msg) => this.active && isTrigger(this.settings.values.trigger, msg);
+    rig.player.swallow = (msg) => this.steps && isTrigger(this.settings.values.trigger, msg);
     rig.session.onMessage((msg) => {
       // Keep the detector up to date even when it is not used.
       const fires = this.detector.fires(this.settings.values.trigger, msg);
-      if (fires && this.active && this.app.rig === rig && this.bounce.pass()) this.step('next');
+      if (fires && this.steps && this.app.rig === rig && this.bounce.pass()) this.step('next');
     });
     rig.session.onChange((s) => {
       if (this.app.rig !== rig) return;
-      if (s.status === 'ready' && this.pending && this.active) this.apply();
+      if (s.status === 'ready' && this.pending && this.on) this.apply();
       else if (s.status === 'ready') this.resume();
       this.changes.emit();
     });
+    rig.player.onChange(() => this.changes.emit());
     rig.session.state.onChange(() => this.changes.emit());
     rig.recaller.onChange(() => this.changes.emit());
   }
 
   private save(): void {
-    this.store.set(KEY, JSON.stringify({ ...this.position, active: this.active }));
+    this.store.set(KEY, JSON.stringify({ ...this.position, active: this.active, selected: this.selected }));
   }
 
   private restore(): void {
@@ -218,6 +282,7 @@ export class Stage {
       };
       // Only the place is restored. The sound is left alone: the piano may be in use.
       this.active = raw.active === true;
+      this.selected = this.active && raw.selected !== false;
     } catch {
       // Start from the top.
     }

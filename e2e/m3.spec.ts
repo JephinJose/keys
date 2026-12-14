@@ -1,19 +1,22 @@
 import { expect, type Page } from '@playwright/test';
-import { button, noSidewaysScroll, openDemoLab, pill, test } from './helpers';
+import { button, newEmpty, noSidewaysScroll, pad, pill, startDemo, test, toMain } from './helpers';
+
+async function openSetlists(page: Page) {
+  await toMain(page);
+  await page.locator('.pads-bar button').first().click();
+  await button(page, 'Setlists').click();
+}
 
 /** Three presets that differ in ambience, in one setlist, with the demo piano connected. */
 async function prepare(page: Page) {
-  await page.goto('/');
-  await openDemoLab(page);
-  for (const [name, ambience] of [['Opening', '1'], ['Autumn Leaves in a very slow version', '2'], ['Encore', '4']]) {
-    await button(page, 'Presets').click();
-    await button(page, 'New empty preset').click();
-    await page.getByLabel('Name', { exact: true }).fill(name);
-    await page.getByLabel('Ambience').selectOption(ambience);
-    await page.getByLabel('Tone', { exact: true }).selectOption('Strings 1');
+  await startDemo(page);
+  for (const [name, taps] of [['Opening', 1], ['Autumn Leaves in a very slow version', 2], ['Encore', 3]] as const) {
+    await newEmpty(page, name);
+    for (let i = 0; i < taps; i++) await button(page, 'Ambience up').click();
+    await page.getByText('Colour, key and notes').click();
     await button(page, '☆ Add to favourites').click();
   }
-  await button(page, 'Setlists').click();
+  await openSetlists(page);
   await button(page, 'New setlist').click();
   await page.getByLabel('Name', { exact: true }).fill('Friday');
   for (const n of ['Opening', 'Autumn Leaves in a very slow version', 'Encore']) await button(page, `Add ${n}`).click();
@@ -22,7 +25,7 @@ const title = (page: Page) => page.getByRole('heading', { level: 1 });
 const place = (page: Page) => page.getByLabel('Position');
 async function start(page: Page) {
   await button(page, 'Done').click();
-  await button(page, 'Start from the top').click();
+  await button(page, 'Play Friday on stage').click();
   await expect(title(page)).toHaveText('Opening');
 }
 async function hold(page: Page, name: string, ms: number) {
@@ -46,9 +49,9 @@ test('a gig: next, previous, list, favourites', async ({ page }, info) => {
   await expect(title(page)).toHaveText('Autumn Leaves in a very slow version');
   await expect(page.getByText('✓ On the piano')).toBeVisible();
   await page.screenshot({ path: info.outputPath('stage-long.png') });
-  await button(page, 'List').click();
+  await button(page, 'Setlist').click();
   await page.screenshot({ path: info.outputPath('stage-list.png') });
-  await button(page, '3. Encore').click();
+  await pad(page, 'Encore').click();
   await expect(title(page)).toHaveText('Encore');
   await expect(button(page, 'Next')).toBeDisabled();
   await button(page, 'Favourites').click();
@@ -73,7 +76,7 @@ test('every stage button is at least 64 px and on screen', async ({ page }) => {
 test('pedal keys step, even when a button has focus', async ({ page }) => {
   await prepare(page);
   await start(page);
-  await button(page, 'List').focus();
+  await button(page, 'Setlist').focus();
   await page.keyboard.press('Space');
   await expect(title(page)).toHaveText(/^Autumn/);
   await page.waitForTimeout(200);
@@ -93,8 +96,9 @@ test('locked: short taps on Unlock and Panic do nothing, holding works', async (
   await expect(page.getByText('All sound stopped')).toBeVisible();
   await hold(page, 'Hold: Unlock', 1200);
   await button(page, 'Leave').click();
-  await expect(title(page)).toHaveText('Setlists');
-  await expect(button(page, 'Start from the top')).toBeVisible();
+  // Back on the main screen, with the same list and the same sound.
+  await expect(button(page, 'Friday ▾')).toBeVisible();
+  await expect(page.getByText('✓ On the piano')).toBeVisible();
 });
 
 test('a reload in the middle of a gig comes back to the same song', async ({ page }, info) => {
@@ -131,11 +135,13 @@ test('drag to reorder', async ({ page }) => {
 
 test('learning a pedal button', async ({ page }) => {
   await page.goto('/');
+  await toMain(page);
   await button(page, 'Settings').click();
   await button(page, 'Learn Next').click();
   await page.keyboard.press('F9');
   await expect(page.getByText(/^Next:.*F9/)).toBeVisible();
   await page.reload();
+  await toMain(page);
   await button(page, 'Settings').click();
   await expect(page.getByText(/^Next:.*F9/)).toBeVisible();
 });
@@ -156,14 +162,14 @@ test('presets saved by the previous version are still there', async ({ page }) =
     };
   }));
   await page.goto('/');
-  await button(page, 'Presets').click();
-  await expect(page.locator('.presets li')).toContainText('From version 1');
-  await button(page, 'Setlists').click();
+  await toMain(page);
+  await expect(pad(page, 'From version 1')).toBeVisible();
+  await openSetlists(page);
   await button(page, 'New setlist').click();
   await button(page, 'Add From version 1').click();
   await page.reload();
-  await button(page, 'Setlists').click();
-  await expect(page.getByText('1 song, current gig')).toBeVisible();
+  await openSetlists(page);
+  await expect(page.getByText('1 song')).toBeVisible();
 });
 
 test('if Stage view crashes, the basics keep working', async ({ page }) => {
@@ -174,7 +180,7 @@ test('if Stage view crashes, the basics keep working', async ({ page }) => {
     Object.defineProperty(Element.prototype, 'scrollIntoView', { ...describe, value() { throw new Error('boom'); } });
   });
   await start(page);
-  await button(page, 'List').click();
+  await button(page, 'Setlist').click();
   await expect(button(page, 'Show the full Stage view')).toBeVisible();
   await button(page, 'Next').click();
   await expect(title(page)).toHaveText(/^Autumn/);

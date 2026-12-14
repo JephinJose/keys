@@ -4,7 +4,7 @@ import {
   NO_EFFECT, chorusType, effectDepth, effectToChorus, effectToReverb, insertEffect, partEffect, reverbType,
 } from '../protocol/gs';
 import {
-  EFFECTS, SPEEDS, findSound, layerNote, shapeVelocity, zonesOf, type ExpandedSetup, type Layer, type ZoneName,
+  EFFECTS, SPEEDS, findSound, layerNote, shapeVelocity, zonesOf, type ExpandedSetup, type Layer, type Speed, type ZoneName,
 } from '../presets/expanded';
 import { Listeners } from '../util/listeners';
 import type { KeysGuard } from './keysGuard';
@@ -158,6 +158,20 @@ export class ExpandedPlayer {
         : partEffect(channel, NO_EFFECT, 0, 0, 0));
     }
     return sends;
+  }
+
+  /** Speed of the rotary speaker under the player's fingers, or null when there is none. */
+  get rotary(): Speed | null {
+    const effect = this.current?.setup.effect;
+    return effect?.type === 'rotary' ? effect.speed : null;
+  }
+
+  /** The switch on the organ: for this moment only, the preset keeps its own speed. */
+  toggleRotary(): void {
+    const { rotary, current } = this;
+    if (!rotary || !current) return;
+    this.update({ ...current.setup, effect: { type: 'rotary', speed: rotary === 'slow' ? 'fast' : 'slow' } });
+    this.changes.emit();
   }
 
   private stopped(): void {

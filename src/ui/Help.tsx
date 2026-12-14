@@ -47,7 +47,7 @@ export function Help() {
         </details>
         <details>
           <summary>The page-turner pedal does nothing</summary>
-          <p>It only works in Stage view. Check its buttons in Settings with Learn. In MIDIWeb, turn off Musical Typing.</p>
+          <p>It works on the main screen and in Stage view, not while you edit. Check its buttons in Settings with Learn. In MIDIWeb, turn off Musical Typing.</p>
         </details>
         <details>
           <summary>Hidden sounds feel late</summary>
@@ -63,7 +63,8 @@ export function Help() {
           <li>Turn on Do Not Disturb, and charge or plug in this device.</li>
           <li>Open Keys once while you are online, then check that it opens in flight mode.</li>
           <li>Export a backup in Settings.</li>
-          <li>Step through the whole setlist once.</li>
+          <li>Tap through all the presets you will use.</li>
+          <li>Open Stage view. It keeps the screen on and locks the buttons that could leave it.</li>
         </ul>
       </section>
 

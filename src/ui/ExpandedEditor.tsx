@@ -1,16 +1,17 @@
 import { useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
 import {
-  CURVES, DEFAULT_SOUND, EFFECTS, EFFECT_NAMES, MAX_LAYERS, createLayer, soundName,
+  CURVES, DEFAULT_ORGAN, DEFAULT_SOUND, LOWER_ORGAN, EFFECTS, EFFECT_NAMES, MAX_LAYERS, createLayer, soundName,
   type Curve, type EffectName, type Speed, type ExpandedSetup, type Layer, type ZoneName,
 } from '../presets/expanded';
 import { newId } from '../presets/preset';
 import { CHORUS_TYPES, REVERB_TYPES } from '../protocol/gs';
-import { noteName } from './labels';
+import { familyOfSound } from '../presets/family';
+import { KeyboardStrip } from './KeyboardStrip';
+import { DEFAULT_SPLIT, noteName } from './labels';
 import { SoundPicker } from './SoundPicker';
 
-const CURVE_NAMES: Record<Curve, string> = { linear: 'Normal', soft: 'Soft, easier to play loud', hard: 'Hard, more control when quiet' };
-const DEFAULT_SPLIT = 54; // the piano's own default, F♯3
+const CURVE_NAMES: Record<Curve, string> = { linear: 'Normal', soft: 'Soft, easier to play loud', hard: 'Hard, more control when quiet', organ: 'Organ, always equally loud' };
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 const range = (min: number, max: number) => Array.from({ length: max - min + 1 }, (_, i) => min + i);
 
@@ -24,20 +25,40 @@ function LatencyHint({ app }: { app: KeysApp }) {
     : null;
 }
 
-export function ExpandedEditor({ app, id, setup }: { app: KeysApp; id: string; setup: ExpandedSetup }) {
+/** A new sound of the same kind as the rest. */
+const another = (like: Layer | undefined, organ = DEFAULT_ORGAN): Layer =>
+  like && familyOfSound(like.sound) === 'organ'
+    ? { ...createLayer(newId(), organ), curve: 'organ' }
+    : createLayer(newId(), DEFAULT_SOUND);
+
+/** Organs have an even touch and other sounds don't, unless the player chose otherwise. */
+function withSound(layer: Layer, sound: string): Partial<Layer> {
+  const organ = familyOfSound(sound) === 'organ';
+  const usual = familyOfSound(layer.sound) === 'organ' ? 'organ' : 'linear';
+  return { sound, ...(layer.curve === usual && { curve: organ ? 'organ' : 'linear' }) };
+}
+
+/** A preset that plays hidden sounds through the app. */
+export function ExpandedEditor({ app, id, setup, save }: {
+  app: KeysApp;
+  id: string;
+  setup: ExpandedSetup;
+  save: (setup: ExpandedSetup) => void;
+}) {
   const { library } = app;
   const [picking, setPicking] = useState<{ zone: ZoneName; layerId: string } | null>(null);
 
   const change = (edit: (now: ExpandedSetup) => ExpandedSetup) => {
     // Read the latest version: two quick edits must not undo each other.
     const now = library.find(id)?.expanded;
-    if (!now) return;
-    library.update(id, { expanded: edit(now) });
-    const updated = library.find(id);
-    if (updated) app.rig.recaller.refresh(updated);
+    if (now) save(edit(now));
   };
   const changeLayer = (zone: ZoneName, layerId: string, patch: Partial<Layer>) =>
     change((s) => ({ ...s, [zone]: s[zone].map((l) => (l.id === layerId ? { ...l, ...patch } : l)) }));
+
+  const splitAt = (split: number | null) => change((s) => ({
+    ...s, split, left: split !== null && s.left.length === 0 ? [another(s.right[0], LOWER_ORGAN)] : s.left,
+  }));
 
   const layerBox = (zone: ZoneName, layer: Layer, index: number) => {
     const at = `${zone}-${index}`;
@@ -64,8 +85,8 @@ export function ExpandedEditor({ app, id, setup }: { app: KeysApp; id: string; s
     );
     return (
       <div class="box layer" key={layer.id}>
-        <button type="button" class="plain sound-button" onClick={() => setPicking({ zone, layerId: layer.id })}>
-          {soundName(layer.sound)}<small>Change sound</small>
+        <button type="button" class={`sound-button ${setup.split === null ? '' : zone}`} onClick={() => setPicking({ zone, layerId: layer.id })}>
+          <small>Change sound</small>{soundName(layer.sound)}
         </button>
         {slider('volume', 'Volume')}
         {shift('octave', 'Octave', 3)}
@@ -106,7 +127,7 @@ export function ExpandedEditor({ app, id, setup }: { app: KeysApp; id: string; s
       {setup[zone].map((layer, i) => layerBox(zone, layer, i))}
       {setup[zone].length < MAX_LAYERS && (
         <button type="button" class="plain" onClick={() => {
-          const layer = createLayer(newId(), DEFAULT_SOUND);
+          const layer = another(setup.right[0]);
           change((s) => ({ ...s, [zone]: [...s[zone], layer] }));
           setPicking({ zone, layerId: layer.id });
         }}>{setup[zone].length ? 'Add a layer' : 'Add a sound'}</button>
@@ -132,26 +153,27 @@ export function ExpandedEditor({ app, id, setup }: { app: KeysApp; id: string; s
   return (
     <>
       <LatencyHint app={app} />
-      <section>
-        <h2>Keyboard</h2>
-        <div class="field">
-          <label for="split">Right side starts at</label>
-          <div>
-            <select id="split" value={String(setup.split ?? '')} onChange={(e) => {
-              const v = e.currentTarget.value;
-              change((s) => {
-                const split = v === '' ? null : Number(v);
-                const left = split !== null && s.left.length === 0 ? [createLayer(newId(), DEFAULT_SOUND)] : s.left;
-                return { ...s, split, left };
-              });
-            }}>
-              <option value="">No split</option>
-              {range(22, 108).map((n) => (
-                <option key={n} value={String(n)}>{noteName(n)}{n === DEFAULT_SPLIT ? ' (usual)' : ''}</option>
-              ))}
-            </select>
-          </div>
+      <section aria-label="Keyboard">
+        <div class="segments" role="group" aria-label="Keyboard">
+          <button type="button" aria-pressed={setup.split === null} onClick={() => splitAt(null)}>Whole keyboard</button>
+          <button type="button" aria-pressed={setup.split !== null} onClick={() => splitAt(setup.split ?? DEFAULT_SPLIT)}>Split</button>
         </div>
+        {setup.split !== null && (
+          <>
+            <KeyboardStrip split={setup.split} onSplit={splitAt} />
+            <p class="hint">Touch the keyboard to move the split.</p>
+            <div class="field">
+              <label for="split">Right side starts at</label>
+              <div>
+                <select id="split" value={String(setup.split)} onChange={(e) => splitAt(Number(e.currentTarget.value))}>
+                  {range(22, 108).map((n) => (
+                    <option key={n} value={String(n)}>{noteName(n)}{n === DEFAULT_SPLIT ? ' (usual)' : ''}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </>
+        )}
       </section>
       {setup.split !== null && zoneSection('left', 'Left side')}
       {zoneSection('right', setup.split === null ? 'Sounds' : 'Right side')}
@@ -190,7 +212,7 @@ export function ExpandedEditor({ app, id, setup }: { app: KeysApp; id: string; s
       </section>
       {picking && picked && (
         <SoundPicker library={library} selected={picked.sound} live={app.rig.recaller.playingId === id}
-          pick={(sound) => changeLayer(picking.zone, picking.layerId, { sound })} close={() => setPicking(null)} />
+          pick={(sound) => changeLayer(picking.zone, picking.layerId, withSound(picked, sound))} close={() => setPicking(null)} />
       )}
     </>
   );

@@ -6,7 +6,12 @@ import { useChanges } from './hooks';
 
 const REPO = 'https://github.com/JephinJose/keys';
 
-export function Settings({ app, openLab, openHelp }: { app: KeysApp; openLab: () => void; openHelp: () => void }) {
+export function Settings({ app, openLab, openHelp, openConnect }: {
+  app: KeysApp;
+  openLab: () => void;
+  openHelp: () => void;
+  openConnect: () => void;
+}) {
   useChanges(updates.onChange);
   return (
     <main>
@@ -17,9 +22,12 @@ export function Settings({ app, openLab, openHelp }: { app: KeysApp; openLab: ()
           <button type="button" onClick={() => updates.apply()}>Update now</button>
         </section>
       )}
-      <button type="button" class="plain" onClick={openHelp}>Help</button>
-      <HandsFree settings={app.settings} />
+      <div class="tiles">
+        <button type="button" onClick={openConnect}>Piano connection</button>
+        <button type="button" onClick={openHelp}>Help</button>
+      </div>
       <Backup library={app.library} />
+      <HandsFree settings={app.settings} />
       <section>
         <h2>Connection tests</h2>
         <button type="button" class="plain" onClick={openLab}>Open Lab</button>

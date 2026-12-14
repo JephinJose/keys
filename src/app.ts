@@ -102,11 +102,11 @@ export class KeysApp {
     void session.connect({ interactive: false });
   }
 
-  /** On stage, keep trying even when the very first connection fails. */
+  /** Where presets are played, keep trying even when the very first connection fails. */
   private retry(): void {
     const { session } = this.rig;
     const { status, error } = session.snapshot;
-    if (!this.wanted || !this.stage.active || status !== 'disconnected' || !error) return;
+    if (!this.wanted || !this.stage.on || status !== 'disconnected' || !error) return;
     if (RETRYABLE.includes(error.code)) void session.connect({ interactive: false });
   }
 

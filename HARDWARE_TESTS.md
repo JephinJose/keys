@@ -8,7 +8,7 @@ The numbers point to the full tests below.
 | | Must be true | Tests |
 |---|---|---|
 | [ ] | It connects, and follows the piano when you press its buttons | A1 to A3, B1 to B3 |
-| [ ] | Every preset in the setlist turns green and sounds right, also while you hold a chord | H1 to H9, J1 |
+| [ ] | Every preset you will use lights up and sounds right, also while you hold a chord | H1 to H9, J1 |
 | [ ] | After switching the piano off and on, it reconnects by itself | J6 |
 | [ ] | After a force-close, it comes back to the same song | J5 |
 | [ ] | Panic works, and stray touches do nothing | J7, J8 |
@@ -104,12 +104,12 @@ Two tones from the same group are tested in H5.
 
 | # | Do this | Expected | Mac USB | MIDIWeb Bluetooth | MIDIWeb USB | Bluefy |
 |---|---|---|---|---|---|---|
-| H1 | Set up a Split on the piano, tap Capture from piano, name it | The summary matches the piano | [ ] | [ ] | [ ] | [ ] |
-| H2 | Change tone, mode and transpose on the piano, then tap the preset | Green "Applied", and it sounds right | [ ] | [ ] | [ ] | [ ] |
+| H1 | Set up a Split on the piano, go back to the presets and tap Save as preset, name it | The summary matches the piano | [ ] | [ ] | [ ] | [ ] |
+| H2 | Change tone, mode and transpose on the piano, then tap the preset | The pad lights up with "On the piano", and it sounds right | [ ] | [ ] | [ ] | [ ] |
 | H3 | Look at the time shown | Under 1 s with a cable, under 2 s over Bluetooth | [ ] | [ ] | [ ] | [ ] |
 | H4 | Tap the preset, then change a tone on the piano | "Changed on the piano: tone" | [ ] | [ ] | [ ] | [ ] |
-| H5 | New empty preset: Dual, tone Strings 1, second tone Choir 1. Tap Try it on the piano | You hear both. Write down whether it says Applied or Partly applied | [ ] | [ ] | [ ] | [ ] |
-| H6 | Tap three presets quickly one after another | The piano ends on the last one, green | [ ] | [ ] | [ ] | [ ] |
+| H5 | New, Empty: Two together, main sound Strings 1, second sound Choir 1 | You hear both. Write down whether it says On the piano or Partly applied | [ ] | [ ] | [ ] | [ ] |
+| H6 | Tap three presets quickly one after another | The piano ends on the last one, and only its pad is lit | [ ] | [ ] | [ ] | [ ] |
 | H7 | Hold a chord and tap a preset | Write down what happens to the sound | [ ] | [ ] | [ ] | [ ] |
 | H8 | Close Keys completely and open it again | All presets are still there | [ ] | [ ] | [ ] | [ ] |
 | H9 | Settings, Export backup, then Import backup with that file | The file can be saved and opened again | [ ] | [ ] | [ ] | [ ] |
@@ -118,15 +118,15 @@ The Lab report now lists your last 20 recalls with times, so one report at the e
 
 ## J. Stage (M3)
 
-Make a setlist with at least four presets that sound clearly different. Tap Start from the top.
+Make at least four presets that sound clearly different. Tap the first one, then Stage view.
 
 | # | Do this | Expected | Mac USB | MIDIWeb Bluetooth | MIDIWeb USB | Bluefy |
 |---|---|---|---|---|---|---|
-| J1 | Tap Next through the whole setlist | Each song turns green, and it sounds right | [ ] | [ ] | [ ] | [ ] |
+| J1 | Tap Next through all the presets | Each song turns green, and it sounds right | [ ] | [ ] | [ ] | [ ] |
 | J2 | Look at the top left | Ready, with USB or BT. Write it down if it says MIDI | [ ] | [ ] | [ ] | [ ] |
 | J3 | Step with your page-turner pedal, next and back | One step per press. If nothing happens in MIDIWeb, turn off Musical Typing | [ ] | [ ] | [ ] | [ ] |
 | J4 | Leave the device alone for 10 minutes in Stage view | The screen stays on, or Keys shows the Auto-Lock tip | n/a | [ ] | [ ] | [ ] |
-| J5 | Reload or force-close Keys in the middle of the setlist, then open it | Same song, reconnects, and the sound does not change. Write it down if it needs a tap | [ ] | [ ] | [ ] | [ ] |
+| J5 | Reload or force-close Keys in the middle of the list, then open it | Same song, reconnects, and the sound does not change. Write it down if it needs a tap | [ ] | [ ] | [ ] | [ ] |
 | J6 | Switch the piano off, tap Next twice, switch it on | It reconnects and the new song goes out by itself | [ ] | [ ] | [ ] | [ ] |
 | J7 | Hold a chord with the pedal down, then hold Panic | Sound stops. Write it down if the piano's own sound keeps ringing | [ ] | [ ] | [ ] | [ ] |
 | J8 | Brush over Panic and Unlock with your hand | Nothing happens | [ ] | [ ] | [ ] | [ ] |
@@ -136,7 +136,7 @@ Make a setlist with at least four presets that sound clearly different. Tap Star
 ## K. Hidden sounds (M4)
 
 Use a USB cable first. Repeat over Bluetooth only if Lab, Timing says the link is fast enough.
-Presets, New preset with hidden sounds, Try it on the piano.
+New, Electric piano. It plays straight away.
 
 | # | Do this | Expected | Mac USB | MIDIWeb Bluetooth | MIDIWeb USB | Bluefy |
 |---|---|---|---|---|---|---|
@@ -146,7 +146,7 @@ Presets, New preset with hidden sounds, Try it on the piano.
 | K4 | In Stage view, hold a chord on one hidden sound and step to another | The chord keeps its old sound until you let go. New notes have the new sound | [ ] | [ ] | [ ] | [ ] |
 | K5 | Hold a chord on a **normal** preset, step to a hidden one, keep holding for 5 seconds, let go | It switches after about 2 seconds. **Write down if the old chord keeps ringing.** If it does, does Panic stop it? | [ ] | [ ] | [ ] | [ ] |
 | K6 | The same with the damper pedal held instead of the keys | As K5 | [ ] | [ ] | [ ] | [ ] |
-| K7 | While a hidden sound plays, go to another app, then come back | The piano has its own sound while you are away. The hidden sound returns by itself in Stage view | n/a | [ ] | [ ] | [ ] |
+| K7 | While a hidden sound plays, go to another app, then come back | The piano has its own sound while you are away. The hidden sound returns by itself on the main screen and in Stage view | n/a | [ ] | [ ] | [ ] |
 | K8 | While holding a note, pull the cable or switch Bluetooth off, then reconnect | No note hangs after reconnecting, and the hidden sound returns by itself in Stage view. Write down whether the keys are silent while the link is down | [ ] | [ ] | [ ] | [ ] |
 | K9 | Force-close the browser while a hidden sound plays | Write down if the piano stays silent. Opening Keys or FUNCTION + the lowest F should fix it | [ ] | [ ] | [ ] | [ ] |
 | K10 | Half-pedal and repeated notes on a hidden piano sound | Feels right. Write down anything odd | [ ] | [ ] | [ ] | [ ] |
@@ -168,3 +168,14 @@ Presets, New preset with hidden sounds, Try it on the piano.
 
 Lab, Addresses. Tap Start fresh, change one thing on the piano (for example metronome volume), tap Read again,
 then Add to report. Useful ones: metronome volume, metronome tone, and headphones 3D ambience.
+
+## M. Piano and organ pads
+
+| # | Do this | You should see or hear | USB Mac | USB iOS | Bluetooth iOS |
+|---|---|---|---|---|---|
+| M1 | Add starter sounds, then tap all eight pads | Each pad lights up and sounds like its name | [ ] | [ ] | [ ] |
+| M2 | Tap + under Organ. Play softly, then hard | The same loudness both ways | [ ] | [ ] | [ ] |
+| M3 | Hold a chord on that organ and tap Rotary | The speaker speeds up and slows down, and the chord keeps sounding. Write down if the change is sudden | [ ] | [ ] | [ ] |
+| M4 | Edit a piano preset and tap Transpose and Ambience while you play | You hear each change at once. Write down any gap or click | [ ] | [ ] | [ ] |
+| M5 | Edit, Split, then slide your finger along the drawn keyboard | The split ends where you let go | [ ] | [ ] | [ ] |
+| M6 | Tap a piano pad, then an organ pad, several times | The right sound every time, and no key stays silent | [ ] | [ ] | [ ] |
