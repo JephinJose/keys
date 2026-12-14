@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { ListIcon, NewIcon, PlayIcon, SettingsIcon, StageIcon } from './icons';
+import { HomeIcon, ListIcon, NewIcon, SettingsIcon, StageIcon } from './icons';
 
 export type Place = 'main' | 'new' | 'setlists' | 'settings';
 
@@ -10,7 +10,7 @@ export function NavBar({ place, go, stage }: { place: Place | null; go: (place: 
   );
   return (
     <nav class="nav" aria-label="Main">
-      {item('main', 'Play', <PlayIcon />)}
+      {item('main', 'Home', <HomeIcon />)}
       {item('new', 'New', <NewIcon />)}
       {item('setlists', 'Setlists', <ListIcon />)}
       <button type="button" onClick={stage}><StageIcon /><span>Stage</span></button>

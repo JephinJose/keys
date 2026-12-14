@@ -13,7 +13,7 @@ export const UsbIcon = () => (
     <path d="M15.8 5.6h2.4V8h-2.4z" fill="currentColor" />
   </Icon>
 );
-export const PlayIcon = () => <Icon><path d="M4 5h16v14H4zM9.3 5v8M14.7 5v8M9.3 13v6M14.7 13v6" /></Icon>;
+export const HomeIcon = () => <Icon><path d="M4 11.5 12 4l8 7.5M6.5 9.5V20h11V9.5M10 20v-6h4v6" /></Icon>;
 export const NewIcon = () => <Icon><path d="M12 5v14M5 12h14" /></Icon>;
 export const ListIcon = () => <Icon><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" /></Icon>;
 export const StageIcon = () => <Icon><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></Icon>;

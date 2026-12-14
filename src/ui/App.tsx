@@ -66,10 +66,11 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
   };
 
   if (stage.active) {
+    const leave = () => { go({ name: 'main' }); stage.unlock(); };
     return (
-      <ErrorBoundary key="stage" onError={(e) => app.logError(e)} fallback={(retry) => <EmergencyStage app={app} retry={retry} />}>
+      <ErrorBoundary key="stage" onError={(e) => app.logError(e)} fallback={(retry) => <EmergencyStage app={app} retry={retry} leave={leave} />}>
         <StageView app={app} awake={awake}
-          leave={() => { go({ name: 'main' }); stage.unlock(); }}
+          leave={leave}
           editPreset={(id) => { edit(id); stage.unlock(); }} />
       </ErrorBoundary>
     );
@@ -83,12 +84,13 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
     go({ name: parent } as Screen);
   };
   const editing = screen.name === 'editor' || screen.name === 'setlist';
-  const backName = editing ? 'Done' : parent === 'main' ? 'Presets' : 'Back';
   return (
     <>
       {screen.name !== 'main' && (
         <header>
-          <button type="button" class="back" aria-label={backName} onClick={back}>{editing ? backName : `‹ ${backName}`}</button>
+          {/* Home is in the bar, so only a screen behind another one needs a way back. */}
+          {editing ? <button type="button" class="back" onClick={back}>Done</button>
+            : parent !== 'main' && <button type="button" class="back" aria-label="Back" onClick={back}>‹ Back</button>}
           <StatusPill app={app} />
         </header>
       )}

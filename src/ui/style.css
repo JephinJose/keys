@@ -1,8 +1,11 @@
+/* Lettering like a Roland panel, from fonts that iOS has itself: nothing to load, also offline. */
+@font-face { font-family: Panel; src: local('HelveticaNeue-CondensedBold'), local('Helvetica Neue Condensed Bold'); font-weight: 100 900; }
+:root { --text: 'Helvetica Neue', Helvetica, Arial, sans-serif; --panel-text: Panel, 'Helvetica Neue', Helvetica, Arial, sans-serif; }
 :root { color-scheme: dark; --bg: #121012; --panel: #1d1a1c; --raised: #2a2628; --line: #453f42; --edge: #6b6266; --ink: #f6f1e6; --muted: #b9b0aa;
   --felt: #b3263a; --left: #6fb4ff; --right: #ffc24b; --ok: #43d17a; --nav: 64px; --rail: 0px; }
 * { box-sizing: border-box; }
 body {
-  margin: 0; background: var(--bg); color: var(--ink); font: 500 18px/1.45 system-ui, sans-serif;
+  margin: 0; background: var(--bg); color: var(--ink); font: 500 18px/1.45 var(--text);
   padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(var(--nav) + env(safe-area-inset-bottom)) calc(var(--rail) + env(safe-area-inset-left));
   -webkit-text-size-adjust: 100%;
 }
@@ -109,7 +112,7 @@ button.swatch[aria-pressed='true'] { box-shadow: 0 0 0 3px #fff; }
 .stage {
   position: fixed; inset: 0; z-index: 5; display: grid; gap: 8px; background: #000; overflow: hidden;
   padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
-  grid-template: 'top top' auto 'messages messages' auto 'tabs tabs' auto 'center center' minmax(0, 1fr) 'keys keys' auto 'controls controls' auto 'upnext upnext' auto 'prev next' 96px 'bottom bottom' auto / 2fr 3fr;
+  grid-template: 'top top' auto 'messages messages' auto 'tabs tabs' auto 'center center' minmax(0, 1fr) 'keys keys' auto 'controls controls' auto 'upnext upnext' auto 'prev next' 96px 'panic lock' auto / 2fr 3fr;
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 .stage button { width: auto; min-width: 64px; min-height: 64px; margin: 0; padding: 8px 14px; background: var(--raised); color: var(--ink); border-color: var(--edge); }
@@ -119,7 +122,16 @@ button.swatch[aria-pressed='true'] { box-shadow: 0 0 0 3px #fff; }
 .stage-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; color: var(--muted); }
 .stage-place { font-size: 26px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .stage-messages { grid-area: messages; display: grid; gap: 8px; }
-.stage-tabs { grid-area: tabs; display: flex; gap: 8px; }
+.stage-pick { grid-area: tabs; display: grid; gap: 8px; min-width: 0; }
+.stage-tabs { display: flex; gap: 8px; }
+/* Favourites: always in view, one tap each. */
+.stage-favs { display: flex; gap: 8px; min-width: 0; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.stage-favs:empty { display: none; }
+.stage .stage-favs button { flex: 1 0 104px; padding: 8px 6px 4px; border: 1px solid var(--line); border-top: 5px solid var(--c, var(--edge)); border-radius: 10px; font: 700 17px/1.1 var(--panel-text); letter-spacing: 0.02em; }
+.stage .stage-favs button[aria-pressed='true'] { border-color: var(--ink); border-top-color: var(--ok); }
+.stage-favs .c-gray.f-piano { --c: #f4f1e8; } .stage-favs .c-gray.f-organ { --c: #d08a4e; }
+.stage-favs span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.stage .stage-favs button.add { flex: 0 0 104px; border: 2px dashed var(--edge); background: none; color: var(--muted); }
 .stage .stage-tabs button { flex: 1; padding: 8px 4px; font-size: 18px; }
 .stage-center > .sound { margin: auto 0; }
 .stage-center { grid-area: center; overflow-y: auto; display: flex; flex-direction: column; }
@@ -133,15 +145,19 @@ button.swatch[aria-pressed='true'] { box-shadow: 0 0 0 3px #fff; }
 .stage button.apply { align-self: center; padding: 8px 32px; background: var(--right); color: #000; border-color: var(--right); }
 .stage-notes { margin: 12px 0 0; font-size: 18px; color: var(--muted); white-space: pre-wrap; }
 .stage-notes strong { color: var(--ink); }
-.stage-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); grid-auto-rows: minmax(76px, 1fr); gap: 8px; flex: 1; }
-.stage-grid button { border: 0; border-top: 10px solid var(--c); overflow-wrap: anywhere; }
 .stage-next { grid-area: upnext; margin: 0; font-size: 20px; text-align: center; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stage-next strong { color: var(--ink); }
 .stage .stage-prev-button { grid-area: prev; }
 .stage .stage-next-button { grid-area: next; background: var(--ink); color: #000; font-size: 32px; font-weight: 900; }
-.stage-bottom { grid-area: bottom; display: flex; gap: 8px; }
+/* While unlocked, these take the place of the tabs, so nothing else moves. */
+.stage-bottom { display: contents; }
+.stage-bottom .panic { grid-area: panic; } .stage-exit { grid-area: lock; }
+.stage-out { grid-area: tabs; } .stage:has(.stage-out) .stage-pick { display: none; }
 .stage-bottom > *, .stage-out button { flex: 1; font-size: 18px; }
-.stage-out { display: flex; gap: 8px; }
+.stage-out, .stage-exit { display: flex; gap: 8px; }
+.stage .stage-exit button { flex: 1; padding: 4px; }
+.home-key { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+header .pill { margin-left: auto; line-height: 44px; }
 .stage button.panic { background: var(--felt); border-color: #ff6961; font-weight: 900; }
 
 .hold { position: relative; overflow: hidden; touch-action: none; }
@@ -455,10 +471,8 @@ label.volume:not(.button) { display: grid; grid-template-columns: 1fr auto; alig
       'prev upnext next' auto 'panic controls lock' auto 'keys keys keys' auto / var(--side) minmax(0, 1fr) var(--side);
   }
   .stage.emergency { grid-template: 1fr 1fr / 1fr; }
-  .stage-bottom { display: contents; }
-  .stage-bottom .panic { grid-area: panic; } .stage-bottom .lock { grid-area: lock; }
-  /* While unlocked, the way out takes the place of the tabs, so nothing else moves. */
-  .stage-out { grid-area: tabs; } .stage:has(.stage-out) .stage-tabs { display: none; }
+  .stage-exit { flex-direction: column; }
+  .stage-favs { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
   .stage .effects { flex-direction: row; }
   .stage .effects .chips { flex: 1; grid-template-columns: repeat(6, minmax(64px, 1fr)); gap: 6px; }
   .stage .effects button.rotary { width: 130px; min-height: 64px; padding: 4px; font-size: 17px; }
@@ -508,8 +522,28 @@ label.volume:not(.button) { display: grid; grid-template-columns: 1fr auto; alig
   .stage-song { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 16px; }
   .stage .sound { margin: 2px 0; font-size: 16px; }
   .stage-messages .notice { padding: 1px 12px; font-size: 14px; }
+  /* One row: the two views, then the favourites, which slide. */
+  .stage-pick { grid-template-columns: auto minmax(0, 1fr); gap: 6px; } .stage-tabs { gap: 4px; }
+  .stage .stage-tabs button { flex: none; width: 76px; font-size: 14px; }
+  .stage-favs { display: flex; gap: 5px; } .stage .stage-favs button, .stage .stage-favs button.add { flex: 0 0 84px; font-size: 14px; padding: 4px 4px 2px; }
   .stage-controls { gap: 4px; }
   .stage button { font-size: 17px; } .stage .stage-next-button { font-size: 24px; }
   .stage .effects .chips { gap: 4px; } .stage .effects .chips button { font-size: 14px; } .stage .effects button.rotary { width: 84px; font-size: 14px; }
   .stage .keyboard { height: 34px; }
+}
+
+/* Printed on the panel: small capitals with air between them. What you named yourself stays as you typed it. */
+.nav button, .dial small, .volume small, .effects button, .family h2, .layouts button, .home-bar .panic, .display .actions button,
+.stage-tabs button, .stage-out button, .stage-bottom button, .stage .stage-prev-button, .stage .stage-next-button, .editor-main h2, .sound-button small, .sounds small {
+  font-family: var(--panel-text); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+}
+.dial output, .volume output, .stage-place { font-family: var(--panel-text); letter-spacing: 0.02em; }
+h1, .stage-song h1, .pad strong, .hand, input.name { font-weight: 700; letter-spacing: -0.01em; }
+.hand { font-family: var(--panel-text); letter-spacing: 0.03em; }
+.stage .stage-prev-button { padding: 4px; }
+.pad:has(.usb) strong { padding-right: 16px; }
+/* The name and what the piano does with it fit on an iPad, also below two rows of favourites. */
+@media (orientation: landscape) and (min-height: 501px) {
+  .stage-song h1 { font-size: 9vmin; } .stage-song h1.short { font-size: 10vmin; } .stage-song h1.long { font-size: 6.5vmin; }
+  .stage .summary, .stage .sound { margin: 2px 0; }
 }

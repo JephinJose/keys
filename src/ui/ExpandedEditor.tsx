@@ -42,7 +42,7 @@ function withSound(layer: Layer, sound: string): Partial<Layer> {
 }
 
 /** A preset that plays hidden sounds through the app. */
-export function ExpandedEditor({ app, preset, setup, save, live, head, sound, foot }: {
+export function ExpandedEditor({ app, preset, setup, save, live, head, sound, foot, home }: {
   app: KeysApp;
   preset: Preset;
   setup: ExpandedSetup;
@@ -51,6 +51,7 @@ export function ExpandedEditor({ app, preset, setup, save, live, head, sound, fo
   head: ComponentChildren;
   sound: ComponentChildren;
   foot: ComponentChildren;
+  home: () => void;
 }) {
   const { library } = app;
   const [picking, setPicking] = useState<{ zone: ZoneName; layerId: string } | null>(null);
@@ -314,7 +315,7 @@ export function ExpandedEditor({ app, preset, setup, save, live, head, sound, fo
       </div>
       {picking && picked && (
         <SoundPicker app={app} selected={{ sound: picked.sound }} live={live} builtIn={alone}
-          pick={(choice) => pick(picking.zone, picked, choice)} close={() => setPicking(null)} />
+          pick={(choice) => pick(picking.zone, picked, choice)} close={() => setPicking(null)} home={home} />
       )}
     </>
   );

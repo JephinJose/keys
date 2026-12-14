@@ -129,7 +129,7 @@ Make at least four presets that sound clearly different. Tap the first one, then
 | J5 | Reload or force-close Keys in the middle of the list, then open it | Same song, reconnects, and the sound does not change. Write it down if it needs a tap | [ ] | [ ] | [ ] | [ ] |
 | J6 | Switch the piano off, tap Next twice, switch it on | It reconnects and the new song goes out by itself | [ ] | [ ] | [ ] | [ ] |
 | J7 | Hold a chord with the pedal down, then hold Panic | Sound stops. Write it down if the piano's own sound keeps ringing | [ ] | [ ] | [ ] | [ ] |
-| J8 | Brush over Panic and Unlock with your hand | Nothing happens | [ ] | [ ] | [ ] | [ ] |
+| J8 | Brush over Panic, Home and Unlock with your hand | Nothing happens | [ ] | [ ] | [ ] | [ ] |
 | J9 | In Settings, choose the highest key as the Next key, then press it in Stage view | Steps to the next song. The note sounds too | [ ] | [ ] | [ ] | [ ] |
 | J10 | Play a full rehearsal with it | Write down anything that made you look twice | [ ] | [ ] | [ ] | [ ] |
 

@@ -157,7 +157,7 @@ export function Editor({ app, id, close, setNotice }: {
       </div>
     </>
   );
-  const parts = { app, preset, save, live, head, sound, foot };
+  const parts = { app, preset, save, live, head, sound, foot, home: close };
   return (
     <main class={`editor f-${familyOf(preset)}`}>
       {expanded ? <ExpandedEditor {...parts} setup={expanded} /> : <PanelEditor {...parts} change={change} />}

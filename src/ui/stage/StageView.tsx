@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { KeysApp } from '../../app';
+import { familyOf } from '../../presets/family';
 import type { Preset } from '../../presets/preset';
 import type { ScreenAwake } from '../../stage/wakeLock';
+import { MAX_FAVORITES } from '../../store/library';
 import { Connection } from '../Connection';
 import { useChanges } from '../hooks';
 import { summarize } from '../labels';
@@ -14,7 +16,7 @@ import { HoldButton } from './HoldButton';
 
 const RELOCK_MS = 15_000;
 
-type Tab = 'song' | 'list' | 'favorites';
+type Tab = 'song' | 'list';
 
 export function StageView({ app, awake, editPreset, leave }: {
   app: KeysApp;
@@ -24,7 +26,7 @@ export function StageView({ app, awake, editPreset, leave }: {
 }) {
   const { stage, library, settings } = app;
   const { session, transport, guard } = app.rig;
-  useChanges(stage.onChange, app.onRigChange, session.onChange, awake.onChange, settings.onChange, guard.onChange);
+  useChanges(stage.onChange, app.onRigChange, session.onChange, awake.onChange, settings.onChange, guard.onChange, library.onChange);
   const [tab, setTab] = useState<Tab>(stage.selected ? 'song' : 'list');
   const [unlocked, setUnlocked] = useState(false);
   const [panicked, setPanicked] = useState<string | null>(null);
@@ -85,30 +87,34 @@ export function StageView({ app, awake, editPreset, leave }: {
         )}
       </div>
 
+      <div class="stage-pick">
       <div class="stage-tabs" role="group" aria-label="View">
-        {([['song', 'Now'], ['list', inSetlist ? 'Setlist' : 'Presets'], ...(favorites.length ? [['favorites', 'Favourites']] : [])] as [Tab, string][]).map(([t, label]) => (
+        {([['song', 'Now'], ['list', inSetlist ? 'Setlist' : 'Presets']] as [Tab, string][]).map(([t, label]) => (
           <button type="button" key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>{label}</button>
         ))}
       </div>
+      <div class="stage-favs" role="group" aria-label="Favourites">
+        {favorites.map((p) => (
+          <button type="button" key={p.id} class={`fav c-${p.color} f-${familyOf(p)}`} aria-pressed={current?.id === p.id} onClick={() => {
+            // In a setlist, a favourite is a visit: the place in the list is kept.
+            if (inSetlist) stage.playFavorite(p.id);
+            else stage.play(p.id);
+            setTab('song');
+          }}><span>{p.name || 'Untitled'}</span></button>
+        ))}
+        {/* Adding is safe at any time. Taking one away needs Unlock. */}
+        {current && !library.isFavorite(current.id) && favorites.length < MAX_FAVORITES && (
+          <button type="button" class="add" onClick={() => library.setFavorite(current.id, true)}>☆ Add this</button>
+        )}
+      </div>
+      </div>
       <div class="stage-center">
         {!library.loaded && <p class="sound">Loading</p>}
-        {library.loaded && entries.length === 0 && <p class="sound">Nothing here yet. Hold Unlock, then tap Leave.</p>}
+        {library.loaded && entries.length === 0 && <p class="sound">Nothing here yet. Hold Home to add presets.</p>}
         {!current && tab === 'song' && upcoming && <p class="sound">Tap Next to start with {upcoming.name || 'Untitled'}.</p>}
         {current && tab === 'song' && song(current)}
         {tab === 'list' && (
           <Pads app={app} onPlay={() => setTab('song')} />
-        )}
-        {tab === 'favorites' && (
-          <>
-            <div class="stage-grid">
-              {favorites.map((p) => (
-                <button type="button" key={p.id} class={`c-${p.color}`} aria-pressed={current?.id === p.id}
-                  onClick={() => stage.playFavorite(p.id)}>{p.name || 'Untitled'}</button>
-              ))}
-            </div>
-            <SoundState status={status} hidden={current?.expanded != null} />
-            {needsApply && <button type="button" class="apply" onClick={() => stage.apply()}>Send again</button>}
-          </>
         )}
       </div>
 
@@ -129,20 +135,30 @@ export function StageView({ app, awake, editPreset, leave }: {
         </HoldButton>
         {unlocked ? (
           <>
-            <div class="stage-out">
-              {current && <button type="button" onClick={() => editPreset(current.id)}>Edit</button>}
-              <button type="button" onClick={leave}>Leave</button>
+            {current && <div class="stage-out">
+              <button type="button" onClick={() => editPreset(current.id)}>Edit this preset</button>
+              {library.isFavorite(current.id) && (
+                <button type="button" onClick={() => library.setFavorite(current.id, false)}>★ Remove favourite</button>
+              )}
+            </div>}
+            <div class="stage-exit">
+              <button type="button" onClick={leave}>Home</button>
+              <button type="button" onClick={() => setUnlocked(false)}>Lock</button>
             </div>
-            <button type="button" class="lock" onClick={() => setUnlocked(false)}>Lock</button>
           </>
-        ) : <HoldButton ms={1000} class="lock" onHold={() => setUnlocked(true)}>Hold: Unlock</HoldButton>}
+        ) : (
+          <div class="stage-exit">
+            <HoldButton ms={1000} onHold={leave}>Hold: Home</HoldButton>
+            <HoldButton ms={1000} onHold={() => setUnlocked(true)}>Hold: Unlock</HoldButton>
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
 /** Shown if the real Stage view ever crashes. As little as possible, so it cannot crash the same way. */
-export function EmergencyStage({ app, retry }: { app: KeysApp; retry: () => void }) {
+export function EmergencyStage({ app, retry, leave }: { app: KeysApp; retry: () => void; leave: () => void }) {
   useChanges(app.stage.onChange);
   return (
     <div class="stage emergency">
@@ -150,6 +166,7 @@ export function EmergencyStage({ app, retry }: { app: KeysApp; retry: () => void
       <button type="button" onClick={() => app.stage.step('previous')}>Previous</button>
       <button type="button" onClick={() => app.stage.step('next')}>Next</button>
       <HoldButton ms={500} class="panic" onHold={() => void app.panic()}>Hold: Panic</HoldButton>
+      <HoldButton ms={1000} onHold={leave}>Hold: Home</HoldButton>
       <button type="button" onClick={retry}>Show the full Stage view</button>
     </div>
   );

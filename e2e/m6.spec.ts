@@ -150,3 +150,59 @@ test('lying down, every control fits without scrolling', async ({ page }, info) 
   expect(keys.y).toBeGreaterThanOrEqual(area.y + area.height);
   expect(keys.y + keys.height).toBeLessThanOrEqual(page.viewportSize()!.height);
 });
+
+test('Home is on every screen, also on stage and while choosing a sound', async ({ page }) => {
+  await starters(page);
+  const home = page.locator('.home');
+  for (const place of ['New', 'Setlists', 'Settings'] as const) {
+    await nav(page, place);
+    await nav(page, 'Home');
+    await expect(home).toBeVisible();
+  }
+  await pad(page, 'Grand Piano 1').click();
+  await button(page, 'Edit').click();
+  await button(page, /^Sound/).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Home', exact: true }).click();
+  await expect(home).toBeVisible();
+
+  await nav(page, 'Stage');
+  const key = (await button(page, 'Hold: Home').boundingBox())!;
+  await page.mouse.move(key.x + key.width / 2, key.y + key.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(300);
+  await page.mouse.up();
+  await expect(page.locator('.stage'), 'a stray touch stays on stage').toBeVisible();
+  await page.mouse.down();
+  await page.waitForTimeout(1200);
+  await page.mouse.up();
+  await expect(home).toBeVisible();
+  await lit(page, 'Grand Piano 1');
+});
+
+test('favourites on the Now page: add while locked, switch at a tap, remove once unlocked', async ({ page }, info) => {
+  await starters(page);
+  await pad(page, 'Grand Piano 1').click();
+  await nav(page, 'Stage');
+  const favorites = page.getByRole('group', { name: 'Favourites' });
+  const title = page.getByRole('heading', { level: 1 });
+  await button(page, '☆ Add this').click();
+  await expect(button(page, '☆ Add this')).toBeHidden();
+  await button(page, 'Next').click();
+  await expect(title).toHaveText('Grand Piano 2');
+  await button(page, '☆ Add this').click();
+  await favorites.getByRole('button', { name: 'Grand Piano 1' }).click();
+  await expect(title).toHaveText('Grand Piano 1');
+  await expect(page.getByText('✓ On the piano')).toBeVisible();
+  await expect(favorites.getByRole('button', { name: 'Grand Piano 1' })).toHaveAttribute('aria-pressed', 'true');
+  await page.screenshot({ path: info.outputPath('favourites.png') });
+
+  const key = (await button(page, 'Hold: Unlock').boundingBox())!;
+  await page.mouse.move(key.x + key.width / 2, key.y + key.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(1200);
+  await page.mouse.up();
+  await button(page, '★ Remove favourite').click();
+  await button(page, 'Lock').click();
+  await expect(favorites.getByRole('button', { name: 'Grand Piano 1' })).toBeHidden();
+  await expect(favorites.getByRole('button', { name: 'Grand Piano 2' })).toBeVisible();
+});

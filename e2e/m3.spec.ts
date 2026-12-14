@@ -53,8 +53,8 @@ test('a gig: next, previous, list, favourites', async ({ page }, info) => {
   await pad(page, 'Encore').click();
   await expect(title(page)).toHaveText('Encore');
   await expect(button(page, 'Next')).toBeDisabled();
-  await button(page, 'Favourites').click();
-  await button(page, 'Opening').click();
+  await page.getByRole('group', { name: 'Favourites' }).getByRole('button', { name: 'Opening' }).click();
+  await expect(title(page)).toHaveText('Opening');
   await expect(place(page)).toHaveText('3 / 3');
   await expect(page.getByText('✓ On the piano')).toBeVisible();
   await page.screenshot({ path: info.outputPath('stage-favourites.png') });
@@ -87,15 +87,15 @@ test('pedal keys step, even when a button has focus', async ({ page }) => {
 test('locked: short taps on Unlock and Panic do nothing, holding works', async ({ page }) => {
   await prepare(page);
   await start(page);
-  await expect(button(page, 'Leave')).toBeHidden();
+  await expect(button(page, 'Home')).toBeHidden();
   await hold(page, 'Hold: Unlock', 300);
   await hold(page, 'Hold: Panic', 200);
-  await expect(button(page, 'Leave')).toBeHidden();
+  await expect(button(page, 'Home')).toBeHidden();
   await expect(page.getByText('All sound stopped')).toBeHidden();
   await hold(page, 'Hold: Panic', 700);
   await expect(page.getByText('All sound stopped')).toBeVisible();
   await hold(page, 'Hold: Unlock', 1200);
-  await button(page, 'Leave').click();
+  await button(page, 'Home').click();
   // Back on the main screen, with the same list and the same sound.
   await expect(button(page, 'Friday ▾')).toBeVisible();
   await expect(page.getByText('✓ On the piano')).toBeVisible();

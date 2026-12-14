@@ -90,7 +90,7 @@ function NumberInput({ field, value, change }: { field: NumberField; value: numb
 const MORE: NumberField[] = ['masterTuning', 'masterVolume', 'metronomeTempo', 'metronomeBeat', 'keyTouch'];
 
 /** A preset made of the FP-30's own sounds and settings. */
-export function PanelEditor({ app, preset, change, save, live, head, sound: shared, foot }: {
+export function PanelEditor({ app, preset, change, save, live, head, sound: shared, foot, home }: {
   app: KeysApp;
   preset: Preset;
   change: Change;
@@ -100,6 +100,7 @@ export function PanelEditor({ app, preset, change, save, live, head, sound: shar
   head: ComponentChildren;
   sound: ComponentChildren;
   foot: ComponentChildren;
+  home: () => void;
 }) {
   const { values } = preset;
   const [picking, setPicking] = useState<ToneField | null>(null);
@@ -213,7 +214,7 @@ export function PanelEditor({ app, preset, change, save, live, head, sound: shar
       </div>
       {picking && (
         <SoundPicker app={app} selected={picked ? { tone: picked } : null} live={live} pick={(choice) => pick(picking, choice)}
-          leave={() => change({ [picking]: undefined })} close={() => setPicking(null)} />
+          leave={() => change({ [picking]: undefined })} close={() => setPicking(null)} home={home} />
       )}
     </>
   );
