@@ -2,7 +2,7 @@
 
 A stage controller for the Roland FP-30 (the original, not the FP-30X), for iPhone and iPad.
 
-Status: **M2, presets**. Connection and Lab confirmed on a real FP-30 over USB from a Mac. Not yet tested on iPhone or iPad: see [HARDWARE_TESTS.md](HARDWARE_TESTS.md).
+Status: **M3, stage**. Connection and Lab confirmed on a real FP-30 over USB from a Mac. Not yet tested on iPhone or iPad: see [HARDWARE_TESTS.md](HARDWARE_TESTS.md).
 
 Live: https://jephinjose.github.io/keys/
 
@@ -25,6 +25,7 @@ Live: https://jephinjose.github.io/keys/
 | `src/piano/` | Send queue, live state, and the session (handshake, watchdog, reconnect). |
 | `src/sim/` | The simulated FP-30. Its assumptions are listed at the top of the file. |
 | `src/presets/` | What a preset is, capture and recall. |
+| `src/stage/` | Place in the gig, pedals, keeping the screen on. |
 | `src/store/` | Saving, history, backup files. |
 | `src/lab/` | Timing tests and the MIDI log. |
 | `src/data/` | The GS sound list. |

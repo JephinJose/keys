@@ -2,6 +2,7 @@ import { GAPS, type GapReport, type RoundTripResult } from './lab/timing';
 import { TrafficLog } from './lab/trafficLog';
 import { Audition } from './piano/audition';
 import { KeysGuard } from './piano/keysGuard';
+import { panicMessages } from './protocol/channel';
 import { PianoSession } from './piano/session';
 import type { Preset } from './presets/preset';
 import { Recaller, type Recall } from './presets/recaller';
@@ -11,10 +12,16 @@ import { DemoTransport } from './transport/demo';
 import type { Transport, TransportKind } from './transport/types';
 import { WebBluetoothMidiTransport } from './transport/webBluetooth';
 import { WebMidiTransport } from './transport/webMidi';
+import { SettingsStore } from './settings';
+import { Stage } from './stage/stage';
 import { Listeners } from './util/listeners';
 import { localStore, type KeyValueStore } from './util/storage';
 
 const GAP_KEY = 'keys.sendGap';
+const LINK_KEY = 'keys.lastLink';
+const RETRY_MS = 5000;
+/** Trying again by itself can fix these. Anything else needs the user. */
+const RETRYABLE = ['not-found', 'link-failed', 'link-lost', 'no-answer', 'init-incomplete'];
 
 /** Everything that belongs to one link to a piano. Replaced when the link type changes. */
 export interface Rig {
@@ -41,6 +48,12 @@ export class KeysApp {
   private readonly changes = new Listeners<Rig>();
   readonly onRigChange = this.changes.add;
   rig: Rig;
+  readonly settings: SettingsStore;
+  readonly stage: Stage;
+  /** Unexpected errors, newest last, for the Lab report. */
+  readonly errors: string[] = [];
+  /** The user wants a piano connected, and has not disconnected on purpose. */
+  private wanted = false;
   private detachLog: () => void = () => {};
 
   constructor(
@@ -49,6 +62,9 @@ export class KeysApp {
     readonly library: LibraryStore = new LibraryStore(new IndexedDbStorage()),
   ) {
     this.rig = this.build(kind);
+    this.settings = new SettingsStore(store);
+    this.stage = new Stage(this, this.settings, store);
+    setInterval(() => this.retry(), RETRY_MS);
   }
 
   /** Switch to another kind of link, closing the current one properly. */
@@ -62,10 +78,30 @@ export class KeysApp {
 
   /** Call straight from a tap handler. */
   connect(kind: TransportKind): Promise<boolean> {
-    return this.use(kind).session.connect();
+    const { session } = this.use(kind);
+    this.wanted = true;
+    return session.connect();
+  }
+
+  /** After a reload: reconnect to the last piano without any tap. */
+  resume(supported: TransportKind[]): void {
+    const last = supported.find((kind) => kind === this.store.get(LINK_KEY));
+    if (!last) return;
+    const { session } = this.use(last);
+    this.wanted = true;
+    void session.connect({ interactive: false });
+  }
+
+  /** On stage, keep trying even when the very first connection fails. */
+  private retry(): void {
+    const { session } = this.rig;
+    const { status, error } = session.snapshot;
+    if (!this.wanted || !this.stage.active || status !== 'disconnected' || !error) return;
+    if (RETRYABLE.includes(error.code)) void session.connect({ interactive: false });
   }
 
   disconnect(): Promise<void> {
+    this.wanted = false;
     // Release first, while the link can still carry the note-offs.
     this.rig.guard.release();
     return this.rig.session.disconnect();
@@ -77,6 +113,21 @@ export class KeysApp {
     if (!result) return;
     this.findings.recalls = [{ ...result, name: preset.name, link: kind }, ...this.findings.recalls].slice(0, 20);
     if (result.status !== 'failed') this.library.markUsed(preset.id);
+  }
+
+  /** Silence everything and hand the keys back. False if no piano can hear it. */
+  panic(): boolean {
+    const { guard, session } = this.rig;
+    guard.release();
+    if (session.transport.state !== 'connected') return false;
+    for (const msg of panicMessages()) void session.queue.send(msg);
+    return true;
+  }
+
+  logError(error: unknown): void {
+    const text = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+    this.errors.push(`${new Date().toISOString()} ${text}`);
+    if (this.errors.length > 50) this.errors.shift();
   }
 
   /** The page is being hidden or closed: never leave the piano silent. */
@@ -97,6 +148,17 @@ export class KeysApp {
     const session = new PianoSession(transport);
     const guard = new KeysGuard(session);
     const rig: Rig = { kind, transport, session, guard, audition: new Audition(session, guard), recaller: new Recaller(session, guard) };
+    session.onChange((s) => {
+      // The demo is never resumed: on stage it would look like a real piano.
+      if (s.status === 'ready' && kind !== 'demo') this.store.set(LINK_KEY, kind);
+    });
+    if (transport instanceof WebMidiTransport) {
+      // The piano showed up after pairing or plugging in: connect without another tap.
+      transport.onPortsChange(() => {
+        if (this.rig !== rig || !this.wanted || session.snapshot.status !== 'disconnected') return;
+        if (transport.pianoVisible) void session.connect({ interactive: false });
+      });
+    }
     this.applyGap(rig);
     this.detachLog();
     this.detachLog = this.log.attach(session);

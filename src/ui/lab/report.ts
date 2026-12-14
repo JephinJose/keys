@@ -45,5 +45,6 @@ export function reportText(app: KeysApp): string {
       `  ${r.name} over ${r.link}: ${r.status}, ${r.count} settings, ${Math.round(r.ms)} ms${r.failed.length ? `, failed: ${r.failed.join(', ')}` : ''}`));
   }
   if (notes.length) lines.push('', 'Notes', ...notes.map((n) => `  ${n}`));
+  if (app.errors.length) lines.push('', 'Errors', ...app.errors.map((e) => `  ${e}`));
   return lines.join('\n');
 }

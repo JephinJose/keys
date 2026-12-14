@@ -1,18 +1,42 @@
 import { COLORS, newId, sanitizeValues, type Preset, type PresetColor } from '../presets/preset';
 
-export const SCHEMA = 1;
+export const SCHEMA = 2;
+export const MAX_FAVORITES = 12;
+
+export interface SetlistItem {
+  /** Own id, because a preset can appear more than once. */
+  id: string;
+  presetId: string;
+}
+
+export interface Setlist {
+  id: string;
+  name: string;
+  items: SetlistItem[];
+  createdAt: number;
+  updatedAt: number;
+}
 
 export interface Library {
   schema: typeof SCHEMA;
   presets: Preset[];
+  /** Items may point at a deleted preset until the next load, so that Undo brings them back. */
+  setlists: Setlist[];
+  currentSetlistId: string | null;
+  /** Preset ids for the Stage grid, in order. */
+  favorites: string[];
 }
 
-export const emptyLibrary = (): Library => ({ schema: SCHEMA, presets: [] });
+export const emptyLibrary = (): Library => ({
+  schema: SCHEMA, presets: [], setlists: [], currentSetlistId: null, favorites: [],
+});
 
 export class LibraryFormatError extends Error {}
 
-/** Upgrades from older formats, keyed by the version they start from. None yet. */
-const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {};
+/** Upgrades from older formats, keyed by the version they start from. */
+const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {
+  1: (old) => ({ ...old, schema: 2, setlists: [], currentSetlistId: null, favorites: [] }),
+};
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const text = (v: unknown, max: number): string => (typeof v === 'string' ? v.slice(0, max) : '');
@@ -52,7 +76,46 @@ export function parseLibrary(input: unknown): Library {
       lastUsedAt: time(raw.lastUsedAt),
     });
   }
-  return { schema: SCHEMA, presets };
+  const setlists: Setlist[] = [];
+  const setlistIds = new Set<string>();
+  for (const raw of Array.isArray(data.setlists) ? data.setlists : []) {
+    if (!isObject(raw)) throw new LibraryFormatError('This backup is damaged.');
+    let id = text(raw.id, 100);
+    if (!id || setlistIds.has(id)) id = newId();
+    setlistIds.add(id);
+    const itemIds = new Set<string>();
+    const createdAt = time(raw.createdAt) ?? 0;
+    setlists.push({
+      id,
+      name: text(raw.name, 200) || 'Untitled',
+      items: (Array.isArray(raw.items) ? raw.items : []).filter(isObject).map((item) => {
+        let itemId = text(item.id, 100);
+        if (!itemId || itemIds.has(itemId)) itemId = newId();
+        itemIds.add(itemId);
+        return { id: itemId, presetId: text(item.presetId, 100) };
+      }),
+      createdAt,
+      updatedAt: time(raw.updatedAt) ?? createdAt,
+    });
+  }
+  return prune({
+    schema: SCHEMA,
+    presets,
+    setlists,
+    currentSetlistId: text(data.currentSetlistId, 100) || null,
+    favorites: (Array.isArray(data.favorites) ? data.favorites : []).map((f) => text(f, 100)),
+  });
+}
+
+/** Removes references to presets and setlists that do not exist. */
+function prune(library: Library): Library {
+  const known = new Set(library.presets.map((p) => p.id));
+  return {
+    ...library,
+    setlists: library.setlists.map((s) => ({ ...s, items: s.items.filter((i) => known.has(i.presetId)) })),
+    currentSetlistId: library.setlists.some((s) => s.id === library.currentSetlistId) ? library.currentSetlistId : null,
+    favorites: [...new Set(library.favorites)].filter((id) => known.has(id)).slice(0, MAX_FAVORITES),
+  };
 }
 
 export function parseBackup(json: string): Library {
@@ -75,20 +138,31 @@ export interface MergeResult {
   unchanged: number;
 }
 
-/** Adds imported presets. Where both sides have the same preset, the most recently edited one wins. */
-export function mergeLibraries(mine: Library, theirs: Library): MergeResult {
-  const incoming = new Map(theirs.presets.map((p) => [p.id, p]));
+/** Where both sides have the same thing, the most recently edited one wins. */
+function mergeById<T extends { id: string; updatedAt: number }>(mine: T[], theirs: T[]) {
+  const incoming = new Map(theirs.map((x) => [x.id, x]));
   let updated = 0;
-  const presets = mine.presets.map((p) => {
-    const other = incoming.get(p.id);
-    incoming.delete(p.id);
-    if (!other || other.updatedAt <= p.updatedAt) return p;
+  const kept = mine.map((x) => {
+    const other = incoming.get(x.id);
+    incoming.delete(x.id);
+    if (!other || other.updatedAt <= x.updatedAt) return x;
     updated++;
     return other;
   });
-  const added = incoming.size;
+  return { items: [...kept, ...incoming.values()], added: incoming.size, updated };
+}
+
+/** Adds imported presets and setlists to the ones already here. The counts are about presets. */
+export function mergeLibraries(mine: Library, theirs: Library): MergeResult {
+  const { items, added, updated } = mergeById(mine.presets, theirs.presets);
   return {
-    library: { schema: SCHEMA, presets: [...presets, ...incoming.values()] },
+    library: prune({
+      schema: SCHEMA,
+      presets: items,
+      setlists: mergeById(mine.setlists, theirs.setlists).items,
+      currentSetlistId: mine.currentSetlistId ?? theirs.currentSetlistId,
+      favorites: [...mine.favorites, ...theirs.favorites],
+    }),
     added, updated, unchanged: theirs.presets.length - added - updated,
   };
 }

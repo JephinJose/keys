@@ -3,6 +3,7 @@ import type { KeysApp } from '../app';
 import { COLORS, isRelevant, isValid, type PresetField, type PresetValues } from '../presets/preset';
 import { paramDef, type NumberParam } from '../protocol/params';
 import { TONE_CATEGORIES, TONE_NAMES, type Tone } from '../protocol/tones';
+import { MAX_FAVORITES } from '../store/library';
 import { useChanges, useJob } from './hooks';
 import { FIELD_NAMES, fieldList, formatValue, summarize } from './labels';
 import { RecallResult, type Deleted } from './LibraryScreen';
@@ -87,6 +88,7 @@ export function Editor({ app, id, isNew, close, onDelete }: {
   const { session, recaller } = app.rig;
   useChanges(library.onChange, recaller.onChange, session.onChange, session.state.onChange);
   const { busy, error, run } = useJob();
+  const [full, setFull] = useState(false);
   const nameInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (isNew) nameInput.current?.select();
@@ -141,6 +143,15 @@ export function Editor({ app, id, isNew, close, onDelete }: {
           ))}
         </section>
       ))}
+
+      <section>
+        <h2>On stage</h2>
+        <button type="button" class="plain" aria-pressed={library.isFavorite(id)} onClick={() =>
+          setFull(!library.setFavorite(id, !library.isFavorite(id)))}>
+          {library.isFavorite(id) ? '★ Favourite' : '☆ Add to favourites'}
+        </button>
+        {full && <p role="alert">All {MAX_FAVORITES} favourite places are taken. Remove one first.</p>}
+      </section>
 
       <section>
         <h2>Song</h2>

@@ -1,4 +1,3 @@
-import { useEffect } from 'preact/hooks';
 import type { KeysApp } from '../app';
 import { canPairInApp, detectHost, midiWebLink, openPairingSheet } from '../host';
 import { toHex } from '../protocol/bytes';
@@ -31,14 +30,6 @@ export function Home({ app }: { app: KeysApp }) {
   const { status, error, identity, needsIdentityConfirmation } = session.snapshot;
   const idle = status === 'disconnected';
   const missing = idle && error?.code === 'not-found' && transport instanceof WebMidiTransport;
-
-  // The piano showed up after pairing or plugging in: connect without another tap.
-  useEffect(() => {
-    if (!missing) return;
-    return (transport as WebMidiTransport).onPortsChange(() => {
-      if ((transport as WebMidiTransport).pianoVisible) void session.connect({ interactive: false });
-    });
-  }, [missing, transport, session]);
 
   const connect = (kind: TransportKind, label: string, style = '') => (
     <button type="button" class={style} onClick={() => void app.connect(kind)}>{label}</button>

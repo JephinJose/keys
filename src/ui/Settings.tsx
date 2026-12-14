@@ -1,6 +1,7 @@
 import type { KeysApp } from '../app';
 import { updates } from '../update';
 import { Backup } from './Backup';
+import { HandsFree } from './HandsFree';
 import { useChanges } from './hooks';
 
 const REPO = 'https://github.com/JephinJose/keys';
@@ -16,6 +17,7 @@ export function Settings({ app, openLab }: { app: KeysApp; openLab: () => void }
           <button type="button" onClick={() => updates.apply()}>Update now</button>
         </section>
       )}
+      <HandsFree settings={app.settings} />
       <Backup library={app.library} />
       <section>
         <h2>Connection tests</h2>

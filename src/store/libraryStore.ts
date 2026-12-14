@@ -1,12 +1,15 @@
 import { createPreset, newId, type Preset, type PresetValues } from '../presets/preset';
 import { Listeners } from '../util/listeners';
+import { localStore, type KeyValueStore } from '../util/storage';
 import { delay } from '../util/time';
 import {
-  emptyLibrary, mergeLibraries, parseBackup, parseLibrary, toBackup, type Library, type MergeResult,
+  MAX_FAVORITES, emptyLibrary, mergeLibraries, parseBackup, parseLibrary, toBackup,
+  type Library, type MergeResult, type Setlist, type SetlistItem,
 } from './library';
 import { ConflictError, type LibraryStorage, type Version } from './storage';
 
 const MAX_VERSIONS = 10;
+const UNSAVED_KEY = 'keys.unsaved';
 /** Ordinary edits add to the history at most this often, so ten versions span a useful time. */
 const SNAPSHOT_EVERY_MS = 10 * 60_000;
 const REMIND_AFTER_MS = 7 * 24 * 3600_000;
@@ -30,7 +33,7 @@ export class LibraryStore {
   private dirty = false;
   private saving: Promise<void> | null = null;
 
-  constructor(private readonly storage: LibraryStorage) {}
+  constructor(private readonly storage: LibraryStorage, private readonly journal: KeyValueStore = localStore) {}
 
   get presets(): readonly Preset[] {
     return this.library.presets;
@@ -58,7 +61,29 @@ export class LibraryStore {
       this.problem = 'Presets can\'t be saved in this browser. Export a backup before you close Keys.';
     }
     this.loaded = true;
+    this.recoverUnsaved();
     this.changes.emit();
+  }
+
+  /**
+   * The page is closing. A database write that is still running would be lost, so
+   * leave a copy where writing is immediate.
+   */
+  keepUnsaved(): void {
+    if (this.saving) this.journal.set(UNSAVED_KEY, JSON.stringify(this.library));
+  }
+
+  private recoverUnsaved(): void {
+    const json = this.journal.get(UNSAVED_KEY);
+    if (!json) return;
+    try {
+      const library = parseLibrary(JSON.parse(json));
+      // Usually the database did finish, and there is nothing to recover.
+      if (JSON.stringify(library) !== JSON.stringify(this.library)) this.commit(library, 'Before recovering your last change');
+    } catch (error) {
+      console.warn('The emergency copy is unreadable', error);
+    }
+    this.journal.set(UNSAVED_KEY, '');
   }
 
   /** iOS sometimes fails the first database access after launch. */
@@ -75,12 +100,12 @@ export class LibraryStore {
 
   add(name: string, values: PresetValues): Preset {
     const preset = createPreset(name, values);
-    this.commit([...this.presets, preset]);
+    this.commit({ presets: [...this.presets, preset] });
     return preset;
   }
 
   update(id: string, patch: Partial<Omit<Preset, 'id' | 'createdAt'>>): void {
-    this.commit(this.presets.map((p) => (p.id === id ? { ...p, ...patch, updatedAt: Date.now() } : p)));
+    this.commit({ presets: this.presets.map((p) => (p.id === id ? { ...p, ...patch, updatedAt: Date.now() } : p)) });
   }
 
   /** Not an edit: does not touch updatedAt, the history or the backup reminder. */
@@ -98,7 +123,7 @@ export class LibraryStore {
     const now = Date.now();
     const original = this.presets[index];
     const copy = { ...original, id: newId(), name: `${original.name} copy`, createdAt: now, updatedAt: now, lastUsedAt: null };
-    this.commit([...this.presets.slice(0, index + 1), copy, ...this.presets.slice(index + 1)]);
+    this.commit({ presets: insert(this.presets, index + 1, copy) });
     return copy;
   }
 
@@ -107,15 +132,118 @@ export class LibraryStore {
     const index = this.presets.findIndex((p) => p.id === id);
     if (index < 0) return () => {};
     const preset = this.presets[index];
-    this.commit(this.presets.filter((p) => p.id !== id), `Before deleting ${preset.name}`);
+    this.commit({ presets: this.presets.filter((p) => p.id !== id) }, `Before deleting ${preset.name}`);
     return () => {
       if (this.find(id)) return;
-      this.commit([...this.presets.slice(0, index), preset, ...this.presets.slice(index)]);
+      this.commit({ presets: insert(this.presets, index, preset) });
     };
   }
 
+  // --- setlists -------------------------------------------------------------
+
+  get setlists(): readonly Setlist[] {
+    return this.library.setlists;
+  }
+
+  findSetlist(id: string | null): Setlist | undefined {
+    return this.setlists.find((s) => s.id === id);
+  }
+
+  /** The entries whose preset still exists, in order. */
+  entries(setlist: Setlist): { item: SetlistItem; preset: Preset }[] {
+    return setlist.items.flatMap((item) => {
+      const preset = this.find(item.presetId);
+      return preset ? [{ item, preset }] : [];
+    });
+  }
+
+  addSetlist(name: string): Setlist {
+    const now = Date.now();
+    const setlist: Setlist = { id: newId(), name, items: [], createdAt: now, updatedAt: now };
+    this.commit({
+      setlists: [...this.setlists, setlist],
+      currentSetlistId: this.library.currentSetlistId ?? setlist.id,
+    });
+    return setlist;
+  }
+
+  updateSetlist(id: string, patch: Partial<Pick<Setlist, 'name' | 'items'>>): void {
+    this.commit({ setlists: this.setlists.map((s) => (s.id === id ? { ...s, ...patch, updatedAt: Date.now() } : s)) });
+  }
+
+  addToSetlist(id: string, presetId: string): void {
+    const setlist = this.findSetlist(id);
+    if (setlist) this.updateSetlist(id, { items: [...setlist.items, { id: newId(), presetId }] });
+  }
+
+  /** `to` is the position among the remaining items. */
+  moveInSetlist(id: string, itemId: string, to: number): void {
+    const setlist = this.findSetlist(id);
+    const item = setlist?.items.find((i) => i.id === itemId);
+    if (!setlist || !item) return;
+    const visible = this.entries(setlist).map((e) => e.item);
+    const rest = visible.filter((i) => i !== item);
+    this.updateSetlist(id, { items: insert(rest, Math.max(0, Math.min(to, rest.length)), item) });
+  }
+
+  duplicateSetlist(id: string): Setlist | null {
+    const index = this.setlists.findIndex((s) => s.id === id);
+    if (index < 0) return null;
+    const now = Date.now();
+    const original = this.setlists[index];
+    const copy: Setlist = {
+      id: newId(), name: `${original.name} copy`, createdAt: now, updatedAt: now,
+      items: original.items.map((i) => ({ ...i, id: newId() })),
+    };
+    this.commit({ setlists: insert(this.setlists, index + 1, copy) });
+    return copy;
+  }
+
+  removeSetlist(id: string): () => void {
+    const index = this.setlists.findIndex((s) => s.id === id);
+    if (index < 0) return () => {};
+    const setlist = this.setlists[index];
+    const wasCurrent = this.library.currentSetlistId === id;
+    this.commit({
+      setlists: this.setlists.filter((s) => s.id !== id),
+      currentSetlistId: wasCurrent ? null : this.library.currentSetlistId,
+    }, `Before deleting ${setlist.name}`);
+    return () => {
+      if (this.findSetlist(id)) return;
+      this.commit({
+        setlists: insert(this.setlists, index, setlist),
+        currentSetlistId: wasCurrent ? id : this.library.currentSetlistId,
+      });
+    };
+  }
+
+  setCurrentSetlist(id: string | null): void {
+    this.commit({ currentSetlistId: id });
+  }
+
+  // --- favourites -----------------------------------------------------------
+
+  get favorites(): Preset[] {
+    return this.library.favorites.flatMap((id) => this.find(id) ?? []);
+  }
+
+  isFavorite(id: string): boolean {
+    return this.library.favorites.includes(id);
+  }
+
+  /** Returns false when all places are taken. */
+  setFavorite(id: string, on: boolean): boolean {
+    const others = this.favorites.map((p) => p.id).filter((f) => f !== id);
+    if (on && others.length >= MAX_FAVORITES) return false;
+    this.commit({ favorites: on ? [...others, id] : others });
+    return true;
+  }
+
+  // --- backup and history ---------------------------------------------------
+
   exportJson(): string {
-    return toBackup(this.library);
+    // Through the parser, so the file never holds references to deleted presets.
+    return toBackup(parseLibrary(this.library));
   }
 
   markExported(): void {
@@ -129,12 +257,12 @@ export class LibraryStore {
     const result = mode === 'add'
       ? mergeLibraries(this.library, incoming)
       : { library: incoming, added: incoming.presets.length, updated: 0, unchanged: 0 };
-    this.commit(result.library.presets, 'Before importing a backup');
+    this.commit(result.library, 'Before importing a backup');
     return result;
   }
 
   restore(version: Version): void {
-    this.commit(version.library.presets, 'Before going back to an older version');
+    this.commit(version.library, 'Before going back to an older version');
   }
 
   /** Resolves when everything so far has been written. */
@@ -142,11 +270,11 @@ export class LibraryStore {
     while (this.saving) await this.saving;
   }
 
-  private commit(presets: readonly Preset[], snapshotReason?: string): void {
+  private commit(patch: Partial<Library>, snapshotReason?: string): void {
     const now = Date.now();
     const due = now - (this.versions[0]?.savedAt ?? 0) >= SNAPSHOT_EVERY_MS;
-    if ((snapshotReason || due) && this.presets.length > 0) this.snapshot(snapshotReason ?? 'Before editing', now);
-    this.library = { ...this.library, presets: [...presets] };
+    if ((snapshotReason || due) && this.presets.length + this.library.setlists.length > 0) this.snapshot(snapshotReason ?? 'Before editing', now);
+    this.library = { ...this.library, ...patch };
     this.changedSince ??= now;
     this.persist();
   }
@@ -211,6 +339,8 @@ export class LibraryStore {
     }
   }
 }
+
+const insert = <T,>(list: readonly T[], index: number, item: T): T[] => [...list.slice(0, index), item, ...list.slice(index)];
 
 function parseVersions(data: unknown): Version[] {
   if (!Array.isArray(data)) return [];

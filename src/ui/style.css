@@ -27,8 +27,8 @@ button, .button {
 button.plain, .button.plain { background: none; color: #fff; border-color: #6c6c70; }
 button:disabled { opacity: 0.4; }
 :focus-visible { outline: 4px solid #4da3ff; outline-offset: 3px; }
-header nav { display: flex; gap: 6px; }
-header nav button { width: auto; min-height: 48px; margin: 0; padding: 8px 14px; font-size: 17px; background: none; color: #fff; border-color: transparent; }
+header nav { display: flex; gap: 2px; }
+header nav button { width: auto; min-height: 48px; margin: 0; padding: 8px 9px; font-size: 16px; background: none; color: #fff; border-color: transparent; }
 header nav button[aria-current] { border-color: #fff; }
 
 .pill { font-weight: 700; }
@@ -105,3 +105,75 @@ button.small { flex: none; width: auto; min-height: 48px; margin: 0; padding: 8p
 .colors legend { margin-bottom: 6px; color: var(--muted); }
 button.swatch, button.swatch[aria-pressed='true'] { width: 52px; min-height: 52px; margin: 0; padding: 0; border: 4px solid #000; border-radius: 50%; background: var(--c); }
 button.swatch[aria-pressed='true'] { box-shadow: 0 0 0 3px #fff; }
+
+.plain-list { list-style: none; padding: 0; }
+.setlist h2 { margin: 8px 0 0; }
+.setlist p { margin: 2px 0 8px; }
+.order { list-style: none; margin: 0; padding: 0; }
+.order li {
+  display: flex; align-items: center; gap: 6px; height: 64px; margin: 0; overflow: hidden;
+  border-bottom: 2px solid #000; border-left: 8px solid var(--c); background: var(--raised);
+}
+.order li[data-dragging='true'] { background: #48484a; }
+.order .song { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.order .small { min-height: 48px; padding: 4px 11px; border-color: transparent; }
+.handle { padding: 12px 10px; font-size: 28px; line-height: 1; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+
+/* Stage: black, big, and nothing moves except the hold indicator. */
+.stage {
+  position: fixed; inset: 0; display: grid; gap: 8px; background: #000; overflow: hidden;
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  grid-template: 'top top' auto 'messages messages' auto 'tabs tabs' auto 'center center' minmax(0, 1fr) 'upnext upnext' auto 'prev next' 120px 'bottom bottom' auto / 2fr 3fr;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.stage button { width: auto; min-width: 64px; min-height: 64px; margin: 0; padding: 8px 14px; background: #1c1c1e; color: #fff; border-color: #6c6c70; }
+.stage button:disabled { opacity: 0.35; }
+.stage button[aria-pressed='true'], .stage button[aria-current] { background: #fff; color: #000; border-color: #fff; }
+.stage-top { grid-area: top; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 19px; }
+.stage-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; color: var(--muted); }
+.stage-place { font-size: 26px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stage-messages { grid-area: messages; display: grid; gap: 8px; }
+.stage-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border-radius: 12px; background: #ffb300; color: #000; font-weight: 700; }
+.stage-banner.calm { background: #3a3a3c; color: #fff; }
+.stage-banner button { flex: none; background: #000; border-color: #000; }
+.stage-tabs { grid-area: tabs; display: flex; gap: 8px; }
+.stage .stage-tabs button { flex: 1; padding: 8px 4px; font-size: 18px; }
+.stage-center { grid-area: center; overflow-y: auto; display: flex; flex-direction: column; }
+.stage-song { margin: auto 0; text-align: center; }
+.stage-song h1 { margin: 0; font-size: clamp(44px, 13vmin, 130px); line-height: 1.02; font-weight: 900; overflow-wrap: anywhere; }
+.stage-song h1.short { font-size: clamp(56px, 18vmin, 170px); }
+.stage-song h1.long { font-size: clamp(34px, 9vmin, 84px); }
+.stage .summary { margin: 12px 0; font-size: clamp(20px, 3vmin, 30px); font-weight: 600; }
+.sound { margin: 8px 0; font-size: 22px; font-weight: 800; text-align: center; }
+.sound.good { color: #30d158; } .sound.warn { color: #ffb300; } .sound.bad { color: #ff8a84; }
+.stage button.apply { align-self: center; padding: 8px 32px; background: #ffb300; color: #000; border-color: #ffb300; }
+.stage-notes { margin: 12px 0 0; font-size: 18px; color: var(--muted); white-space: pre-wrap; }
+.stage-notes strong { color: #fff; }
+.stage-list { list-style: none; margin: 0; padding: 0; }
+.stage-list li { margin: 0 0 6px; }
+.stage-list button { width: 100%; text-align: left; border: 0; border-left: 10px solid var(--c); font-size: 24px; overflow-wrap: anywhere; }
+.stage-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); grid-auto-rows: minmax(76px, 1fr); gap: 8px; flex: 1; }
+.stage-grid button { border: 0; border-top: 10px solid var(--c); overflow-wrap: anywhere; }
+.stage-next { grid-area: upnext; margin: 0; font-size: 20px; text-align: center; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stage-next strong { color: #fff; }
+.stage .stage-prev-button { grid-area: prev; }
+.stage .stage-next-button { grid-area: next; background: #fff; color: #000; font-size: 32px; font-weight: 900; }
+.stage-bottom { grid-area: bottom; display: flex; gap: 8px; }
+.stage-bottom button { flex: 1; font-size: 18px; }
+.stage button.panic { background: #c4001a; border-color: #ff6961; font-weight: 900; }
+
+.hold { position: relative; overflow: hidden; touch-action: none; }
+.hold span { position: relative; }
+.hold::before { content: ''; position: absolute; inset: 0; background: rgb(255 255 255 / 35%); transform: scaleX(0); transform-origin: left; }
+.hold[data-holding='true']::before { transform: scaleX(1); transition: transform var(--hold) linear; }
+
+.stage.emergency { grid-template: 1fr 1fr / 1fr; grid-auto-rows: 1fr; text-align: center; }
+
+@media (orientation: landscape) {
+  .stage {
+    grid-template:
+      'top top top' auto 'messages messages messages' auto 'prev tabs next' auto 'prev center next' minmax(0, 1fr)
+      'prev upnext next' auto 'bottom bottom bottom' auto / minmax(90px, 17vw) minmax(0, 1fr) minmax(90px, 17vw);
+  }
+  .stage.emergency { grid-template: 1fr 1fr / 1fr; }
+}

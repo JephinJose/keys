@@ -108,7 +108,7 @@ test('export a backup and import it on a clean device', async ({ page, browser, 
   expect(download.suggestedFilename()).toMatch(/^keys-backup-\d{4}-\d\d-\d\d\.json$/);
   const file = info.outputPath('backup.json');
   await download.saveAs(file);
-  expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ app: 'keys', schema: 1 });
+  expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ app: 'keys', schema: 2 });
 
   const other = await (await browser.newContext()).newPage();
   await other.goto(baseURL!);

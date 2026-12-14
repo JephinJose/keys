@@ -1,4 +1,4 @@
-# Hardware checklist, M1 and M2
+# Hardware checklist, M1 to M3
 
 Run this on the real FP-30. It takes about 20 minutes. Tick a box or write what happened instead.
 
@@ -93,6 +93,23 @@ Two tones from the same group are tested in H5.
 | H9 | Settings, Export backup, then Import backup with that file | The file can be saved and opened again | [ ] | [ ] | [ ] | [ ] |
 
 The Lab report now lists your last 20 recalls with times, so one report at the end is enough.
+
+## J. Stage (M3)
+
+Make a setlist with at least four presets that sound clearly different. Tap Start from the top.
+
+| # | Do this | Expected | Mac USB | MIDIWeb Bluetooth | MIDIWeb USB | Bluefy |
+|---|---|---|---|---|---|---|
+| J1 | Tap Next through the whole setlist | Each song turns green, and it sounds right | [ ] | [ ] | [ ] | [ ] |
+| J2 | Look at the top left | Ready, with USB or BT. Write it down if it says MIDI | [ ] | [ ] | [ ] | [ ] |
+| J3 | Step with your page-turner pedal, next and back | One step per press. If nothing happens in MIDIWeb, turn off Musical Typing | [ ] | [ ] | [ ] | [ ] |
+| J4 | Leave the device alone for 10 minutes in Stage view | The screen stays on, or Keys shows the Auto-Lock tip | n/a | [ ] | [ ] | [ ] |
+| J5 | Reload or force-close Keys in the middle of the setlist, then open it | Same song, reconnects, and the sound does not change. Write it down if it needs a tap | [ ] | [ ] | [ ] | [ ] |
+| J6 | Switch the piano off, tap Next twice, switch it on | It reconnects and the new song goes out by itself | [ ] | [ ] | [ ] | [ ] |
+| J7 | Hold a chord with the pedal down, then hold Panic | Sound stops. Write it down if the piano's own sound keeps ringing | [ ] | [ ] | [ ] | [ ] |
+| J8 | Brush over Panic and Unlock with your hand | Nothing happens | [ ] | [ ] | [ ] | [ ] |
+| J9 | In Settings, choose the highest key as the Next key, then press it in Stage view | Steps to the next song. The note sounds too | [ ] | [ ] | [ ] | [ ] |
+| J10 | Play a full rehearsal with it | Write down anything that made you look twice | [ ] | [ ] | [ ] | [ ] |
 
 ## G. Optional: unverified addresses
 

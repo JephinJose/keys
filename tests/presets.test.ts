@@ -3,7 +3,7 @@ import { KeysApp } from '../src/app';
 import {
   MODE, PRESET_FIELDS, captureValues, createPreset, sanitizeValues, valuesToSend, type PresetValues,
 } from '../src/presets/preset';
-import { parseBackup, parseLibrary, toBackup } from '../src/store/library';
+import { emptyLibrary, parseBackup, parseLibrary, toBackup } from '../src/store/library';
 import { LibraryStore } from '../src/store/libraryStore';
 import { ConflictError, type LibraryStorage, type StoredCurrent, type Version } from '../src/store/storage';
 import type { DemoTransport } from '../src/transport/demo';
@@ -86,7 +86,7 @@ describe('preset values', () => {
 });
 
 describe('backup files', () => {
-  const library = { schema: 1 as const, presets: [createPreset('Ünïcode 🎹', full, 5)] };
+  const library = { ...emptyLibrary(), presets: [createPreset('Ünïcode 🎹', full, 5)] };
   it('round trips everything', () => expect(parseBackup(toBackup(library))).toEqual(library));
   it.each([
     ['not json', '{', /not a Keys backup/],
@@ -208,6 +208,29 @@ describe('library store', () => {
     await store.settled();
     expect(store.problem).toBeNull();
     expect((await reopen(storage)).presets[0].name).toBe('b');
+  });
+
+  it('recovers an edit that was still being saved when the page closed', async () => {
+    const data = new Map<string, string>();
+    const journal = { get: (k: string) => data.get(k) ?? null, set: (k: string, v: string) => void data.set(k, v) };
+    const storage = new MemoryStorage();
+    const store = new LibraryStore(storage, journal);
+    await store.load();
+    store.add('saved', {});
+    await store.settled();
+    store.keepUnsaved();
+    expect(data.size).toBe(0); // nothing pending, nothing to keep
+    const before = structuredClone(storage.current);
+    store.add('last second', {});
+    store.keepUnsaved();
+    await store.settled();
+    storage.current = before; // the write never made it
+    const again = new LibraryStore(storage, journal);
+    await again.load();
+    expect(again.presets.map((p) => p.name)).toEqual(['saved', 'last second']);
+    await again.settled();
+    expect(data.get('keys.unsaved')).toBe('');
+    expect((storage.current!.library as { presets: unknown[] }).presets).toHaveLength(2);
   });
 
   it('keeps the work of a second window in the history', async () => {
