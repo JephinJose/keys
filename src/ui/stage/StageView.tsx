@@ -104,7 +104,7 @@ export function StageView({ app, awake, editPreset, leave }: {
         ))}
         {/* Adding is safe at any time. Taking one away needs Unlock. */}
         {current && !library.isFavorite(current.id) && favorites.length < MAX_FAVORITES && (
-          <button type="button" class="add" onClick={() => library.setFavorite(current.id, true)}>☆ Add this</button>
+          <button type="button" class="add" onClick={() => library.setFavorite(current.id, true)}>☆ Add favourite</button>
         )}
       </div>
       </div>

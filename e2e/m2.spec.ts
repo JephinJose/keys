@@ -161,7 +161,7 @@ test('a change made on the piano can be kept', async ({ page }) => {
   await demoControl(page, 'Change ambience');
   await toMain(page);
   await expect(page.getByText('Changed on the piano: ambience')).toBeVisible();
-  await button(page, 'Keep the change').click();
+  await button(page, 'Save the change').click();
   await lit(page, 'Verse');
   await button(page, 'Undo').click();
   await expect(page.getByText('Changed on the piano: ambience')).toBeVisible();

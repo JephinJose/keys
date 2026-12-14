@@ -83,10 +83,10 @@ test('effects at a tap, then kept or dropped', async ({ page }, info) => {
   await expect(button(page, 'Rotary: fast')).toBeVisible();
   await page.screenshot({ path: info.outputPath('effects.png') });
   await noSidewaysScroll(page);
-  await button(page, 'Reset').click();
+  await button(page, 'Undo').click();
   await expect(page.getByText('✓ On the piano')).toBeVisible();
   await effects.getByRole('button', { name: 'Phaser', exact: true }).click();
-  await button(page, 'Keep').click();
+  await button(page, 'Save').click();
   await pad(page, 'Grand Piano 1').click();
   await lit(page, 'Grand Piano 1');
   await pad(page, 'Jazz Organ 1').click();
@@ -185,11 +185,11 @@ test('favourites on the Now page: add while locked, switch at a tap, remove once
   await nav(page, 'Stage');
   const favorites = page.getByRole('group', { name: 'Favourites' });
   const title = page.getByRole('heading', { level: 1 });
-  await button(page, '☆ Add this').click();
-  await expect(button(page, '☆ Add this')).toBeHidden();
+  await button(page, '☆ Add favourite').click();
+  await expect(button(page, '☆ Add favourite')).toBeHidden();
   await button(page, 'Next').click();
   await expect(title).toHaveText('Grand Piano 2');
-  await button(page, '☆ Add this').click();
+  await button(page, '☆ Add favourite').click();
   await favorites.getByRole('button', { name: 'Grand Piano 1' }).click();
   await expect(title).toHaveText('Grand Piano 1');
   await expect(page.getByText('✓ On the piano')).toBeVisible();

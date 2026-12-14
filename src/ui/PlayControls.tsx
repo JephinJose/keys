@@ -30,7 +30,7 @@ export function Dial({ label, value, down, up, reset, disabled, note }: {
       {reset
         ? <button type="button" class="readout" aria-label={`${label} ${value}. Tap to reset`} disabled={disabled} onClick={reset}>{readout}</button>
         : <div class="readout">{readout}</div>}
-      <button type="button" aria-label={`${label} up`} disabled={disabled || !up} onClick={up}>＋</button>
+      <button type="button" aria-label={`${label} up`} disabled={disabled || !up} onClick={up}>+</button>
     </div>
   );
 }

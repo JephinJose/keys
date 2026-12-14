@@ -88,11 +88,11 @@ function Display({ app, edit, setNotice, goConnect }: {
       </div>
       <div class="actions">
         {again && <button type="button" onClick={() => stage.apply()}>{status.kind === 'released' ? 'Play again' : 'Send again'}</button>}
-        {again && status.kind === 'differs' && !preset.expanded && <button type="button" class="change" disabled={busy} onClick={keepChange}>Keep the change</button>}
+        {again && status.kind === 'differs' && !preset.expanded && <button type="button" class="change" disabled={busy} onClick={keepChange}>Save the change</button>}
         {stage.tweaked && status.kind !== 'differs' && (
           <>
-            <button type="button" onClick={() => stage.dropTweaks()}>Reset</button>
-            <button type="button" class="keep" onClick={() => setNotice({ text: `Saved in ${preset!.name}.`, undo: stage.keep() })}>Keep</button>
+            <button type="button" onClick={() => stage.dropTweaks()}>Undo</button>
+            <button type="button" class="keep" onClick={() => setNotice({ text: `Saved in ${preset!.name}.`, undo: stage.keep() })}>Save</button>
           </>
         )}
         {preset && <button type="button" class="edit" onClick={() => edit(preset.id)}>Edit</button>}

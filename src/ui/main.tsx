@@ -25,6 +25,9 @@ window.addEventListener('pageshow', () => document.visibilityState === 'visible'
 window.addEventListener('error', (e) => app.logError(e.error ?? e.message));
 window.addEventListener('unhandledrejection', (e) => app.logError(e.reason));
 
+// iOS shows a button as pressed only if the page listens to touches.
+document.addEventListener('touchstart', () => {}, { passive: true });
+
 render(<App app={app} awake={new ScreenAwake()} />, document.getElementById('app')!);
 void app.library.load();
 // Ask the browser not to clear presets when space runs low. It may say no; backups cover that.
