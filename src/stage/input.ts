@@ -23,6 +23,13 @@ export class Debounce {
   }
 }
 
+/** Whether this message comes from the key or pedal that was chosen as the trigger. */
+export const isTrigger = (trigger: MidiTrigger, msg: Bytes): boolean => {
+  const kind = msg[0] & 0xf0;
+  if (trigger.type === 'soft-pedal') return kind === 0xb0 && msg[1] === CC.soft;
+  return trigger.type === 'note' && kind === 0x90 && msg[1] === trigger.note;
+};
+
 /** Watches the piano for the chosen key or soft pedal. */
 export class TriggerDetector {
   private pedalDown = false;
@@ -36,6 +43,6 @@ export class TriggerDetector {
       this.pedalDown = down;
       return pressed && trigger.type === 'soft-pedal';
     }
-    return trigger.type === 'note' && kind === 0x90 && msg[1] === trigger.note && msg[2] > 0;
+    return trigger.type === 'note' && isTrigger(trigger, msg) && msg[2] > 0;
   }
 }

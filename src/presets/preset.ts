@@ -1,4 +1,5 @@
 import type { ParamValues } from '../piano/recall';
+import type { ExpandedSetup } from './expanded';
 import { encodeParam, type ParamName, type ParamValue } from '../protocol/params';
 
 /** Everything a panel preset can set. A field that is absent means "leave as is". */
@@ -21,6 +22,8 @@ export interface Preset {
   songKey: string;
   notes: string;
   values: PresetValues;
+  /** Set for a preset that plays hidden sounds through the app. `values` is not used then. */
+  expanded: ExpandedSetup | null;
   createdAt: number;
   updatedAt: number;
   lastUsedAt: number | null;
@@ -40,7 +43,9 @@ export const isRelevant = (field: PresetField, mode: number | undefined): boolea
   mode === undefined || ONLY_IN[field] === undefined || ONLY_IN[field] === mode;
 
 /** What a recall sends: settings for other keyboard modes are kept in the preset but not sent. */
-export function valuesToSend(values: PresetValues): PresetValues {
+export function valuesToSend({ values, expanded }: Pick<Preset, 'values' | 'expanded'>): PresetValues {
+  // The app does the splitting and transposing, so the piano must send plain notes on one channel.
+  if (expanded) return { keyboardMode: MODE.single, transpose: 0 };
   return pickFields(values, (f) => isRelevant(f, values.keyboardMode));
 }
 
@@ -77,8 +82,13 @@ export const newId = (): string =>
   // randomUUID needs a secure context; the fallback covers plain http during development.
   globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 
-export function createPreset(name: string, values: PresetValues, now = Date.now()): Preset {
+export function createPreset(
+  name: string,
+  values: PresetValues,
+  now = Date.now(),
+  expanded: ExpandedSetup | null = null,
+): Preset {
   return {
-    id: newId(), name, color: 'gray', songKey: '', notes: '', values, createdAt: now, updatedAt: now, lastUsedAt: null,
+    id: newId(), name, color: 'gray', songKey: '', notes: '', values, expanded, createdAt: now, updatedAt: now, lastUsedAt: null,
   };
 }

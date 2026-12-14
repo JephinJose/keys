@@ -1,7 +1,9 @@
 import { GAPS, type GapReport, type RoundTripResult } from './lab/timing';
 import { TrafficLog } from './lab/trafficLog';
 import { Audition } from './piano/audition';
+import { ExpandedPlayer } from './piano/expandedPlayer';
 import { KeysGuard } from './piano/keysGuard';
+import { KeyTracker } from './piano/keyTracker';
 import { panicMessages } from './protocol/channel';
 import { PianoSession } from './piano/session';
 import type { Preset } from './presets/preset';
@@ -30,6 +32,7 @@ export interface Rig {
   session: PianoSession;
   guard: KeysGuard;
   audition: Audition;
+  player: ExpandedPlayer;
   recaller: Recaller;
 }
 
@@ -54,6 +57,8 @@ export class KeysApp {
   readonly errors: string[] = [];
   /** The user wants a piano connected, and has not disconnected on purpose. */
   private wanted = false;
+  /** The page is in the background, where the app must not hold the keys. */
+  hidden = false;
   private detachLog: () => void = () => {};
 
   constructor(
@@ -103,7 +108,7 @@ export class KeysApp {
   disconnect(): Promise<void> {
     this.wanted = false;
     // Release first, while the link can still carry the note-offs.
-    this.rig.guard.release();
+    this.rig.recaller.letGo();
     return this.rig.session.disconnect();
   }
 
@@ -117,8 +122,9 @@ export class KeysApp {
 
   /** Silence everything and hand the keys back. False if no piano can hear it. */
   panic(): boolean {
-    const { guard, session } = this.rig;
-    guard.release();
+    const { recaller, session } = this.rig;
+    this.stage.letGo();
+    recaller.letGo();
     if (session.transport.state !== 'connected') return false;
     for (const msg of panicMessages()) void session.queue.send(msg);
     return true;
@@ -132,7 +138,14 @@ export class KeysApp {
 
   /** The page is being hidden or closed: never leave the piano silent. */
   leave(): void {
-    this.rig.guard.release();
+    this.hidden = true;
+    this.rig.recaller.letGo();
+  }
+
+  /** Visible again. */
+  returned(): void {
+    this.hidden = false;
+    this.stage.resume();
   }
 
   setSendGap(ms: number): void {
@@ -147,7 +160,13 @@ export class KeysApp {
       : new DemoTransport();
     const session = new PianoSession(transport);
     const guard = new KeysGuard(session);
-    const rig: Rig = { kind, transport, session, guard, audition: new Audition(session, guard), recaller: new Recaller(session, guard) };
+    const keys = new KeyTracker(session);
+    const player = new ExpandedPlayer(session, guard, keys);
+    const rig: Rig = {
+      kind, transport, session, guard, player,
+      audition: new Audition(session, guard),
+      recaller: new Recaller(session, guard, keys, player),
+    };
     session.onChange((s) => {
       // The demo is never resumed: on stage it would look like a real piano.
       if (s.status === 'ready' && kind !== 'demo') this.store.set(LINK_KEY, kind);

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { KeysApp } from '../../app';
-import { GS_SOUNDS, type SoundSet } from '../../data/sounds';
+import type { SoundSet } from '../../data/sounds';
+import { searchSounds } from '../../presets/expanded';
 import { useChanges } from '../hooks';
 
 const SETS: SoundSet[] = ['Roland', 'GM2', 'Drums'];
@@ -12,10 +13,7 @@ export function Sounds({ app }: { app: KeysApp }) {
   const [query, setQuery] = useState('');
   useEffect(() => () => audition.stop(), [audition]);
 
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const sounds = GS_SOUNDS.filter(
-    (s) => s.set === set && words.every((w) => `${s.name} ${s.category}`.toLowerCase().includes(w)),
-  );
+  const sounds = searchSounds(query, (s) => s.set === set);
   const { current } = audition;
   return (
     <>

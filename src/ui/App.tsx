@@ -73,7 +73,7 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
       {guard.active && (
         <div class="banner">
           <span>Keys are playing through the app.</span>
-          <button type="button" onClick={() => guard.release()}>Back to piano</button>
+          <button type="button" onClick={() => app.rig.recaller.letGo()}>Back to piano</button>
         </div>
       )}
       <ErrorBoundary key={screen.name} onError={(e) => app.logError(e)} fallback={(retry) => (

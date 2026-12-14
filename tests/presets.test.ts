@@ -58,9 +58,10 @@ const full: PresetValues = {
 
 describe('preset values', () => {
   it('sends only what matters in the chosen mode', () => {
-    expect(Object.keys(valuesToSend(full))).not.toEqual(expect.arrayContaining(['dualTone2']));
-    expect(valuesToSend(full)).toMatchObject({ splitPoint: 55, splitLeftTone: { category: 1, index: 0 } });
-    expect(valuesToSend({ ...full, keyboardMode: undefined })).toHaveProperty('dualTone2');
+    const send = (values: PresetValues) => valuesToSend({ values, expanded: null });
+    expect(Object.keys(send(full))).not.toEqual(expect.arrayContaining(['dualTone2']));
+    expect(send(full)).toMatchObject({ splitPoint: 55, splitLeftTone: { category: 1, index: 0 } });
+    expect(send({ ...full, keyboardMode: undefined })).toHaveProperty('dualTone2');
   });
 
   it('capture leaves volume, tuning and key touch alone unless the preset had them', () => {
@@ -78,10 +79,11 @@ describe('preset values', () => {
   });
 
   it('summarises in plain words', () => {
-    expect(summarize({ keyboardMode: 1, tone: { category: 2, index: 0 }, splitLeftTone: { category: 2, index: 7 }, ambience: 2 }))
+    const sum = (values: PresetValues) => summarize({ values, expanded: null });
+    expect(sum({ keyboardMode: 1, tone: { category: 2, index: 0 }, splitLeftTone: { category: 2, index: 7 }, ambience: 2 }))
       .toBe('Split: Accordion | Strings 1, ambience 2');
-    expect(summarize({})).toBe('Changes nothing yet');
-    expect(summarize({ brilliance: 1 })).toBe('Small changes only');
+    expect(sum({})).toBe('Changes nothing yet');
+    expect(sum({ brilliance: 1 })).toBe('Small changes only');
   });
 });
 

@@ -35,6 +35,7 @@ const READ_AS: Partial<Record<ParamName, ParamName>> = {
  *  - writes from the app are not echoed back as notifications
  *  - out-of-range and unknown writes are ignored
  *  - a read past the end of the known data is padded with zeros
+ *  - a key held on the panel sound hangs if Local Control goes off before it is released
  *  - losing the link does not change remote control, notifications or Local Control
  */
 export class FakeFP30 {
@@ -55,6 +56,16 @@ export class FakeFP30 {
   /** Notes sounding in the GS engine, as "channel:note". */
   readonly gsNotes = new Set<string>();
   readonly gsSustain = new Set<number>();
+  /** Sound chosen on each GS channel, as "pc/msb/lsb". */
+  readonly gsSounds = new Map<number, string>();
+  /** Last value of every controller, as "channel:controller". */
+  readonly gsControls = new Map<string, number>();
+  /**
+   * Keys sounding in the panel engine. Pessimistic, because it is unknown: a key or
+   * pedal let go while Local Control is off is never noticed, so it hangs.
+   */
+  readonly panelNotes = new Set<number>();
+  panelPedal = false;
 
   private memory = new Map<number, number>();
   private random: () => number;
@@ -80,14 +91,17 @@ export class FakeFP30 {
   }
 
   keyDown(note: number, velocity = 80): void {
+    if (this.localControl) this.panelNotes.add(note);
     this.reply(noteOn(1, note, velocity));
   }
 
   keyUp(note: number): void {
+    if (this.localControl) this.panelNotes.delete(note);
     this.reply(noteOff(1, note));
   }
 
   pedal(down: boolean): void {
+    if (this.localControl) this.panelPedal = down;
     this.reply(controlChange(1, CC.sustain, down ? 127 : 0));
   }
 
@@ -98,6 +112,10 @@ export class FakeFP30 {
     this.pushEnabled = false;
     this.gsNotes.clear();
     this.gsSustain.clear();
+    this.gsSounds.clear();
+    this.gsControls.clear();
+    this.panelNotes.clear();
+    this.panelPedal = false;
     this.loadDefaults();
   }
 
@@ -143,8 +161,12 @@ export class FakeFP30 {
     const key = `${channel}:${bytes[1]}`;
     if (kind === 0x90 && bytes[2] > 0) this.gsNotes.add(key);
     else if (kind === 0x80 || kind === 0x90) this.gsNotes.delete(key);
-    else if (kind === 0xb0) {
+    else if (kind === 0xc0) {
+      const bank = (cc: number) => this.gsControls.get(`${channel}:${cc}`) ?? 0;
+      this.gsSounds.set(channel, `${bytes[1] + 1}/${bank(CC.bankMsb)}/${bank(CC.bankLsb)}`);
+    } else if (kind === 0xb0) {
       const [, controller, value] = bytes;
+      this.gsControls.set(key, value);
       if (controller === CC.localControl) this.localControl = value >= 64;
       if (controller === CC.sustain) {
         if (value >= 64) this.gsSustain.add(channel);

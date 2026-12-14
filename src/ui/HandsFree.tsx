@@ -57,7 +57,7 @@ export function HandsFree({ settings }: { settings: SettingsStore }) {
         <option value="soft-pedal">Soft pedal (needs a three-pedal unit)</option>
         {NOTES.map((n) => <option value={String(n)} key={n}>{n === 108 ? 'Highest key' : n === 21 ? 'Lowest key' : 'Key'} {noteName(n)}</option>)}
       </select>
-      <p class="hint">The key or pedal still does its normal job: the note sounds too.</p>
+      <p class="hint">The key still sounds on normal presets. On hidden-sound presets it stays quiet.</p>
     </section>
   );
 }

@@ -168,11 +168,12 @@ export class PianoSession {
 
   /** Ask the piano for data. Resolves null if it does not answer in time. */
   async read(address: number, size: number, timeoutMs = PROBE_TIMEOUT_MS): Promise<Bytes | null> {
-    // Area reads may come back shorter than asked for; single settings never do.
-    const enough = Math.min(size, MIN_AREA_REPLY);
+    // Area reads may come back shorter than asked for; single settings never do. The
+    // first setting of an area shares its address, so the length tells them apart.
+    const fits = (length: number) => (size < MIN_AREA_REPLY ? length === size : length >= MIN_AREA_REPLY);
     const msg = await this.ask(buildRq1(address, size), (bytes) => {
       const m = parseRoland(bytes);
-      return m?.type === 'dt1' && m.address === address && m.data.length >= enough;
+      return m?.type === 'dt1' && m.address === address && fits(m.data.length);
     }, timeoutMs);
     const parsed = msg && parseRoland(msg);
     return parsed?.type === 'dt1' ? parsed.data : null;

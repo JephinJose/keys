@@ -1,3 +1,4 @@
+import type { ExpandedSetup } from '../presets/expanded';
 import { createPreset, newId, type Preset, type PresetValues } from '../presets/preset';
 import { Listeners } from '../util/listeners';
 import { localStore, type KeyValueStore } from '../util/storage';
@@ -98,8 +99,8 @@ export class LibraryStore {
     return this.storage.load();
   }
 
-  add(name: string, values: PresetValues): Preset {
-    const preset = createPreset(name, values);
+  add(name: string, values: PresetValues, expanded: ExpandedSetup | null = null): Preset {
+    const preset = createPreset(name, values, Date.now(), expanded);
     this.commit({ presets: [...this.presets, preset] });
     return preset;
   }
@@ -237,6 +238,13 @@ export class LibraryStore {
     if (on && others.length >= MAX_FAVORITES) return false;
     this.commit({ favorites: on ? [...others, id] : others });
     return true;
+  }
+
+  toggleFavoriteSound(key: string): void {
+    const { favoriteSounds } = this.library;
+    this.commit({
+      favoriteSounds: favoriteSounds.includes(key) ? favoriteSounds.filter((k) => k !== key) : [...favoriteSounds, key],
+    });
   }
 
   // --- backup and history ---------------------------------------------------

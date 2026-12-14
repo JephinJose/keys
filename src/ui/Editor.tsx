@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
+import { zonesOf } from '../presets/expanded';
 import { COLORS, isRelevant, isValid, type PresetField, type PresetValues } from '../presets/preset';
 import { paramDef, type NumberParam } from '../protocol/params';
 import { TONE_CATEGORIES, TONE_NAMES, type Tone } from '../protocol/tones';
 import { MAX_FAVORITES } from '../store/library';
+import { ExpandedEditor } from './ExpandedEditor';
 import { useChanges, useJob } from './hooks';
 import { FIELD_NAMES, fieldList, formatValue, summarize } from './labels';
 import { RecallResult, type Deleted } from './LibraryScreen';
@@ -96,7 +98,8 @@ export function Editor({ app, id, isNew, close, onDelete }: {
 
   const preset = library.find(id);
   if (!preset) return <main><h1>This preset is gone</h1><button type="button" onClick={close}>Done</button></main>;
-  const { values } = preset;
+  const { values, expanded } = preset;
+  const silent = expanded !== null && zonesOf(expanded).every((z) => z.layers.length === 0);
   const ready = session.snapshot.status === 'ready';
   const recall = recaller.last?.presetId === id ? recaller.last : null;
 
@@ -121,18 +124,19 @@ export function Editor({ app, id, isNew, close, onDelete }: {
       <label for="name">Name</label>
       <input id="name" ref={nameInput} value={preset.name} maxLength={200} autocomplete="off"
         onInput={(e) => library.update(id, { name: e.currentTarget.value })} />
-      <p class="hint">{summarize(values)}</p>
+      <p class="hint">{summarize(preset)}</p>
       <button type="button" onClick={close}>Done</button>
-      <button type="button" class="plain" disabled={!ready || busy} onClick={() => void app.recall(preset)}>Try it on the piano</button>
-      {recall && <p role="alert"><RecallResult recall={recall} changed={fieldList(recaller.changedSince())} /></p>}
-      <button type="button" class="plain" disabled={!ready || busy} onClick={() => run(async () => {
+      <button type="button" class="plain" disabled={!ready || busy || silent} onClick={() => void app.recall(preset)}>Try it on the piano</button>
+      {recall && <p role="alert"><RecallResult recall={recall} playing={recaller.playingId === id} changed={fieldList(recaller.changedSince())} /></p>}
+      {!expanded && <button type="button" class="plain" disabled={!ready || busy} onClick={() => run(async () => {
         const captured = await recaller.capture(values);
         if (!captured) throw new Error('The piano did not answer. Nothing was changed. Try again.');
         library.update(id, { values: captured });
-      })}>Capture again from piano</button>
+      })}>Capture again from piano</button>}
       {error && <p role="alert">{error}</p>}
 
-      {GROUPS.map(([title, fields]) => (
+      {expanded && <ExpandedEditor app={app} id={id} setup={expanded} />}
+      {!expanded && GROUPS.map(([title, fields]) => (
         <section key={title}>
           <h2>{title}</h2>
           {fields.filter((f) => isRelevant(f, values.keyboardMode)).map((field) => (

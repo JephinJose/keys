@@ -1,6 +1,8 @@
 import { useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
-import type { Preset } from '../presets/preset';
+import { GS_SOUNDS } from '../data/sounds';
+import { DEFAULT_SOUND, createLayer } from '../presets/expanded';
+import { newId, type Preset } from '../presets/preset';
 import type { Recall } from '../presets/recaller';
 import { toneName } from '../protocol/tones';
 import { exportBackup } from './Backup';
@@ -12,11 +14,14 @@ export interface Deleted {
   undo: () => void;
 }
 
-export function RecallResult({ recall, changed }: { recall: Recall; changed: string }) {
+export function RecallResult({ recall, changed, playing }: { recall: Recall; changed: string; playing: boolean }) {
   const seconds = `${(recall.ms / 1000).toFixed(1)} s`;
   switch (recall.status) {
     case 'sending': return <span class="result">Sending</span>;
     case 'verified':
+      if (recall.expanded) {
+        return playing ? <span class="result good">✓ Playing through the app</span> : <span class="result">Stopped</span>;
+      }
       return changed
         ? <span class="result">Changed on the piano: {changed}</span>
         : <span class="result good">✓ Applied in {seconds}</span>;
@@ -51,8 +56,8 @@ export function LibraryScreen({ app, edit, deleted, clearDeleted, goConnect }: {
       <li key={p.id}>
         <button type="button" class={`preset c-${p.color}`} disabled={!ready} onClick={() => void app.recall(p)}>
           <strong>{p.name || 'Untitled'}{p.songKey && <em>{p.songKey}</em>}</strong>
-          <small>{summarize(p.values)}</small>
-          {recall && <RecallResult recall={recall} changed={fieldList(recaller.changedSince())} />}
+          <small>{summarize(p)}</small>
+          {recall && <RecallResult recall={recall} playing={recaller.playingId === p.id} changed={fieldList(recaller.changedSince())} />}
         </button>
         <button type="button" class="small" aria-label={`Edit ${p.name}`} onClick={() => edit(p.id)}>Edit</button>
       </li>
@@ -88,6 +93,11 @@ export function LibraryScreen({ app, edit, deleted, clearDeleted, goConnect }: {
       {library.presets.length > 0 && !ready && <p class="hint">Connect to use your presets. You can edit them any time.</p>}
       <ul class="presets">{library.presets.map(row)}</ul>
       <button type="button" class="plain" onClick={() => edit(library.add('New preset', {}).id, true)}>New empty preset</button>
+      <button type="button" class="plain" onClick={() => {
+        const setup = { split: null, left: [], right: [createLayer(newId(), DEFAULT_SOUND)], reverbType: null, chorusType: null };
+        edit(library.add('New hidden sound', {}, setup).id, true);
+      }}>New preset with hidden sounds</button>
+      <p class="hint">Hidden sounds are {GS_SOUNDS.length} extra sounds inside the piano that its own buttons can't reach.</p>
     </main>
   );
 }

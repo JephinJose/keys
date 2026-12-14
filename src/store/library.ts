@@ -1,6 +1,7 @@
+import { findSound, sanitizeExpanded } from '../presets/expanded';
 import { COLORS, newId, sanitizeValues, type Preset, type PresetColor } from '../presets/preset';
 
-export const SCHEMA = 2;
+export const SCHEMA = 3;
 export const MAX_FAVORITES = 12;
 
 export interface SetlistItem {
@@ -25,10 +26,12 @@ export interface Library {
   currentSetlistId: string | null;
   /** Preset ids for the Stage grid, in order. */
   favorites: string[];
+  /** Favourite hidden sounds, as sound keys. */
+  favoriteSounds: string[];
 }
 
 export const emptyLibrary = (): Library => ({
-  schema: SCHEMA, presets: [], setlists: [], currentSetlistId: null, favorites: [],
+  schema: SCHEMA, presets: [], setlists: [], currentSetlistId: null, favorites: [], favoriteSounds: [],
 });
 
 export class LibraryFormatError extends Error {}
@@ -36,6 +39,7 @@ export class LibraryFormatError extends Error {}
 /** Upgrades from older formats, keyed by the version they start from. */
 const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {
   1: (old) => ({ ...old, schema: 2, setlists: [], currentSetlistId: null, favorites: [] }),
+  2: (old) => ({ ...old, schema: 3, favoriteSounds: [] }),
 };
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -71,6 +75,7 @@ export function parseLibrary(input: unknown): Library {
       songKey: text(raw.songKey, 40),
       notes: text(raw.notes, 5000),
       values: sanitizeValues(raw.values),
+      expanded: sanitizeExpanded(raw.expanded, newId),
       createdAt,
       updatedAt: time(raw.updatedAt) ?? createdAt,
       lastUsedAt: time(raw.lastUsedAt),
@@ -104,6 +109,7 @@ export function parseLibrary(input: unknown): Library {
     setlists,
     currentSetlistId: text(data.currentSetlistId, 100) || null,
     favorites: (Array.isArray(data.favorites) ? data.favorites : []).map((f) => text(f, 100)),
+    favoriteSounds: (Array.isArray(data.favoriteSounds) ? data.favoriteSounds : []).map((f) => text(f, 20)),
   });
 }
 
@@ -115,6 +121,7 @@ function prune(library: Library): Library {
     setlists: library.setlists.map((s) => ({ ...s, items: s.items.filter((i) => known.has(i.presetId)) })),
     currentSetlistId: library.setlists.some((s) => s.id === library.currentSetlistId) ? library.currentSetlistId : null,
     favorites: [...new Set(library.favorites)].filter((id) => known.has(id)).slice(0, MAX_FAVORITES),
+    favoriteSounds: [...new Set(library.favoriteSounds)].filter((key) => findSound(key)),
   };
 }
 
@@ -162,6 +169,7 @@ export function mergeLibraries(mine: Library, theirs: Library): MergeResult {
       setlists: mergeById(mine.setlists, theirs.setlists).items,
       currentSetlistId: mine.currentSetlistId ?? theirs.currentSetlistId,
       favorites: [...mine.favorites, ...theirs.favorites],
+      favoriteSounds: [...mine.favoriteSounds, ...theirs.favoriteSounds],
     }),
     added, updated, unchanged: theirs.presets.length - added - updated,
   };

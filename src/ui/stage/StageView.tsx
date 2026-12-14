@@ -17,13 +17,14 @@ const linkName = ({ kind, name }: Transport): string =>
   : /digital piano/i.test(name ?? '') ? 'USB' // the FP-30's own USB name
   : 'MIDI';
 
-function SoundLine({ status }: { status: SoundStatus }) {
+function SoundLine({ status, hidden }: { status: SoundStatus; hidden: boolean }) {
   switch (status.kind) {
     case 'sending': return <p class="sound">Sending</p>;
-    case 'applied': return <p class="sound good">✓ On the piano</p>;
+    case 'applied': return <p class="sound good">{hidden ? '✓ Playing' : '✓ On the piano'}</p>;
     case 'differs': return <p class="sound warn">Different on the piano: {fieldList(status.fields)}</p>;
     case 'partial': return <p class="sound warn">Partly applied. Not changed: {fieldList(status.fields)}</p>;
     case 'failed': return <p class="sound bad">✕ Not applied</p>;
+    case 'released': return <p class="sound warn">Hidden sound is off. The piano plays its own sound.</p>;
     case 'offline': return <p class="sound bad">{status.willSend ? 'Waiting. Goes out when the piano is back.' : 'Piano not connected'}</p>;
   }
 }
@@ -83,14 +84,14 @@ export function StageView({ app, awake, editPreset, leave }: {
   const pill = link === 'ready' ? ['ready', 'Ready'] : link === 'disconnected' ? ['off', 'Disconnected']
     : link === 'degraded' ? ['busy', 'Not answering'] : ['busy', 'Connecting'];
   const favorites = library.favorites;
-  const needsApply = status.kind === 'differs' || status.kind === 'partial' || status.kind === 'failed';
+  const needsApply = status.kind === 'differs' || status.kind === 'partial' || status.kind === 'failed' || status.kind === 'released';
   const tip = awake.working === false && !settings.values.autoLockTipSeen;
 
   const song = (preset: Preset) => (
     <div class="stage-song">
       <h1 class={preset.name.length > 18 ? 'long' : preset.name.length <= 9 ? 'short' : ''}>{preset.name || 'Untitled'}</h1>
-      <p class="summary">{summarize(preset.values)}</p>
-      <SoundLine status={status} />
+      <p class="summary">{summarize(preset)}</p>
+      <SoundLine status={status} hidden={current?.expanded != null} />
       {needsApply && <button type="button" class="apply" onClick={() => stage.apply()}>Send again</button>}
       {(preset.songKey || preset.notes) && (
         <p class="stage-notes">{preset.songKey && <strong>{preset.songKey}</strong>} {preset.notes}</p>
@@ -143,7 +144,7 @@ export function StageView({ app, awake, editPreset, leave }: {
                   onClick={() => stage.playFavorite(p.id)}>{p.name || 'Untitled'}</button>
               ))}
             </div>
-            <SoundLine status={status} />
+            <SoundLine status={status} hidden={current?.expanded != null} />
             {needsApply && <button type="button" class="apply" onClick={() => stage.apply()}>Send again</button>}
           </>
         )}

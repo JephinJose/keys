@@ -1,4 +1,4 @@
-# Hardware checklist, M1 to M3
+# Hardware checklist, M1 to M4
 
 Run this on the real FP-30. It takes about 20 minutes. Tick a box or write what happened instead.
 
@@ -110,6 +110,25 @@ Make a setlist with at least four presets that sound clearly different. Tap Star
 | J8 | Brush over Panic and Unlock with your hand | Nothing happens | [ ] | [ ] | [ ] | [ ] |
 | J9 | In Settings, choose the highest key as the Next key, then press it in Stage view | Steps to the next song. The note sounds too | [ ] | [ ] | [ ] | [ ] |
 | J10 | Play a full rehearsal with it | Write down anything that made you look twice | [ ] | [ ] | [ ] | [ ] |
+
+## K. Hidden sounds (M4)
+
+Use a USB cable first. Repeat over Bluetooth only if Lab, Timing says the link is fast enough.
+Presets, New preset with hidden sounds, Try it on the piano.
+
+| # | Do this | Expected | Mac USB | MIDIWeb Bluetooth | MIDIWeb USB | Bluefy |
+|---|---|---|---|---|---|---|
+| K1 | Play normally for a minute, loud and soft | Only the hidden sound, no double notes, no late feeling | [ ] | [ ] | [ ] | [ ] |
+| K2 | Make a split with three layers on each side, then choose a different sound for each | Every layer sounds. Write down any that stays silent or has the wrong sound | [ ] | [ ] | [ ] | [ ] |
+| K3 | Use a drum kit on the left side | Drums, not a pitched sound | [ ] | [ ] | [ ] | [ ] |
+| K4 | In Stage view, hold a chord on one hidden sound and step to another | The chord keeps its old sound until you let go. New notes have the new sound | [ ] | [ ] | [ ] | [ ] |
+| K5 | Hold a chord on a **normal** preset, step to a hidden one, keep holding for 5 seconds, let go | It switches after about 2 seconds. **Write down if the old chord keeps ringing.** If it does, does Panic stop it? | [ ] | [ ] | [ ] | [ ] |
+| K6 | The same with the damper pedal held instead of the keys | As K5 | [ ] | [ ] | [ ] | [ ] |
+| K7 | While a hidden sound plays, go to another app, then come back | The piano has its own sound while you are away. The hidden sound returns by itself in Stage view | n/a | [ ] | [ ] | [ ] |
+| K8 | While holding a note, pull the cable or switch Bluetooth off, then reconnect | No note hangs after reconnecting, and the hidden sound returns by itself in Stage view. Write down whether the keys are silent while the link is down | [ ] | [ ] | [ ] | [ ] |
+| K9 | Force-close the browser while a hidden sound plays | Write down if the piano stays silent. Opening Keys or FUNCTION + the lowest F should fix it | [ ] | [ ] | [ ] | [ ] |
+| K10 | Half-pedal and repeated notes on a hidden piano sound | Feels right. Write down anything odd | [ ] | [ ] | [ ] | [ ] |
+| K11 | Change reverb type while playing | You hear a difference | [ ] | [ ] | [ ] | [ ] |
 
 ## G. Optional: unverified addresses
 

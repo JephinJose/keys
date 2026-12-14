@@ -3,6 +3,7 @@ import { PianoSession, type SessionOptions, type SessionStatus } from '../src/pi
 import { fromHex, toHex } from '../src/protocol/bytes';
 import { noteOn } from '../src/protocol/channel';
 import { PARAMS } from '../src/protocol/params';
+import { buildDt1 } from '../src/protocol/sysex';
 import { FakeFP30, type FakeOptions } from '../src/sim/fakeFp30';
 import { DemoTransport } from '../src/transport/demo';
 
@@ -54,6 +55,15 @@ describe('connecting', () => {
     await run(session.connect(), 1000);
     expect(toHex(piano.received[0])).toBe(LOCAL_ON);
     expect(piano.localControl).toBe(true);
+  });
+
+  it('does not take an area reply for the answer about its first setting', async () => {
+    const { session, piano } = setup();
+    await run(session.connect(), 1000);
+    piano.silent = true;
+    const answer = session.readParam('keyboardMode');
+    piano.onSend(buildDt1(PARAMS.keyboardMode.address, Array(0x24).fill(0)));
+    expect(await run(answer)).toBeNull();
   });
 
   it('sends the documented handshake in order', async () => {

@@ -17,8 +17,10 @@ function closing(): void {
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') closing();
+  else app.returned();
 });
 window.addEventListener('pagehide', closing);
+window.addEventListener('pageshow', () => document.visibilityState === 'visible' && app.returned());
 
 window.addEventListener('error', (e) => app.logError(e.error ?? e.message));
 window.addEventListener('unhandledrejection', (e) => app.logError(e.reason));

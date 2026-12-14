@@ -2,7 +2,7 @@
 
 A stage controller for the Roland FP-30 (the original, not the FP-30X), for iPhone and iPad.
 
-Status: **M3, stage**. Connection and Lab confirmed on a real FP-30 over USB from a Mac. Not yet tested on iPhone or iPad: see [HARDWARE_TESTS.md](HARDWARE_TESTS.md).
+Status: **M4, hidden sounds**. Connection and Lab confirmed on a real FP-30 over USB from a Mac. Not yet tested on iPhone or iPad: see [HARDWARE_TESTS.md](HARDWARE_TESTS.md).
 
 Live: https://jephinjose.github.io/keys/
 

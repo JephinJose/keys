@@ -1,5 +1,6 @@
 import type { PianoValues } from '../piano/liveState';
-import { valuesToSend, type PresetField, type PresetValues } from '../presets/preset';
+import { soundName, zonesOf, type ExpandedSetup } from '../presets/expanded';
+import { valuesToSend, type Preset, type PresetField } from '../presets/preset';
 import type { SessionStatus } from '../piano/session';
 import type { ParamName } from '../protocol/params';
 import { toneName, type Tone } from '../protocol/tones';
@@ -58,9 +59,15 @@ export const FIELD_NAMES: Record<PresetField, string> = {
 export const fieldList = (fields: PresetField[]): string =>
   fields.map((f) => FIELD_NAMES[f].toLowerCase()).join(', ');
 
+const describeSetup = (setup: ExpandedSetup): string => {
+  const zones = zonesOf(setup).map(({ layers }) => layers.map((l) => soundName(l.sound)).join(' + ') || 'no sound');
+  return setup.split === null ? zones[0] : `Split: ${zones.join(' | ')}`;
+};
+
 /** One line in plain words, such as "Split: Accordion | Strings 1, ambience 2". */
-export function summarize(all: PresetValues): string {
-  const v = valuesToSend(all);
+export function summarize(preset: Pick<Preset, 'values' | 'expanded'>): string {
+  if (preset.expanded) return describeSetup(preset.expanded);
+  const v = valuesToSend(preset);
   const parts: string[] = [];
   const sound = describeSound(v);
   if (sound) parts.push(sound);

@@ -4,7 +4,7 @@ import { sameValue } from '../piano/recall';
 import type { SettingsStore, StepAction } from '../settings';
 import type { KeyValueStore } from '../util/storage';
 import { Listeners } from '../util/listeners';
-import { Debounce, TriggerDetector, actionFor, keyId } from './input';
+import { Debounce, TriggerDetector, actionFor, isTrigger, keyId } from './input';
 
 const KEY = 'keys.stage';
 
@@ -27,6 +27,8 @@ export type SoundStatus =
   | { kind: 'differs'; fields: PresetField[] }
   | { kind: 'partial'; fields: PresetField[] }
   | { kind: 'failed' }
+  /** A hidden-sound preset, but the piano has its keys back. */
+  | { kind: 'released' }
   /** Not connected. `willSend`: goes out by itself as soon as the piano is back. */
   | { kind: 'offline'; willSend: boolean };
 
@@ -40,6 +42,8 @@ export class Stage {
   private guest: string | null = null;
   /** Chosen while the piano was away. */
   private pending = false;
+  /** The current preset plays hidden sounds, so it needs the keys back after an interruption. */
+  private wantsKeys = false;
   private readonly bounce = new Debounce();
   private readonly detector = new TriggerDetector();
 
@@ -98,7 +102,8 @@ export class Stage {
     this.active = false;
     this.pending = false;
     this.guest = null;
-    this.app.leave();
+    this.wantsKeys = false;
+    this.app.rig.recaller.letGo();
     this.save();
     this.changes.emit();
   }
@@ -122,10 +127,23 @@ export class Stage {
     this.apply();
   }
 
+  /** The player took the keys back on purpose: do not grab them again. */
+  letGo(): void {
+    this.wantsKeys = false;
+  }
+
+  /** After a lost link or a trip to another app, hidden sounds need to be started again. */
+  resume(): void {
+    const { session, player } = this.app.rig;
+    if (this.active && this.wantsKeys && !player.playing && session.snapshot.status === 'ready') this.apply();
+  }
+
   /** Send the current preset, now or when the piano is back. */
   apply(): void {
     const preset = this.current;
     if (!preset) return;
+    this.wantsKeys = preset.expanded !== null;
+    if (this.wantsKeys && this.app.hidden) return; // resume() sends it
     this.pending = this.app.rig.session.snapshot.status !== 'ready';
     this.changes.emit();
     if (this.pending) return;
@@ -143,14 +161,16 @@ export class Stage {
   /** What we know about the piano compared with the current preset. Only the piano's own reports count. */
   soundStatus(): SoundStatus {
     const preset = this.current;
-    const { session, recaller } = this.app.rig;
+    const { session, recaller, player } = this.app.rig;
     if (!preset || session.snapshot.status !== 'ready') return { kind: 'offline', willSend: this.pending };
     const last = recaller.last?.presetId === preset.id ? recaller.last : null;
     if (last?.status === 'sending') return { kind: 'sending' };
-    const wanted = valuesToSend(preset.values);
+    const wanted = valuesToSend(preset);
     const live = session.state.values;
     const fields = PRESET_FIELDS.filter((f) => wanted[f] !== undefined && !sameValue(live[f], wanted[f]));
     if (last?.status === 'failed') return { kind: 'failed' };
+    if (preset.expanded && recaller.playingId !== preset.id) return { kind: 'released' };
+    if (!preset.expanded && player.playing) return { kind: 'failed' };
     if (last?.status === 'partial' && fields.length > 0) return { kind: 'partial', fields };
     return fields.length === 0 ? { kind: 'applied' } : { kind: 'differs', fields };
   }
@@ -166,6 +186,8 @@ export class Stage {
   }
 
   private follow(rig: Rig): void {
+    // The key or pedal that means "next" should not be heard while we play the notes.
+    rig.player.swallow = (msg) => this.active && isTrigger(this.settings.values.trigger, msg);
     rig.session.onMessage((msg) => {
       // Keep the detector up to date even when it is not used.
       const fires = this.detector.fires(this.settings.values.trigger, msg);
@@ -174,7 +196,8 @@ export class Stage {
     rig.session.onChange((s) => {
       if (this.app.rig !== rig) return;
       if (s.status === 'ready' && this.pending && this.active) this.apply();
-      else this.changes.emit();
+      else if (s.status === 'ready') this.resume();
+      this.changes.emit();
     });
     rig.session.state.onChange(() => this.changes.emit());
     rig.recaller.onChange(() => this.changes.emit());
