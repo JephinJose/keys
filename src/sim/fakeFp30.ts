@@ -46,6 +46,8 @@ export class FakeFP30 {
   pushEnabled = false;
   /** Set to true to simulate a piano that is connected but not answering. */
   silent = false;
+  /** Settings that silently refuse changes, to simulate a partly applied preset. */
+  readonly stuck = new Set<ParamName>();
   /** Every message received, for assertions. */
   readonly received: Bytes[] = [];
   /** Messages a correct app would never send. Tests expect this to stay empty. */
@@ -132,7 +134,7 @@ export class FakeFP30 {
     else if (name === 'pushNotifications') this.pushEnabled = data[1] === 1;
     else if (!this.remoteEnabled) return; // documented: settings are ignored until remote control is on
     else if (name === 'metronomeToggle') this.store('metronomeOn', [this.get('metronomeOn') ? 0 : 1]);
-    else this.store(READ_AS[name] ?? name, data);
+    else if (!this.stuck.has(READ_AS[name] ?? name)) this.store(READ_AS[name] ?? name, data);
   }
 
   private channelMessage(bytes: Bytes): void {

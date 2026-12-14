@@ -29,7 +29,7 @@ export function connectionInfo(app: KeysApp): [label: string, value: string][] {
 
 /** Everything worth reporting back, as plain text. */
 export function reportText(app: KeysApp): string {
-  const { roundTrip, gap, notes } = app.findings;
+  const { roundTrip, gap, recalls, notes } = app.findings;
   const lines = ['Keys Lab report', ...connectionInfo(app).map(([k, v]) => `${k}: ${v}`), `User agent: ${navigator.userAgent}`];
   if (roundTrip) {
     lines.push('', `Round trip over ${roundTrip.link}`, `  setting: ${statsLine(roundTrip.setting)}`,
@@ -39,6 +39,10 @@ export function reportText(app: KeysApp): string {
     lines.push('', `Send gap over ${gap.link}`, ...gap.results.map((r) =>
       `  ${r.gapMs} ms: ${r.confirmed}/${r.written} confirmed, ${Math.round(r.ms)} ms per set${r.failed.length ? `, failed: ${r.failed.join(', ')}` : ''}`),
       `  restored: ${gap.restored ? 'yes' : 'NO'}`);
+  }
+  if (recalls.length) {
+    lines.push('', 'Preset recalls, newest first', ...recalls.map((r) =>
+      `  ${r.name} over ${r.link}: ${r.status}, ${r.count} settings, ${Math.round(r.ms)} ms${r.failed.length ? `, failed: ${r.failed.join(', ')}` : ''}`));
   }
   if (notes.length) lines.push('', 'Notes', ...notes.map((n) => `  ${n}`));
   return lines.join('\n');

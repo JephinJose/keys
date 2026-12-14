@@ -1,28 +1,5 @@
-import { expect, test as base, type Page } from '@playwright/test';
-
-/** Every test also fails on console errors or any request to another site. */
-const test = base.extend<{ clean: void }>({
-  clean: [async ({ page, baseURL }, use) => {
-    const problems: string[] = [];
-    page.on('console', (m) => ['error', 'warning'].includes(m.type()) && problems.push(m.text()));
-    page.on('pageerror', (e) => problems.push(e.message));
-    page.on('request', (r) => /^http/.test(r.url()) && !r.url().startsWith(baseURL!) && problems.push(r.url()));
-    await use();
-    expect(problems).toEqual([]);
-  }, { auto: true }],
-});
-
-const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
-const pill = (page: Page) => page.getByRole('status');
-const noSidewaysScroll = async (page: Page) =>
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-
-async function openDemoLab(page: Page) {
-  await button(page, 'Settings').click();
-  await button(page, 'Open Lab').click();
-  await button(page, 'Use the demo piano').click();
-  await expect(pill(page)).toHaveText('Ready (demo)');
-}
+import { expect } from '@playwright/test';
+import { button, noSidewaysScroll, openDemoLab, pill, test } from './helpers';
 
 test('live state follows the panel, and the log shows it', async ({ page }, info) => {
   await page.goto('/');

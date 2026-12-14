@@ -75,6 +75,19 @@ export function Timing({ app }: { app: KeysApp }) {
           </>
         )}
       </section>
+      {app.findings.recalls.length > 0 && (
+        <section>
+          <h2>Preset recalls</h2>
+          <table>
+            <thead><tr><th>Preset</th><th>Settings</th><th>Time</th><th>Not applied</th></tr></thead>
+            <tbody>
+              {app.findings.recalls.map((r, i) => (
+                <tr key={i}><td>{r.name}</td><td>{r.count}</td><td>{Math.round(r.ms)} ms</td><td>{r.failed.join(', ')}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
     </>
   );
 }

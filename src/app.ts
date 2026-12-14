@@ -3,6 +3,10 @@ import { TrafficLog } from './lab/trafficLog';
 import { Audition } from './piano/audition';
 import { KeysGuard } from './piano/keysGuard';
 import { PianoSession } from './piano/session';
+import type { Preset } from './presets/preset';
+import { Recaller, type Recall } from './presets/recaller';
+import { LibraryStore } from './store/libraryStore';
+import { IndexedDbStorage } from './store/storage';
 import { DemoTransport } from './transport/demo';
 import type { Transport, TransportKind } from './transport/types';
 import { WebBluetoothMidiTransport } from './transport/webBluetooth';
@@ -19,24 +23,31 @@ export interface Rig {
   session: PianoSession;
   guard: KeysGuard;
   audition: Audition;
+  recaller: Recaller;
 }
 
 /** Findings from Lab, kept until the page closes so they can be copied in one report. */
 export interface LabFindings {
   roundTrip: (RoundTripResult & { link: string }) | null;
   gap: (GapReport & { link: string }) | null;
+  /** Most recent first. */
+  recalls: (Recall & { name: string; link: TransportKind })[];
   notes: string[];
 }
 
 export class KeysApp {
   readonly log = new TrafficLog();
-  readonly findings: LabFindings = { roundTrip: null, gap: null, notes: [] };
+  readonly findings: LabFindings = { roundTrip: null, gap: null, recalls: [], notes: [] };
   private readonly changes = new Listeners<Rig>();
   readonly onRigChange = this.changes.add;
   rig: Rig;
   private detachLog: () => void = () => {};
 
-  constructor(kind: TransportKind, private readonly store: KeyValueStore = localStore) {
+  constructor(
+    kind: TransportKind,
+    private readonly store: KeyValueStore = localStore,
+    readonly library: LibraryStore = new LibraryStore(new IndexedDbStorage()),
+  ) {
     this.rig = this.build(kind);
   }
 
@@ -60,6 +71,14 @@ export class KeysApp {
     return this.rig.session.disconnect();
   }
 
+  async recall(preset: Preset): Promise<void> {
+    const { recaller, kind } = this.rig;
+    const result = await recaller.recall(preset);
+    if (!result) return;
+    this.findings.recalls = [{ ...result, name: preset.name, link: kind }, ...this.findings.recalls].slice(0, 20);
+    if (result.status !== 'failed') this.library.markUsed(preset.id);
+  }
+
   /** The page is being hidden or closed: never leave the piano silent. */
   leave(): void {
     this.rig.guard.release();
@@ -77,7 +96,7 @@ export class KeysApp {
       : new DemoTransport();
     const session = new PianoSession(transport);
     const guard = new KeysGuard(session);
-    const rig: Rig = { kind, transport, session, guard, audition: new Audition(session, guard) };
+    const rig: Rig = { kind, transport, session, guard, audition: new Audition(session, guard), recaller: new Recaller(session, guard) };
     this.applyGap(rig);
     this.detachLog();
     this.detachLog = this.log.attach(session);

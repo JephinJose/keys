@@ -1,4 +1,5 @@
 import type { PianoValues } from '../piano/liveState';
+import { valuesToSend, type PresetField, type PresetValues } from '../presets/preset';
 import type { SessionStatus } from '../piano/session';
 import type { ParamName } from '../protocol/params';
 import { toneName, type Tone } from '../protocol/tones';
@@ -13,7 +14,7 @@ export const STATUS: Record<SessionStatus, { text: string; tone: 'off' | 'busy' 
   reconnecting: { text: 'Reconnecting', tone: 'busy' },
 };
 
-const CHOICES: { [N in ParamName]?: readonly string[] } = {
+export const CHOICES: { [N in ParamName]?: readonly string[] } = {
   keyboardMode: ['Single', 'Split', 'Dual', 'Twin'],
   twinMode: ['Pair', 'Individual'],
   speakerMode: ['Always on', 'Auto'],
@@ -45,4 +46,28 @@ export function describeSound(v: PianoValues): string {
   if (v.keyboardMode === 1 && v.splitLeftTone) return `Split: ${toneName(v.splitLeftTone)} | ${main}`;
   if (v.keyboardMode === 2 && v.dualTone2) return `Dual: ${main} + ${toneName(v.dualTone2)}`;
   return v.keyboardMode === 3 ? `Twin: ${main}` : main;
+}
+
+export const FIELD_NAMES: Record<PresetField, string> = {
+  keyboardMode: 'Keyboard mode', tone: 'Tone', splitLeftTone: 'Left tone', dualTone2: 'Second tone',
+  splitPoint: 'Split point', splitLeftShift: 'Left octave', splitBalance: 'Split balance',
+  dualTone2Shift: 'Second tone octave', dualBalance: 'Dual balance', twinMode: 'Twin mode',
+  ambience: 'Ambience', brilliance: 'Brilliance', keyTouch: 'Key touch', transpose: 'Transpose',
+  masterVolume: 'Volume', masterTuning: 'Tuning', metronomeTempo: 'Tempo', metronomeBeat: 'Metronome beat',
+};
+export const fieldList = (fields: PresetField[]): string =>
+  fields.map((f) => FIELD_NAMES[f].toLowerCase()).join(', ');
+
+/** One line in plain words, such as "Split: Accordion | Strings 1, ambience 2". */
+export function summarize(all: PresetValues): string {
+  const v = valuesToSend(all);
+  const parts: string[] = [];
+  const sound = describeSound(v);
+  if (sound) parts.push(sound);
+  else if (v.keyboardMode !== undefined) parts.push(CHOICES.keyboardMode![v.keyboardMode]);
+  if (v.transpose) parts.push(`transpose ${formatValue('transpose', v.transpose)}`);
+  if (v.masterVolume !== undefined) parts.push(`volume ${v.masterVolume}`);
+  if (v.ambience !== undefined) parts.push(`ambience ${v.ambience}`);
+  if (v.metronomeTempo !== undefined) parts.push(`tempo ${v.metronomeTempo}`);
+  return parts.join(', ') || (Object.keys(v).length ? 'Small changes only' : 'Changes nothing yet');
 }

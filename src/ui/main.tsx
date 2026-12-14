@@ -14,4 +14,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pagehide', () => app.leave());
 
 render(<App app={app} />, document.getElementById('app')!);
+void app.library.load();
+// Ask the browser not to clear presets when space runs low. It may say no; backups cover that.
+void navigator.storage?.persist?.().catch(() => {});
 void updates.start();

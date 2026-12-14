@@ -62,7 +62,7 @@ export function Home({ app }: { app: KeysApp }) {
         <h1>{status === 'ready' ? describeSound(session.state.values) : STATUS[status].text}</h1>
         {transport.name && <p>{transport.name}</p>}
         {error && <p role="alert">{error.message}</p>}
-        {status === 'ready' && <p>Change a sound on the piano. It should show up here straight away.</p>}
+        {status === 'ready' && <p>Connected. This follows the piano when you change its sound.</p>}
         <button type="button" class="plain" onClick={() => void app.disconnect()}>
           {status === 'ready' ? 'Disconnect' : 'Cancel'}
         </button>

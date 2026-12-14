@@ -1,4 +1,4 @@
-# Hardware checklist, M1
+# Hardware checklist, M1 and M2
 
 Run this on the real FP-30. It takes about 20 minutes. Tick a box or write what happened instead.
 
@@ -9,6 +9,12 @@ App: https://jephinjose.github.io/keys/
 Full screen in MIDIWeb: `midiweb://open-url?url=https%3A%2F%2Fjephinjose.github.io%2Fkeys%2F&fullscreen=1`
 
 If the piano ever stays silent, switch it off and on again.
+
+## Results so far
+
+2026-12-14, Chrome on a Mac over USB, version 5df3a0f: connected as "Roland Digital Piano", exact FP-30 identity, SysEx on,
+round trip 1.8 ms median and 4.1 ms worst, every send gap 18 of 18, Local Control works, GS sounds work.
+Still open: the live state table, and everything on iPhone and iPad.
 
 ## Before you start
 
@@ -70,7 +76,23 @@ Choose Dual on the piano with two tones from **different** groups. In Lab, Live 
 
 - [ ] Both rows match the piano
 
-Two tones from the same group can't be chosen on the piano, and reports say it then shows the wrong one. M2 tests that.
+Two tones from the same group are tested in H5.
+
+## H. Presets (M2)
+
+| # | Do this | Expected | Mac USB | MIDIWeb Bluetooth | MIDIWeb USB | Bluefy |
+|---|---|---|---|---|---|---|
+| H1 | Set up a Split on the piano, tap Capture from piano, name it | The summary matches the piano | [ ] | [ ] | [ ] | [ ] |
+| H2 | Change tone, mode and transpose on the piano, then tap the preset | Green "Applied", and it sounds right | [ ] | [ ] | [ ] | [ ] |
+| H3 | Look at the time shown | Under 1 s with a cable, under 2 s over Bluetooth | [ ] | [ ] | [ ] | [ ] |
+| H4 | Tap the preset, then change a tone on the piano | "Changed on the piano: tone" | [ ] | [ ] | [ ] | [ ] |
+| H5 | New empty preset: Dual, tone Strings 1, second tone Choir 1. Tap Try it on the piano | You hear both. Write down whether it says Applied or Partly applied | [ ] | [ ] | [ ] | [ ] |
+| H6 | Tap three presets quickly one after another | The piano ends on the last one, green | [ ] | [ ] | [ ] | [ ] |
+| H7 | Hold a chord and tap a preset | Write down what happens to the sound | [ ] | [ ] | [ ] | [ ] |
+| H8 | Close Keys completely and open it again | All presets are still there | [ ] | [ ] | [ ] | [ ] |
+| H9 | Settings, Export backup, then Import backup with that file | The file can be saved and opened again | [ ] | [ ] | [ ] | [ ] |
+
+The Lab report now lists your last 20 recalls with times, so one report at the end is enough.
 
 ## G. Optional: unverified addresses
 
