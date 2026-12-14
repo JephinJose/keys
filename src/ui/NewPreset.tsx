@@ -35,6 +35,7 @@ export function NewPreset({ app, family, edit, done }: {
   const ready = session.snapshot.status === 'ready' && !player.playing;
   return (
     <main class="new">
+      <div class="new-head">
       <h1>New preset</h1>
       <p>Tap a sound. You can add a split or a second sound next.</p>
       <div class="chips wrap">
@@ -47,6 +48,7 @@ export function NewPreset({ app, family, edit, done }: {
         <button type="button" onClick={() => { starters.forEach((s) => library.add(s.name, s.values)); done(); }}>Four pianos and four organs</button>
       </div>
       {error && <p role="alert">{error}</p>}
+      </div>
       <SoundList app={app} selected={null} start={family === 'organ' ? 'Organ' : 'Piano'} pick={(choice) => edit(create(app, choice).id, true)} />
     </main>
   );

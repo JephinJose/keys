@@ -112,8 +112,8 @@ export function StageView({ app, awake, editPreset, leave }: {
         )}
       </div>
 
+      <Keybed app={app} />
       <div class="stage-controls">
-        <Keybed app={app} />
         <EffectKeys app={app} />
         <div class="strip"><TransposeDial app={app} /><VolumeSlider app={app} /></div>
       </div>
@@ -129,11 +129,13 @@ export function StageView({ app, awake, editPreset, leave }: {
         </HoldButton>
         {unlocked ? (
           <>
-            {current && <button type="button" onClick={() => editPreset(current.id)}>Edit</button>}
-            <button type="button" onClick={leave}>Leave</button>
-            <button type="button" onClick={() => setUnlocked(false)}>Lock</button>
+            <div class="stage-out">
+              {current && <button type="button" onClick={() => editPreset(current.id)}>Edit</button>}
+              <button type="button" onClick={leave}>Leave</button>
+            </div>
+            <button type="button" class="lock" onClick={() => setUnlocked(false)}>Lock</button>
           </>
-        ) : <HoldButton ms={1000} onHold={() => setUnlocked(true)}>Hold: Unlock</HoldButton>}
+        ) : <HoldButton ms={1000} class="lock" onHold={() => setUnlocked(true)}>Hold: Unlock</HoldButton>}
       </div>
     </div>
   );

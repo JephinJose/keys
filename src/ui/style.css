@@ -1,9 +1,9 @@
 :root { color-scheme: dark; --bg: #121012; --panel: #1d1a1c; --raised: #2a2628; --line: #453f42; --edge: #6b6266; --ink: #f6f1e6; --muted: #b9b0aa;
-  --felt: #b3263a; --left: #6fb4ff; --right: #ffc24b; --ok: #43d17a; --nav: 64px; }
+  --felt: #b3263a; --left: #6fb4ff; --right: #ffc24b; --ok: #43d17a; --nav: 64px; --rail: 0px; }
 * { box-sizing: border-box; }
 body {
   margin: 0; background: var(--bg); color: var(--ink); font: 500 18px/1.45 system-ui, sans-serif;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(var(--nav) + env(safe-area-inset-bottom)) env(safe-area-inset-left);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(var(--nav) + env(safe-area-inset-bottom)) calc(var(--rail) + env(safe-area-inset-left));
   -webkit-text-size-adjust: 100%;
 }
 header, main, .banner { max-width: 44rem; margin: 0 auto; padding: 0 16px; }
@@ -109,7 +109,7 @@ button.swatch[aria-pressed='true'] { box-shadow: 0 0 0 3px #fff; }
 .stage {
   position: fixed; inset: 0; z-index: 5; display: grid; gap: 8px; background: #000; overflow: hidden;
   padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
-  grid-template: 'top top' auto 'messages messages' auto 'tabs tabs' auto 'center center' minmax(0, 1fr) 'controls controls' auto 'upnext upnext' auto 'prev next' 96px 'bottom bottom' auto / 2fr 3fr;
+  grid-template: 'top top' auto 'messages messages' auto 'tabs tabs' auto 'center center' minmax(0, 1fr) 'keys keys' auto 'controls controls' auto 'upnext upnext' auto 'prev next' 96px 'bottom bottom' auto / 2fr 3fr;
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 .stage button { width: auto; min-width: 64px; min-height: 64px; margin: 0; padding: 8px 14px; background: var(--raised); color: var(--ink); border-color: var(--edge); }
@@ -140,7 +140,8 @@ button.swatch[aria-pressed='true'] { box-shadow: 0 0 0 3px #fff; }
 .stage .stage-prev-button { grid-area: prev; }
 .stage .stage-next-button { grid-area: next; background: var(--ink); color: #000; font-size: 32px; font-weight: 900; }
 .stage-bottom { grid-area: bottom; display: flex; gap: 8px; }
-.stage-bottom button { flex: 1; font-size: 18px; }
+.stage-bottom > *, .stage-out button { flex: 1; font-size: 18px; }
+.stage-out { display: flex; gap: 8px; }
 .stage button.panic { background: var(--felt); border-color: #ff6961; font-weight: 900; }
 
 .hold { position: relative; overflow: hidden; touch-action: none; }
@@ -150,14 +151,6 @@ button.swatch[aria-pressed='true'] { box-shadow: 0 0 0 3px #fff; }
 
 .stage.emergency { grid-template: 1fr 1fr / 1fr; grid-auto-rows: 1fr; text-align: center; }
 
-@media (orientation: landscape) {
-  .stage {
-    grid-template:
-      'top top top' auto 'messages messages messages' auto 'prev tabs next' auto 'prev center next' minmax(0, 1fr)
-      'prev controls next' auto 'prev upnext next' auto 'bottom bottom bottom' auto / minmax(90px, 17vw) minmax(0, 1fr) minmax(90px, 17vw);
-  }
-  .stage.emergency { grid-template: 1fr 1fr / 1fr; }
-}
 
 .slider { display: flex; align-items: center; gap: 10px; }
 .slider input { flex: 1; min-width: 0; min-height: 44px; margin: 0; padding: 0; accent-color: var(--ink); }
@@ -232,7 +225,7 @@ header .back, .link { width: auto; min-height: 48px; margin: 0; padding: 8px 16p
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 8px; }
 .tiles button { margin: 0; padding: 8px 10px; font-size: 18px; background: var(--raised); color: var(--ink); border-color: var(--line); overflow-wrap: anywhere; }
 
-input.name { font-size: 24px; font-weight: 800; }
+input.name { width: 100%; font-size: 24px; font-weight: 800; }
 .editor { padding-top: 12px; }
 .editor section { margin: 18px 0; }
 .editor-state { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; }
@@ -270,7 +263,7 @@ input.name { font-size: 24px; font-weight: 800; }
 
 /* The dashboard: what is on, the keys, the controls. The pads scroll, nothing else does. */
 .home {
-  display: grid; grid-template: 'bar' auto 'display' auto 'controls' auto 'pads' minmax(0, 1fr) / minmax(0, 1fr); gap: 8px;
+  display: grid; grid-template: 'bar' auto 'display' auto 'keys' auto 'controls' auto 'pads' minmax(0, 1fr) / minmax(0, 1fr); gap: 8px;
   max-width: none; padding: 4px 12px 0;
   height: 100vh; height: calc(100dvh - var(--nav) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
 }
@@ -294,7 +287,7 @@ button.panic { background: var(--felt); border-color: #e0566a; color: #fff; font
 .display .notice { margin: 4px 0 0; padding: 6px 6px 6px 12px; font-size: 16px; line-height: 1.2; flex-wrap: nowrap; }
 .display .notice span { flex: 1 1 0; }
 
-.keybed { min-width: 0; }
+.keybed { grid-area: keys; min-width: 0; }
 .hands { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: end; margin-bottom: 5px; }
 .hand { margin: 0; font-size: 16px; line-height: 1.2; font-weight: 700; text-align: center; overflow-wrap: anywhere; }
 .hand.left { color: var(--left); } .hand.right { color: var(--right); }
@@ -316,6 +309,8 @@ button.panic { background: var(--felt); border-color: #e0566a; color: #fff; font
 .dial button, .stage .dial button { width: auto; min-width: 0; min-height: 60px; margin: 0; padding: 0; border: 0; border-radius: 0; background: var(--raised); color: var(--ink); font-size: 26px; line-height: 1; }
 .dial .readout, .stage .dial .readout { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; background: none; }
 .dial small, .volume small { font-size: 13px; font-weight: 600; line-height: 1.1; color: var(--muted); }
+/* A long word may reach over the buttons, which have room above their signs. */
+.dial small { position: relative; z-index: 1; pointer-events: none; white-space: nowrap; }
 .dial em { font-style: normal; color: var(--right); }
 .dial output { font-size: 23px; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
 label.volume:not(.button) { display: grid; grid-template-columns: 1fr auto; align-items: center; min-height: 62px; margin: 0; padding: 7px 12px 0; }
@@ -391,39 +386,130 @@ label.volume:not(.button) { display: grid; grid-template-columns: 1fr auto; alig
   .pad { min-height: 104px; }
   .layouts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
-/* iPad, lying down: the keys across the whole width, controls left and pads right. */
+/*
+ * Landscape is how Keys is used: the piano's own order. The places on the left, what is on
+ * and how it sounds in the middle, and the keys along the bottom.
+ */
 @media (orientation: landscape) {
-  .home { grid-template: 'bar bar' auto 'display display' auto 'controls pads' minmax(0, 1fr) / minmax(330px, 36%) minmax(0, 1fr); column-gap: 18px; }
-  .controls { overflow-y: auto; padding-bottom: 12px; }
-  .home .effects { flex-wrap: wrap; } .home .effects .chips { flex-wrap: wrap; } .home .effects button.rotary { width: 100%; }
-  .display h1 { font-size: 36px; -webkit-line-clamp: 1; }
-  .display .actions { max-width: none; }
-  .hand { font-size: 19px; }
-  .keyboard { height: 92px; }
+  :root { --nav: 0px; --rail: 88px; --side: clamp(130px, 16vw, 210px); }
+
+  .nav {
+    inset: 0 auto 0 0; flex-direction: column; width: calc(var(--rail) + env(safe-area-inset-left)); border-top: 0; border-right: 1px solid var(--line);
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .nav button { max-width: none; max-height: 120px; }
+  .nav button[aria-current] { box-shadow: inset 3px 0 var(--right); }
+
+  .home {
+    grid-template: 'display display bar' auto 'controls pads pads' minmax(0, 1fr) 'keys keys keys' auto / minmax(0, 38%) minmax(0, 1fr) auto;
+    gap: 12px 18px; padding: 12px 16px;
+  }
+  .display { grid-template-columns: minmax(0, 1fr) auto; align-items: start; padding: 0; border: 0; background: none; }
+  .display h1 { display: block; font-size: 42px; white-space: nowrap; text-overflow: ellipsis; padding-bottom: 2px; }
+  .display .sound { font-size: 18px; }
+  .display .actions { flex-wrap: nowrap; max-width: none; }
+  .display .actions button, .home-bar .panic { min-height: 56px; }
+  .home-bar { align-self: start; gap: 18px; }
+
+  /* The controls fill the height, so every one is as big as it can be. */
+  .controls { grid-template-rows: auto auto minmax(0, 1fr); align-content: stretch; gap: 10px; }
+  .strip, .dials { gap: 10px; }
+  .home .dial { grid-template-columns: 60px minmax(0, 1fr) 60px; }
+  .home .dial button { min-height: 92px; }
+  .home .dial output { font-size: 34px; }
+  .home label.volume:not(.button) { padding-top: 14px; } .home .volume output { font-size: 24px; }
+  .effects { flex-direction: column; }
+  .effects .chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .effects .chips button { position: relative; min-height: 64px; padding: 4px; font-size: 17px; }
+  .effects .chips .usb { position: absolute; top: 4px; right: 5px; width: 14px; height: 14px; margin: 0; color: var(--muted); }
+  .effects button.rotary { width: 100%; min-height: 72px; margin-left: 0; font-size: 20px; }
+  .home-pads { padding-bottom: 0; }
   .pad { min-height: 96px; }
-  .layouts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+  .hand { font-size: 20px; }
+  .keyboard { height: 150px; border-top-width: 5px; }
+  /* Over the pads: the control that opened it and the keys stay free. */
+  .sheet { inset: calc(env(safe-area-inset-top) + 84px) calc(env(safe-area-inset-right) + 16px) auto auto; width: 50%; border: 1px solid var(--right); border-radius: 14px; }
+
+  header, .banner { max-width: none; } header { padding-top: 8px; } header .back { min-height: 44px; padding: 4px 16px; }
+  .layouts button { min-height: 72px; }
+
+  /* Keyboard and name stay on the left while the settings scroll. */
+  .editor, .new { display: grid; grid-template-columns: minmax(0, 42%) minmax(0, 1fr); gap: 0 28px; max-width: none; align-items: start; }
+  .editor-side { position: sticky; top: 0; max-height: 100dvh; overflow-y: auto; padding-bottom: 12px; scrollbar-width: none; }
+  .editor-main > section:first-child, .editor-main > section:first-child > h2 { margin-top: 0; }
+
+  .new { grid-template-rows: auto 1fr; }
+  .new-head { grid-area: 1 / 1; } .new .sound-side { grid-area: 2 / 1; position: sticky; top: 0; } .sound-list { grid-area: 1 / 2 / span 2 / auto; }
+  .new h1 { margin-top: 8px; font-size: 28px; }
+  .new .sound-filters { position: static; }
+  .sound-side .chips { flex-wrap: wrap; }
+  .sounds { margin-top: 8px; }
+  .picker > * { max-width: none; margin-inline: 0; }
+  .picker { display: grid; grid-template: 'top top' auto 'side list' auto 'leave list' 1fr / minmax(0, 36%) minmax(0, 1fr); gap: 0 28px; align-items: start; padding-left: max(24px, env(safe-area-inset-left)); padding-right: max(24px, env(safe-area-inset-right)); }
+  .picker-top { grid-area: top; } .picker .sound-side { grid-area: side; position: sticky; top: 70px; } .picker .sound-list { grid-area: list; } .picker > .plain { grid-area: leave; }
+
+  .stage {
+    grid-template:
+      'prev top next' auto 'prev messages next' auto 'prev tabs next' auto 'prev center next' minmax(0, 1fr)
+      'prev upnext next' auto 'panic controls lock' auto 'keys keys keys' auto / var(--side) minmax(0, 1fr) var(--side);
+  }
+  .stage.emergency { grid-template: 1fr 1fr / 1fr; }
+  .stage-bottom { display: contents; }
+  .stage-bottom .panic { grid-area: panic; } .stage-bottom .lock { grid-area: lock; }
+  /* While unlocked, the way out takes the place of the tabs, so nothing else moves. */
+  .stage-out { grid-area: tabs; } .stage:has(.stage-out) .stage-tabs { display: none; }
+  .stage .effects { flex-direction: row; }
+  .stage .effects .chips { flex: 1; grid-template-columns: repeat(6, minmax(64px, 1fr)); gap: 6px; }
+  .stage .effects button.rotary { width: 130px; min-height: 64px; padding: 4px; font-size: 17px; }
+  .stage .dial output { font-size: 28px; }
+  .stage .keyboard { height: 110px; }
 }
-/* A phone lying on its side. */
+
+/* iPhone: the same, with every pixel of the height counted. */
 @media (orientation: landscape) and (max-height: 500px) {
-  :root { --nav: 48px; }
-  .nav button { flex-direction: row; gap: 8px; }
-  .home { grid-template: 'bar pads' auto 'display pads' auto 'controls pads' minmax(0, 1fr) / minmax(0, 52%) minmax(0, 1fr); gap: 4px 14px; }
-  .display { padding: 4px 10px 8px; }
-  .display h1 { font-size: 22px; }
-  .hand { font-size: 15px; }
-  .keyboard { height: 34px; }
-  .pad { min-height: 76px; }
-  .home .effects, .home .effects .chips { flex-wrap: nowrap; } .home .effects button.rotary { width: auto; }
+  :root { --rail: 64px; --side: 96px; }
+  .icon { width: 22px; height: 22px; }
+  .nav button { min-height: 0; font-size: 12px; }
+
+  .home { grid-template-columns: minmax(0, 43%) minmax(0, 1fr) auto; gap: 5px 12px; padding: 5px 10px 4px; }
+  .display h1 { font-size: 24px; } .display .sound { margin: 0; font-size: 14px; }
+  .display .actions button, .home-bar .panic { min-height: 44px; padding: 2px 12px; font-size: 15px; }
+  .home-bar { gap: 10px; } .home-bar .pill { font-size: 14px; } .home-bar .link { min-height: 44px; }
   .controls, .strip, .dials { gap: 5px; }
-  .home .dial button { min-height: 46px; }
-  .dial small, .volume small { font-size: 12px; } .dial output { font-size: 19px; }
-  .home label.volume:not(.button) { min-height: 48px; padding-top: 4px; } .home .volume input { height: 28px; }
-  .home .effects button.rotary, .home .effects .chips button { min-height: 46px; }
-  .stage { gap: 4px 8px; }
-  .stage-controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
-  .stage-controls .keybed { display: none; }
-  .stage .stage-controls .strip { grid-template-columns: 150px minmax(0, 1fr); grid-column: 2; }
-  .stage .dial { grid-template-columns: 44px minmax(0, 1fr) 44px; } .stage .dial button { min-width: 0; }
-  .stage .summary { margin: 4px 0; font-size: 17px; }
-  .stage-next { display: none; }
+  .home .dial { grid-template-columns: 46px minmax(0, 1fr) 46px; }
+  .home .dial button { min-height: 46px; } .home .dial .readout { padding: 0; }
+  .dial small, .volume small { font-size: 12px; } .home .dial output { font-size: 22px; }
+  .home label.volume:not(.button) { min-height: 48px; padding: 5px 10px 0; } .home .volume input { height: 24px; } .home .volume output { font-size: 17px; }
+  .effects { gap: 5px; }
+  .effects .chips { gap: 5px; } .effects .chips button { min-height: 42px; font-size: 15px; } .effects .chips .usb { width: 11px; height: 11px; top: 2px; right: 3px; }
+  .effects button.rotary { min-height: 42px; font-size: 16px; }
+  .family h2 { margin: 0 0 6px; padding-bottom: 10px; font-size: 16px; }
+  .pads-bar button { min-height: 44px; } .pad { min-height: 64px; padding: 16px 8px 6px; font-size: 17px; }
+  .hands { margin-bottom: 1px; } .hand, .stage .hand { font-size: 14px; }
+  .keyboard { height: 40px; border-top-width: 3px; }
+  .sheet { top: calc(env(safe-area-inset-top) + 54px); right: calc(env(safe-area-inset-right) + 10px); width: calc((100% - var(--rail) - env(safe-area-inset-left) - env(safe-area-inset-right)) * 0.56); padding: 2px 10px; }
+  .sheet .chips button { min-height: 44px; padding: 2px 10px; font-size: 15px; } .sheet p { margin: 6px 0; font-size: 16px; } .sheet button.plain { min-height: 44px; margin: 8px 0; }
+
+  .editor, .new { gap: 0 18px; } .editor { padding-top: 6px; }
+  .layouts { gap: 6px; } .layouts button { min-height: 60px; gap: 3px; font-size: 14px; }
+  .editor .keyboard { margin: 8px 0 2px; } .editor .keyboard.touchable { height: 72px; }
+  .editor-state { min-height: 48px; }
+  .new-head { grid-area: 1 / 1 / auto / span 2; padding-top: 8px; } .new-head h1, .new-head p:not([role]) { display: none; }
+  .new-head .chips { flex-wrap: nowrap; } .sound-list { grid-row: 2; }
+  .editor-state .summary { display: none; }
+  .sound-side .chips button, .new-head .chips button { min-height: 44px; padding: 2px 11px; font-size: 15px; }
+
+  /* The names above the keys already say what the summary says. */
+  .stage { gap: 4px 8px; padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+  .stage-top { font-size: 14px; } .stage-place { font-size: 16px; line-height: 1.2; }
+  .stage .summary, .stage-next { display: none; }
+  .stage-song h1, .stage-song h1.short { font-size: 38px; } .stage-song h1.long { font-size: 26px; }
+  .stage-song { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 16px; }
+  .stage .sound { margin: 2px 0; font-size: 16px; }
+  .stage-messages .notice { padding: 1px 12px; font-size: 14px; }
+  .stage-controls { gap: 4px; }
+  .stage button { font-size: 17px; } .stage .stage-next-button { font-size: 24px; }
+  .stage .effects .chips { gap: 4px; } .stage .effects .chips button { font-size: 14px; } .stage .effects button.rotary { width: 84px; font-size: 14px; }
+  .stage .keyboard { height: 34px; }
 }

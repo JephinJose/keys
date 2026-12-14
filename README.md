@@ -1,6 +1,6 @@
 # Keys
 
-A stage controller for the Roland FP-30 (the original, not the FP-30X), for iPhone and iPad.
+A stage controller for the Roland FP-30 (the original, not the FP-30X), for iPhone and iPad, held sideways.
 
 The presets are the app: piano and organ pads, one tap each, with the sound that plays shown above them as on a keyboard. Transpose, volume, brightness and effects are always at hand, and the drawn keyboard lights the keys you play. Transpose belongs to the keyboard, unless a preset has its own. Stage view locks the same presets full screen. Setlists are optional.
 

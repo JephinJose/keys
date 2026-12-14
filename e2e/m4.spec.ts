@@ -29,7 +29,7 @@ test('build a split with layers, hear it, and find it again after a reload', asy
   await noSidewaysScroll(page);
   await choose(page, 'slow strings', 'Slow Strings');
   await picker(page).getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(page.getByText(/^Split: Ac\.Bass wRel \| Wurly 200 \+ Slow Strings/)).toBeVisible();
+  await expect(page.getByText(/^Split: Ac\.Bass wRel \| Wurly 200 \+ Slow Strings/)).toHaveCount(1); // a phone has no room to show it
   await page.locator('#right-1-volume').fill('64');
   await page.locator('.layer').nth(2).getByText('More', { exact: true }).click();
   await expect(page.locator('.layer').nth(2).locator('output').first()).toHaveText('64');

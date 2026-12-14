@@ -91,8 +91,8 @@ export function Editor({ app, id, close, setNotice }: {
   };
   const live = ready && chosen;
 
-  return (
-    <main class={`editor f-${familyOf(preset)}`}>
+  const head = (
+    <>
       <label for="name" class="sr-only">Name</label>
       <input id="name" class="name" value={preset.name} maxLength={200} autocomplete="off"
         onInput={(e) => library.update(id, { name: e.currentTarget.value })} />
@@ -105,16 +105,16 @@ export function Editor({ app, id, close, setNotice }: {
           <button type="button" class="small" disabled={!ready || silent} onClick={() => stage.play(id)}>Hear it</button>
         )}
       </div>
-
-      {expanded
-        ? <ExpandedEditor app={app} preset={preset} setup={expanded} save={save} live={live} />
-        : <PanelEditor app={app} preset={preset} change={change} save={save} live={live} />}
-
-      <section aria-label="Transpose and volume" class="strip tall">
-        <Transpose app={app} values={values} change={change} />
-        <VolumeSlider app={app} />
-      </section>
-
+    </>
+  );
+  const sound = (
+    <section aria-label="Transpose and volume" class="strip tall">
+      <Transpose app={app} values={values} change={change} />
+      <VolumeSlider app={app} />
+    </section>
+  );
+  const foot = (
+    <>
       {error && <p role="alert">{error}</p>}
       <details class="more">
         <summary>Colour, key and notes</summary>
@@ -155,6 +155,12 @@ export function Editor({ app, id, close, setNotice }: {
           close();
         }}>Delete</button>
       </div>
+    </>
+  );
+  const parts = { app, preset, save, live, head, sound, foot };
+  return (
+    <main class={`editor f-${familyOf(preset)}`}>
+      {expanded ? <ExpandedEditor {...parts} setup={expanded} /> : <PanelEditor {...parts} change={change} />}
     </main>
   );
 }

@@ -55,6 +55,7 @@ export function SoundList({ app, selected, start, builtIn = true, pick }: {
 
   return (
     <>
+      <div class="sound-side">
       <div class="sound-filters">
         <div class="chips">
           {[...FILTERS.map((f) => f.label), ALL, FAVORITES].map((label) => (
@@ -71,6 +72,8 @@ export function SoundList({ app, selected, start, builtIn = true, pick }: {
           {overBluetooth && <button type="button" onClick={() => settings.set({ hiddenAnyway: true })}>Use them anyway</button>}
         </div>
       )}
+      </div>
+      <div class="sound-list">
       <ul class="sounds">
         {tones.map((t) => (
           <li key={toneName(t)}>
@@ -93,6 +96,7 @@ export function SoundList({ app, selected, start, builtIn = true, pick }: {
         })}
       </ul>
       {tones.length + sounds.length === 0 && <p>{filter === FAVORITES && !query ? 'Tap ☆ next to a sound to keep it here.' : 'No sounds match.'}</p>}
+      </div>
     </>
   );
 }

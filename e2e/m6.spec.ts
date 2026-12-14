@@ -129,3 +129,24 @@ test('two sounds on the right with another on the left', async ({ page }, info) 
   await expect(page.getByLabel('Tuning', { exact: true })).toHaveValue('werckmeister');
   await expect(page.getByLabel('Low', { exact: true })).toHaveValue('4');
 });
+
+test('lying down, every control fits without scrolling', async ({ page }, info) => {
+  test.skip(info.project.name === 'iphone-portrait');
+  // The notch and the home bar of an iPhone take their share.
+  const cdp = await page.context().newCDPSession(page);
+  if (info.project.name === 'iphone-landscape') {
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: 59, right: 59, bottom: 21 } });
+  }
+  await startDemo(page);
+  await newSound(page, 'Full Stops', true);
+  await toMain(page);
+  await expect(button(page, 'Rotary: slow')).toBeVisible();
+  const area = (await page.locator('.controls').boundingBox())!;
+  for (const b of await page.locator('.controls button, .controls .volume').all()) {
+    const box = (await b.boundingBox())!;
+    expect(box.y + box.height, await b.innerText()).toBeLessThanOrEqual(area.y + area.height + 0.5);
+  }
+  const keys = (await page.locator('.home .keyboard').boundingBox())!;
+  expect(keys.y).toBeGreaterThanOrEqual(area.y + area.height);
+  expect(keys.y + keys.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+});

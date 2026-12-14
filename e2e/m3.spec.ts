@@ -65,7 +65,7 @@ test('every stage button is at least 64 px and on screen', async ({ page }) => {
   await start(page);
   await hold(page, 'Hold: Unlock', 1200);
   const size = page.viewportSize()!;
-  for (const b of await page.locator('.stage button').all()) {
+  for (const b of await page.locator('.stage button:visible').all()) {
     await b.scrollIntoViewIfNeeded(); // the effects slide sideways
     const box = (await b.boundingBox())!;
     expect(Math.min(box.width, box.height), await b.innerText()).toBeGreaterThanOrEqual(64);

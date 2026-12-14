@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
 import { layerFor, toHidden, twinOf } from '../presets/convert';
@@ -89,12 +90,16 @@ function NumberInput({ field, value, change }: { field: NumberField; value: numb
 const MORE: NumberField[] = ['masterTuning', 'masterVolume', 'metronomeTempo', 'metronomeBeat', 'keyTouch'];
 
 /** A preset made of the FP-30's own sounds and settings. */
-export function PanelEditor({ app, preset, change, save, live }: {
+export function PanelEditor({ app, preset, change, save, live, head, sound: shared, foot }: {
   app: KeysApp;
   preset: Preset;
   change: Change;
   save: Save;
   live: boolean;
+  /** Above the keyboard, below it, and below the settings. */
+  head: ComponentChildren;
+  sound: ComponentChildren;
+  foot: ComponentChildren;
 }) {
   const { values } = preset;
   const [picking, setPicking] = useState<ToneField | null>(null);
@@ -138,13 +143,18 @@ export function PanelEditor({ app, preset, change, save, live }: {
 
   return (
     <>
-      <section aria-label="Sound">
+      <div class="editor-side">
+        {head}
         <LayoutPicker value={layout} usb={usb} choose={choose} />
         <KeyboardStrip split={mode === MODE.split ? values.splitPoint ?? DEFAULT_SPLIT : null} keys={app.rig.keys} min={35} max={95}
           onSplit={mode === MODE.split ? (note) => change({ splitPoint: note }) : undefined} />
+        {mode === MODE.split && <p class="hint">Touch the keyboard to move the split.</p>}
+        {shared}
+      </div>
+      <div class="editor-main">
+      <section aria-label="Sound">
         {mode === MODE.split ? (
           <>
-            <p class="hint">Touch the keyboard to move the split.</p>
             <div class="sides">
               {sound('splitLeftTone', 'Left hand', 'left')}
               {sound('tone', 'Right hand', 'right')}
@@ -199,6 +209,8 @@ export function PanelEditor({ app, preset, change, save, live }: {
           </div>
         )}
       </details>
+      {foot}
+      </div>
       {picking && (
         <SoundPicker app={app} selected={picked ? { tone: picked } : null} live={live} pick={(choice) => pick(picking, choice)}
           leave={() => change({ [picking]: undefined })} close={() => setPicking(null)} />

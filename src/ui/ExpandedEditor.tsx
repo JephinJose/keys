@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
 import { brighten, layerFor, toBuiltIn } from '../presets/convert';
@@ -41,12 +42,15 @@ function withSound(layer: Layer, sound: string): Partial<Layer> {
 }
 
 /** A preset that plays hidden sounds through the app. */
-export function ExpandedEditor({ app, preset, setup, save, live }: {
+export function ExpandedEditor({ app, preset, setup, save, live, head, sound, foot }: {
   app: KeysApp;
   preset: Preset;
   setup: ExpandedSetup;
   save: Save;
   live: boolean;
+  head: ComponentChildren;
+  sound: ComponentChildren;
+  foot: ComponentChildren;
 }) {
   const { library } = app;
   const [picking, setPicking] = useState<{ zone: ZoneName; layerId: string } | null>(null);
@@ -203,8 +207,9 @@ export function ExpandedEditor({ app, preset, setup, save, live }: {
   const picked = picking && setup[picking.zone].find((l) => l.id === picking.layerId);
   return (
     <>
-      <LatencyHint app={app} />
-      <section aria-label="Keyboard">
+      <div class="editor-side">
+        {head}
+        <LatencyHint app={app} />
         <LayoutPicker value={layout} usb={usb} choose={choose} />
         <KeyboardStrip split={setup.split} keys={app.rig.keys} onSplit={split ? splitAt : undefined} />
         {split && (
@@ -222,7 +227,9 @@ export function ExpandedEditor({ app, preset, setup, save, live }: {
             </div>
           </>
         )}
-      </section>
+        {sound}
+      </div>
+      <div class="editor-main">
       {split && zoneSection('left', 'Left side')}
       {zoneSection('right', split ? 'Right side' : 'Sounds')}
       <section>
@@ -303,6 +310,8 @@ export function ExpandedEditor({ app, preset, setup, save, live }: {
           </div>
         )}
       </section>
+      {foot}
+      </div>
       {picking && picked && (
         <SoundPicker app={app} selected={{ sound: picked.sound }} live={live} builtIn={alone}
           pick={(choice) => pick(picking.zone, picked, choice)} close={() => setPicking(null)} />

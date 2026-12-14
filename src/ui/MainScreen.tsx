@@ -99,7 +99,6 @@ function Display({ app, edit, setNotice, goConnect }: {
         {!preset && ready && !guard.active && <button type="button" disabled={busy} onClick={capture}>Save as preset</button>}
       </div>
       {error && <p role="alert">{error}</p>}
-      <Keybed app={app} />
       <Connection app={app} fallback={goConnect} />
     </section>
   );
@@ -138,6 +137,7 @@ export function MainScreen({ app, edit, addPreset, goNew, goConnect, goArrange, 
         </HoldButton>
       </div>
       <Display app={app} edit={edit} setNotice={setNotice} goConnect={goConnect} />
+      <Keybed app={app} />
       <section class="controls" aria-label="Controls">
         <div class="strip"><TransposeDial app={app} /><VolumeSlider app={app} /></div>
         <ToneDials app={app} />
