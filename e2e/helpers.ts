@@ -17,8 +17,8 @@ export const pill = (page: Page) => page.locator('.pill[role=status]');
 export const noSidewaysScroll = async (page: Page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
-/** The bar at the bottom of every screen but Stage view. */
-export const nav = (page: Page, name: 'Home' | 'New' | 'Setlists' | 'Stage' | 'Settings') =>
+/** The bar of places, on every screen. */
+export const nav = (page: Page, name: 'Home' | 'New' | 'Presets' | 'Stage' | 'Settings') =>
   page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true }).click();
 /** A new preset from the list of all sounds. `hidden` takes the one behind the USB sign. */
 export async function newSound(page: Page, sound: string, hidden = false) {

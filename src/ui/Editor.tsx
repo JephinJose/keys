@@ -42,10 +42,11 @@ function Transpose({ app, values, change }: { app: KeysApp; values: PresetValues
 }
 
 /** Every change is saved and heard straight away, as on a keyboard. */
-export function Editor({ app, id, close, setNotice }: {
+export function Editor({ app, id, close, home, setNotice }: {
   app: KeysApp;
   id: string;
   close: () => void;
+  home: () => void;
   setNotice: (notice: Notice) => void;
 }) {
   const { library, stage } = app;
@@ -135,7 +136,7 @@ export function Editor({ app, id, close, setNotice }: {
           setFull(!library.setFavorite(id, !library.isFavorite(id)))}>
           {library.isFavorite(id) ? '★ Favourite' : '☆ Add to favourites'}
         </button>
-        <p class="hint">Favourites are always at hand in Stage view, also during a setlist.</p>
+        <p class="hint">Favourites are always at hand in Stage view.</p>
         {full && <p role="alert">All {MAX_FAVORITES} favourite places are taken. Remove one first.</p>}
       </details>
 
@@ -157,7 +158,7 @@ export function Editor({ app, id, close, setNotice }: {
       </div>
     </>
   );
-  const parts = { app, preset, save, live, head, sound, foot, home: close };
+  const parts = { app, preset, save, live, head, sound, foot, home };
   return (
     <main class={`editor f-${familyOf(preset)}`}>
       {expanded ? <ExpandedEditor {...parts} setup={expanded} /> : <PanelEditor {...parts} change={change} />}

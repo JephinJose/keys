@@ -7,7 +7,7 @@ import { summarize } from './labels';
 import { hiddenReady } from './link';
 
 /** One preset. Lit only when the piano really has it. */
-export function Pad({ entry, app, number, onPlay }: { entry: StageEntry; app: KeysApp; number?: number; onPlay?: () => void }) {
+export function Pad({ entry, app, onPlay }: { entry: StageEntry; app: KeysApp; onPlay?: () => void }) {
   const { stage } = app;
   const { preset } = entry;
   const chosen = stage.selected && (stage.isGuest ? stage.current?.id === preset.id : stage.entries[stage.index]?.id === entry.id);
@@ -24,7 +24,7 @@ export function Pad({ entry, app, number, onPlay }: { entry: StageEntry; app: Ke
         else stage.playFavorite(preset.id);
         onPlay?.();
       }}>
-      <strong>{number !== undefined && `${number}. `}{preset.name || 'Untitled'}</strong>
+      <strong>{preset.name || 'Untitled'}</strong>
       {summary !== preset.name && <small>{summary}</small>}
       {preset.expanded && <UsbIcon />}
     </button>
@@ -33,18 +33,10 @@ export function Pad({ entry, app, number, onPlay }: { entry: StageEntry; app: Ke
 
 /**
  * All presets: Piano and Organ side by side, like the panel of a stage keyboard.
- * A setlist: its songs in order.
  */
 export function Pads({ app, add, onPlay }: { app: KeysApp; onPlay?: () => void; add?: (family: Family) => ComponentChildren }) {
   const { stage } = app;
   const { entries } = stage;
-  if (stage.position.setlistId !== null && app.library.findSetlist(stage.position.setlistId)) {
-    return (
-      <div class="pads">
-        {entries.map((entry, i) => <Pad key={entry.id} entry={entry} app={app} number={i + 1} onPlay={onPlay} />)}
-      </div>
-    );
-  }
   return (
     <div class="families">
       {FAMILIES.map((family) => {

@@ -29,7 +29,8 @@ window.addEventListener('unhandledrejection', (e) => app.logError(e.reason));
 document.addEventListener('touchstart', () => {}, { passive: true });
 
 render(<App app={app} awake={new ScreenAwake()} />, document.getElementById('app')!);
-void app.library.load();
+// Setlists are gone from the app. Anyone who was in one goes on in the list of all presets, on the same sound.
+void app.library.load().then(() => { if (app.stage.position.setlistId !== null) app.stage.show(null); });
 // Ask the browser not to clear presets when space runs low. It may say no; backups cover that.
 void navigator.storage?.persist?.().catch(() => {});
 const supported: TransportKind[] = [];

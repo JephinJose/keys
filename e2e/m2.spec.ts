@@ -146,7 +146,7 @@ test('the main screen: piano and organ pads, one tap each', async ({ page }, inf
   const area = (await page.locator('.home-pads').boundingBox())!;
   expect(area.height, 'room for pads').toBeGreaterThan(260);
 
-  await button(page, 'All presets ▾').click();
+  await nav(page, 'Presets');
   await button(page, 'Change the order').click();
   await button(page, 'Move Church Organ 1 up').click();
   await toMain(page);

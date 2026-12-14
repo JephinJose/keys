@@ -72,7 +72,7 @@ export function Help() {
           <li>Open Keys once while you are online, then check that it opens in flight mode.</li>
           <li>Export a backup in Settings.</li>
           <li>Tap through all the presets you will use.</li>
-          <li>Open Stage view. It keeps the screen on and locks the buttons that could leave it.</li>
+          <li>Open Stage view. It keeps the screen on. Home, beside it, takes you back.</li>
         </ul>
       </section>
 

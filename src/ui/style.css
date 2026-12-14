@@ -97,12 +97,10 @@ button.swatch, button.swatch[aria-pressed='true'] { width: 52px; min-height: 52p
 button.swatch[aria-pressed='true'] { box-shadow: 0 0 0 3px #fff; }
 
 .plain-list { list-style: none; padding: 0; }
-.setlist h2 { margin: 8px 0 0; }
-.setlist p { margin: 2px 0 8px; }
-.order { list-style: none; margin: 0; padding: 0; }
+.order { list-style: none; margin: 0; padding: 0; border-radius: 16px; overflow: hidden; }
 .order li {
   display: flex; align-items: center; gap: 6px; height: 64px; margin: 0; overflow: hidden;
-  border-bottom: 2px solid #000; border-left: 8px solid var(--c); background: var(--raised);
+  border-bottom: 1px solid var(--line); background: var(--panel);
 }
 .order li[data-dragging='true'] { background: var(--line); }
 .order .song { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -111,17 +109,15 @@ button.swatch[aria-pressed='true'] { box-shadow: 0 0 0 3px #fff; }
 
 /* Stage: black, big, and nothing moves except the hold indicator. */
 .stage {
-  position: fixed; inset: 0; z-index: 5; display: grid; gap: 8px; background: #000; overflow: hidden;
-  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
-  grid-template: 'top top' auto 'messages messages' auto 'tabs tabs' auto 'center center' minmax(0, 1fr) 'keys keys' auto 'controls controls' auto 'upnext upnext' auto 'prev next' 96px 'panic lock' auto / 2fr 3fr;
+  position: fixed; inset: 0 0 calc(var(--nav) + env(safe-area-inset-bottom)); z-index: 3; display: grid; gap: 8px; background: #000; overflow: hidden;
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left));
+  grid-template: 'top top' auto 'messages messages' auto 'tabs tabs' auto 'center center' minmax(0, 1fr) 'keys keys' auto 'controls controls' auto 'upnext upnext' auto 'prev next' 80px 'panic lock' auto / 2fr 3fr;
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 .stage button { width: auto; min-width: 64px; min-height: 64px; margin: 0; padding: 8px 14px; background: var(--fill); color: var(--ink); }
 .stage button:disabled { opacity: 0.35; }
 .stage button[aria-pressed='true'], .stage button[aria-current] { background: var(--ink); color: #000; }
 .stage-top { grid-area: top; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 19px; }
-.stage-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; color: var(--muted); }
-.stage-place { font-size: 26px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .stage-messages { grid-area: messages; display: grid; gap: 8px; }
 .stage-pick { grid-area: tabs; display: grid; gap: 8px; min-width: 0; }
 /* One control with two halves. */
@@ -133,7 +129,6 @@ button.swatch[aria-pressed='true'] { box-shadow: 0 0 0 3px #fff; }
 .stage-favs:empty { display: none; }
 .stage .stage-favs button { flex: 1 0 104px; padding: 6px; border-radius: 14px; font-size: 15px; line-height: 1.15; }
 .stage-favs span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-.stage .stage-favs button.add { flex: 0 0 104px; background: none; color: var(--right); }
 .stage .stage-tabs button { flex: 1; padding: 8px 4px; font-size: 18px; }
 .stage-center > .sound { margin: auto 0; }
 .stage-center { grid-area: center; overflow-y: auto; display: flex; flex-direction: column; }
@@ -151,13 +146,11 @@ button.swatch[aria-pressed='true'] { box-shadow: 0 0 0 3px #fff; }
 .stage-next strong { color: var(--ink); }
 .stage .stage-prev-button { grid-area: prev; }
 .stage .stage-next-button { grid-area: next; background: var(--ink); color: #000; font-size: 30px; font-weight: 600; }
-/* While unlocked, these take the place of the tabs, so nothing else moves. */
 .stage-bottom { display: contents; }
-.stage-bottom .panic { grid-area: panic; } .stage-exit { grid-area: lock; }
-.stage-out { grid-area: tabs; } .stage:has(.stage-out) .stage-pick { display: none; }
-.stage-bottom > *, .stage-out button { flex: 1; font-size: 18px; }
-.stage-out, .stage-exit { display: flex; gap: 8px; }
-.stage .stage-exit button { flex: 1; padding: 4px; }
+.stage-bottom .panic { grid-area: panic; font-size: 18px; }
+.stage-preset { grid-area: lock; display: flex; gap: 8px; }
+.stage .stage-preset button { flex: 1; padding: 4px; font-size: 18px; }
+.stage .stage-preset button[aria-pressed='true'] { background: var(--tint-fill); color: var(--right); }
 .home-key { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 header .pill { margin-left: auto; line-height: 44px; }
 .stage button.panic { background: var(--danger-fill); color: var(--danger); }
@@ -201,13 +194,6 @@ header .back, .link { width: auto; min-height: 48px; margin: 0; padding: 8px 16p
 .stage .notice { margin: 0; }
 .stage .notice button { min-height: 64px; }
 
-.pads-bar { display: flex; justify-content: space-between; gap: 8px; }
-.pads-bar button, .menu button { width: auto; min-height: 48px; margin: 0; padding: 6px 14px; font-size: 17px; background: var(--fill); color: var(--ink); }
-.pads-bar button:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pads-bar button:last-child { flex: none; }
-.menu { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; padding: 10px; border-radius: 16px; background: var(--panel); }
-.menu button[aria-pressed='true'] { background: var(--ink); color: #000; }
-.menu .quiet { color: var(--right); }
 
 .families { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
 .family.f-other { grid-column: 1 / -1; }
@@ -404,7 +390,7 @@ label.volume:not(.button) { display: grid; grid-template-columns: 1fr auto; alig
  * and how it sounds in the middle, and the keys along the bottom.
  */
 @media (orientation: landscape) {
-  :root { --nav: 0px; --rail: 88px; --side: clamp(130px, 16vw, 210px); }
+  :root { --nav: 0px; --rail: 88px; --side: clamp(120px, 14vw, 180px); }
 
   .nav {
     inset: 0 auto 0 0; flex-direction: column; width: calc(var(--rail) + env(safe-area-inset-left)); border-top: 0; border-right: 1px solid var(--line);
@@ -462,12 +448,13 @@ label.volume:not(.button) { display: grid; grid-template-columns: 1fr auto; alig
   .picker-top { grid-area: top; } .picker .sound-side { grid-area: side; position: sticky; top: 70px; } .picker .sound-list { grid-area: list; } .picker > .plain { grid-area: leave; }
 
   .stage {
+    inset: 0 0 0 calc(var(--rail) + env(safe-area-inset-left)); padding-left: 12px; padding-bottom: max(10px, env(safe-area-inset-bottom));
     grid-template:
       'prev top next' auto 'prev messages next' auto 'prev tabs next' auto 'prev center next' minmax(0, 1fr)
       'prev upnext next' auto 'panic controls lock' auto 'keys keys keys' auto / var(--side) minmax(0, 1fr) var(--side);
   }
   .stage.emergency { grid-template: 1fr 1fr / 1fr; }
-  .stage-exit { flex-direction: column; }
+  .stage-preset { flex-direction: column; }
   .stage-favs { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
   .stage .effects { flex-direction: row; }
   .stage .effects .chips { flex: 1; grid-template-columns: repeat(6, minmax(64px, 1fr)); gap: 6px; }
@@ -478,7 +465,7 @@ label.volume:not(.button) { display: grid; grid-template-columns: 1fr auto; alig
 
 /* iPhone: the same, with every pixel of the height counted. */
 @media (orientation: landscape) and (max-height: 500px) {
-  :root { --rail: 64px; --side: 96px; }
+  :root { --rail: 65px; --side: 76px; }
   .icon { width: 22px; height: 22px; }
   .nav button { min-height: 0; font-size: 12px; }
 
@@ -495,7 +482,7 @@ label.volume:not(.button) { display: grid; grid-template-columns: 1fr auto; alig
   .effects .chips { gap: 5px; } .effects .chips button { min-height: 42px; font-size: 15px; } .effects .chips .usb { width: 11px; height: 11px; top: 2px; right: 3px; }
   .effects button.rotary { min-height: 42px; font-size: 16px; }
   .family h2 { margin: 0 0 6px; font-size: 16px; }
-  .pads-bar button { min-height: 44px; } .pad { min-height: 60px; padding: 6px 8px 6px 26px; font-size: 16px; } .pad::before { left: 10px; width: 8px; height: 8px; top: calc(50% - 4px); }
+  .pad { min-height: 60px; padding: 6px 8px 6px 26px; font-size: 16px; } .pad::before { left: 10px; width: 8px; height: 8px; top: calc(50% - 4px); }
   .hands { margin-bottom: 1px; } .hand, .stage .hand { font-size: 14px; }
   .keyboard { height: 40px; }
   .sheet { top: calc(env(safe-area-inset-top) + 54px); right: calc(env(safe-area-inset-right) + 10px); width: calc((100% - var(--rail) - env(safe-area-inset-left) - env(safe-area-inset-right)) * 0.56); padding: 2px 10px; }
@@ -511,9 +498,8 @@ label.volume:not(.button) { display: grid; grid-template-columns: 1fr auto; alig
   .sound-side .chips button, .new-head .chips button { min-height: 44px; padding: 2px 11px; font-size: 15px; }
 
   /* The names above the keys already say what the summary says. */
-  .stage { gap: 4px 8px; padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: max(6px, env(safe-area-inset-bottom)); }
-  .stage-top { font-size: 14px; } .stage-place { font-size: 16px; line-height: 1.2; }
-  .stage .summary, .stage-next { display: none; }
+  .stage { gap: 4px 6px; padding-left: 8px; padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+  .stage-top { font-size: 14px; }   .stage .summary, .stage-next { display: none; }
   .stage-song h1, .stage-song h1.short { font-size: 38px; } .stage-song h1.long { font-size: 26px; }
   .stage-song { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 16px; }
   .stage .sound { margin: 2px 0; font-size: 16px; }
@@ -521,10 +507,9 @@ label.volume:not(.button) { display: grid; grid-template-columns: 1fr auto; alig
   /* One row: the two views, then the favourites, which slide. */
   .stage-pick { grid-template-columns: auto minmax(0, 1fr); gap: 6px; } .stage-tabs { gap: 4px; }
   .stage .stage-tabs button { flex: none; width: 76px; font-size: 14px; }
-  .stage-favs { display: flex; gap: 5px; } .stage .stage-favs button, .stage .stage-favs button.add { flex: 0 0 84px; font-size: 14px; padding: 4px; }
-  .stage-controls { gap: 4px; }
-  .stage button { font-size: 17px; } .stage .stage-next-button { font-size: 24px; }
-  .stage .effects .chips { gap: 4px; } .stage .effects .chips button { font-size: 14px; } .stage .effects button.rotary { width: 84px; font-size: 14px; }
+  .stage-favs { display: flex; gap: 5px; } .stage .stage-favs button,   .stage-controls { gap: 4px; }
+  .stage button, .stage-bottom .panic, .stage .stage-preset button { font-size: 15px; } .stage-preset { gap: 4px; } .stage .stage-next-button { font-size: 24px; }
+  .stage .effects .chips { gap: 4px; } .stage .effects .chips button { font-size: 14px; } .stage .effects { gap: 4px; } .stage .effects button.rotary { width: 78px; font-size: 14px; }
   .stage .keyboard { height: 34px; }
 }
 
@@ -533,8 +518,7 @@ label.volume:not(.button) { display: grid; grid-template-columns: 1fr auto; alig
   font-family: var(--panel-text); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted);
 }
 .nav button { font-weight: 500; }
-.dial output, .volume output, .stage-place { font-family: var(--panel-text); letter-spacing: 0.02em; }
-h1, .stage-song h1, .pad strong, .hand, input.name { font-weight: 700; letter-spacing: -0.01em; }
+.dial output, .volume output, h1, .stage-song h1, .pad strong, .hand, input.name { font-weight: 700; letter-spacing: -0.01em; }
 .hand { font-family: var(--panel-text); letter-spacing: 0.03em; }
 .sound-button.left small { color: var(--left); } .sound-button.right small { color: var(--right); }
 /* Orange means an effect is on, so Off is only a place on the row. */
@@ -548,3 +532,16 @@ h1, .stage-song h1, .pad strong, .hand, input.name { font-weight: 700; letter-sp
   .stage-song h1 { font-size: 9vmin; } .stage-song h1.short { font-size: 10vmin; } .stage-song h1.long { font-size: 6.5vmin; }
   .stage .summary, .stage .sound { margin: 2px 0; }
 }
+/* Presets: one row each. */
+.presets { max-width: none; }
+.presets-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.presets-top h1 { flex: 1; margin: 0; }
+.preset-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 28px; align-items: start; }
+.preset-rows { list-style: none; margin: 0; padding: 0; }
+.preset-rows li { display: flex; gap: 6px; margin: 0 0 8px; }
+.preset-rows .pad { flex: 1; min-height: 64px; }
+.preset-rows .star, .preset-rows .edit { flex: none; width: 64px; min-height: 64px; margin: 0; padding: 0; background: var(--fill); color: var(--ink); font-size: 16px; }
+.preset-rows .star { font-size: 24px; }
+.preset-rows .star[aria-pressed='true'] { background: var(--tint-fill); color: var(--right); }
+@media (orientation: landscape) { .preset-groups { grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); } }
+@media (orientation: landscape) and (max-height: 500px) { .presets-top h1 { font-size: 24px; } .presets-top { margin: 0 0 4px; } .preset-rows .pad { min-height: 60px; } }

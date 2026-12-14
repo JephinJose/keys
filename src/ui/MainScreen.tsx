@@ -104,29 +104,21 @@ function Display({ app, edit, setNotice, goConnect }: {
   );
 }
 
-export function MainScreen({ app, edit, addPreset, goNew, goConnect, goArrange, goSetlists, notice, setNotice }: {
+export function MainScreen({ app, edit, addPreset, goNew, goConnect, notice, setNotice }: {
   app: KeysApp;
   edit: (id: string, isNew?: boolean) => void;
   addPreset: (family: Family) => void;
   goNew: () => void;
   goConnect: () => void;
-  goArrange: () => void;
-  goSetlists: () => void;
   notice: Notice | null;
   setNotice: (notice: Notice | null) => void;
 }) {
   const { stage, library, settings } = app;
   const { session, player, recaller, guard } = app.rig;
   useChanges(stage.onChange, session.onChange, session.state.onChange, recaller.onChange, player.onChange, guard.onChange, library.onChange, settings.onChange);
-  const [menu, setMenu] = useState(false);
   const [later, setLater] = useState(false);
   const [panicked, setPanicked] = useState(false);
   const { run, error } = useJob();
-  const setlist = library.findSetlist(stage.position.setlistId);
-  const show = (id: string | null) => {
-    stage.show(id);
-    setMenu(false);
-  };
 
   return (
     <main class="home">
@@ -155,19 +147,6 @@ export function MainScreen({ app, edit, addPreset, goNew, goConnect, goArrange, 
           </div>
         )}
         {error && <p role="alert">{error}</p>}
-        <div class="pads-bar">
-          <button type="button" aria-expanded={menu} onClick={() => setMenu(!menu)}>{setlist ? setlist.name || 'Untitled' : 'All presets'} ▾</button>
-        </div>
-        {menu && (
-          <div class="menu">
-            <button type="button" aria-pressed={!setlist} onClick={() => show(null)}>All presets</button>
-            {library.setlists.map((s) => (
-              <button type="button" key={s.id} aria-pressed={s === setlist} onClick={() => show(s.id)}>{s.name || 'Untitled'}</button>
-            ))}
-            <button type="button" class="quiet" onClick={goArrange}>Change the order</button>
-            <button type="button" class="quiet" onClick={goSetlists}>Edit setlists</button>
-          </div>
-        )}
         {library.loaded && library.presets.length === 0 && (
           <div class="starter">
             <p>Start with four pianos and four organs from the FP-30 itself, or pick from every sound it has.</p>
@@ -177,7 +156,6 @@ export function MainScreen({ app, edit, addPreset, goNew, goConnect, goArrange, 
             </div>
           </div>
         )}
-        {setlist && stage.entries.length === 0 && <p>This setlist is empty. Add songs to it under Setlists.</p>}
         <Pads app={app} add={(family) => family !== 'other' && (
           <button type="button" class="pad add" aria-label={`Add ${FAMILY_NAMES[family].toLowerCase()}`} onClick={() => addPreset(family)}>＋</button>
         )} />

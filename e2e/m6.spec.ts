@@ -154,7 +154,7 @@ test('lying down, every control fits without scrolling', async ({ page }, info) 
 test('Home is on every screen, also on stage and while choosing a sound', async ({ page }) => {
   await starters(page);
   const home = page.locator('.home');
-  for (const place of ['New', 'Setlists', 'Settings'] as const) {
+  for (const place of ['New', 'Presets', 'Settings'] as const) {
     await nav(page, place);
     await nav(page, 'Home');
     await expect(home).toBeVisible();
@@ -165,44 +165,59 @@ test('Home is on every screen, also on stage and while choosing a sound', async 
   await page.getByRole('dialog').getByRole('button', { name: 'Home', exact: true }).click();
   await expect(home).toBeVisible();
 
+  for (const place of ['Home', 'New', 'Presets', 'Settings'] as const) {
+    await nav(page, 'Stage');
+    await expect(page.locator('.stage')).toBeVisible();
+    await nav(page, place);
+    await expect(page.locator('.stage')).toBeHidden();
+  }
+  // A reload on stage comes back to Stage, also with a way out.
   await nav(page, 'Stage');
-  const key = (await button(page, 'Hold: Home').boundingBox())!;
-  await page.mouse.move(key.x + key.width / 2, key.y + key.height / 2);
-  await page.mouse.down();
-  await page.waitForTimeout(300);
-  await page.mouse.up();
-  await expect(page.locator('.stage'), 'a stray touch stays on stage').toBeVisible();
-  await page.mouse.down();
-  await page.waitForTimeout(1200);
-  await page.mouse.up();
+  await page.reload();
+  await expect(page.locator('.stage')).toBeVisible();
+  await nav(page, 'Home');
   await expect(home).toBeVisible();
-  await lit(page, 'Grand Piano 1');
 });
 
-test('favourites on the Now page: add while locked, switch at a tap, remove once unlocked', async ({ page }, info) => {
+test('favourites on the Now page: add, switch and remove at a tap', async ({ page }, info) => {
   await starters(page);
   await pad(page, 'Grand Piano 1').click();
   await nav(page, 'Stage');
   const favorites = page.getByRole('group', { name: 'Favourites' });
   const title = page.getByRole('heading', { level: 1 });
-  await button(page, '☆ Add favourite').click();
-  await expect(button(page, '☆ Add favourite')).toBeHidden();
+  const star = button(page, 'Favourite');
+  await star.click();
+  await expect(star).toHaveAttribute('aria-pressed', 'true');
   await button(page, 'Next').click();
   await expect(title).toHaveText('Grand Piano 2');
-  await button(page, '☆ Add favourite').click();
+  await star.click();
   await favorites.getByRole('button', { name: 'Grand Piano 1' }).click();
   await expect(title).toHaveText('Grand Piano 1');
   await expect(page.getByText('✓ On the piano')).toBeVisible();
   await expect(favorites.getByRole('button', { name: 'Grand Piano 1' })).toHaveAttribute('aria-pressed', 'true');
   await page.screenshot({ path: info.outputPath('favourites.png') });
 
-  const key = (await button(page, 'Hold: Unlock').boundingBox())!;
-  await page.mouse.move(key.x + key.width / 2, key.y + key.height / 2);
-  await page.mouse.down();
-  await page.waitForTimeout(1200);
-  await page.mouse.up();
-  await button(page, '★ Remove favourite').click();
-  await button(page, 'Lock').click();
+  await star.click();
   await expect(favorites.getByRole('button', { name: 'Grand Piano 1' })).toBeHidden();
   await expect(favorites.getByRole('button', { name: 'Grand Piano 2' })).toBeVisible();
+});
+
+test('the Presets page: play, favourite, edit and come back', async ({ page }, info) => {
+  await starters(page);
+  await nav(page, 'Presets');
+  await pad(page, 'Jazz Organ 1').click();
+  await lit(page, 'Jazz Organ 1');
+  const star = button(page, 'Favourite Jazz Organ 1');
+  await star.click();
+  await expect(star).toHaveAttribute('aria-pressed', 'true');
+  await page.screenshot({ path: info.outputPath('presets.png') });
+  await noSidewaysScroll(page);
+  await button(page, 'Edit Jazz Organ 1').click();
+  await button(page, 'Delete').click();
+  await expect(pad(page, 'Jazz Organ 1')).toBeHidden();
+  await button(page, 'Undo').click();
+  await expect(star).toBeVisible();
+  await button(page, 'Edit Grand Piano 1').click();
+  await button(page, 'Done').click();
+  await expect(page.getByRole('heading', { name: 'Presets', level: 1 })).toBeVisible();
 });
