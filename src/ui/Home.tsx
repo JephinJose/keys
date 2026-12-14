@@ -4,6 +4,7 @@ import { toHex } from '../protocol/bytes';
 import type { TransportKind } from '../transport/types';
 import { WebMidiTransport } from '../transport/webMidi';
 import { useChanges } from './hooks';
+import { Intro } from './Intro';
 import { STATUS, describeSound } from './labels';
 
 const host = detectHost();
@@ -24,9 +25,9 @@ function Ports({ app, transport }: { app: KeysApp; transport: WebMidiTransport }
   );
 }
 
-export function Home({ app }: { app: KeysApp }) {
+export function Home({ app, openHelp }: { app: KeysApp; openHelp: () => void }) {
   const { session, transport } = app.rig;
-  useChanges(session.onChange, session.state.onChange);
+  useChanges(session.onChange, session.state.onChange, app.settings.onChange);
   const { status, error, identity, needsIdentityConfirmation } = session.snapshot;
   const idle = status === 'disconnected';
   const missing = idle && error?.code === 'not-found' && transport instanceof WebMidiTransport;
@@ -61,6 +62,11 @@ export function Home({ app }: { app: KeysApp }) {
     );
   }
 
+  // Useless in a browser that cannot connect anyway: there, the way out comes first.
+  if (!app.settings.values.introSeen && !app.usedBefore && !error && (host.webMidi || host.webBluetooth)) {
+    return <Intro done={() => app.settings.set({ introSeen: true })} />;
+  }
+
   return (
     <main>
       <h1>Connect your FP-30</h1>
@@ -91,6 +97,7 @@ export function Home({ app }: { app: KeysApp }) {
             Then hold FUNCTION and press the lowest B (B0) to choose MIDI. Page-turn mode won't work.
           </li>
         </ol>
+        <button type="button" class="plain" onClick={openHelp}>More help</button>
       </section>
     </main>
   );

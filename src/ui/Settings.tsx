@@ -6,7 +6,7 @@ import { useChanges } from './hooks';
 
 const REPO = 'https://github.com/JephinJose/keys';
 
-export function Settings({ app, openLab }: { app: KeysApp; openLab: () => void }) {
+export function Settings({ app, openLab, openHelp }: { app: KeysApp; openLab: () => void; openHelp: () => void }) {
   useChanges(updates.onChange);
   return (
     <main>
@@ -17,15 +17,12 @@ export function Settings({ app, openLab }: { app: KeysApp; openLab: () => void }
           <button type="button" onClick={() => updates.apply()}>Update now</button>
         </section>
       )}
+      <button type="button" class="plain" onClick={openHelp}>Help</button>
       <HandsFree settings={app.settings} />
       <Backup library={app.library} />
       <section>
         <h2>Connection tests</h2>
         <button type="button" class="plain" onClick={openLab}>Open Lab</button>
-      </section>
-      <section>
-        <h2>If the piano stays silent</h2>
-        <p>Switch it off and on again. Holding FUNCTION and pressing the lowest F should also bring the keys back.</p>
       </section>
       <section>
         <h2>About</h2>

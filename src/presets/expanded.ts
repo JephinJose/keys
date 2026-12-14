@@ -1,4 +1,5 @@
 import { GS_SOUNDS, type GsSound } from '../data/sounds';
+import type { EffectCode } from '../protocol/gs';
 
 /** A preset played through the app with the piano's hidden (GS) sounds. */
 
@@ -6,6 +7,19 @@ export const MAX_LAYERS = 3;
 export const CURVES = ['linear', 'soft', 'hard'] as const;
 export type Curve = (typeof CURVES)[number];
 export type ZoneName = 'left' | 'right';
+
+export const SPEEDS = { slow: 20, medium: 64, fast: 110 } as const;
+export type Speed = keyof typeof SPEEDS;
+/** Effects whose first control is their speed. */
+export const EFFECTS = {
+  rotary: { name: 'Rotary speaker', code: [0x01, 0x22], speeds: ['slow', 'fast'] },
+  tremolo: { name: 'Tremolo', code: [0x01, 0x25], speeds: ['slow', 'medium', 'fast'] },
+  autoPan: { name: 'Auto pan', code: [0x01, 0x26], speeds: ['slow', 'medium', 'fast'] },
+  phaser: { name: 'Phaser', code: [0x01, 0x20], speeds: ['slow', 'medium', 'fast'] },
+  chorus: { name: 'Stereo chorus', code: [0x01, 0x42], speeds: ['slow', 'medium', 'fast'] },
+} as const satisfies Record<string, { name: string; code: EffectCode; speeds: readonly Speed[] }>;
+export type EffectName = keyof typeof EFFECTS;
+export const EFFECT_NAMES = Object.keys(EFFECTS) as EffectName[];
 
 export interface Layer {
   id: string;
@@ -19,6 +33,8 @@ export interface Layer {
   chorus: number;
   /** Follow the pedals. */
   pedal: boolean;
+  /** Goes through the preset's effect, if it has one. */
+  effect: boolean;
 }
 
 export interface ExpandedSetup {
@@ -29,7 +45,13 @@ export interface ExpandedSetup {
   /** 0..7, or null for "leave as is". */
   reverbType: number | null;
   chorusType: number | null;
+  /** The piano has one effect, shared by all layers that use it. */
+  effect: { type: EffectName; speed: Speed } | null;
 }
+
+export const createSetup = (right: Layer[]): ExpandedSetup => ({
+  split: null, left: [], right, reverbType: null, chorusType: null, effect: null,
+});
 
 export const soundKey = (s: Pick<GsSound, 'pc' | 'msb' | 'lsb'>): string => `${s.pc}/${s.msb}/${s.lsb}`;
 const BY_KEY = new Map(GS_SOUNDS.map((s) => [soundKey(s), s]));
@@ -37,7 +59,7 @@ export const findSound = (key: string): GsSound | undefined => BY_KEY.get(key);
 export const soundName = (key: string): string => findSound(key)?.name ?? 'Unknown sound';
 
 export const createLayer = (id: string, sound: string): Layer => ({
-  id, sound, volume: 100, octave: 0, transpose: 0, curve: 'linear', reverb: 40, chorus: 0, pedal: true,
+  id, sound, volume: 100, octave: 0, transpose: 0, curve: 'linear', reverb: 40, chorus: 0, pedal: true, effect: true,
 });
 
 export const zonesOf = (s: ExpandedSetup): { zone: ZoneName; layers: Layer[] }[] =>
@@ -75,7 +97,15 @@ function sanitizeLayers(raw: unknown, newId: () => string): Layer[] {
       reverb: int(l.reverb, 0, 127, 40),
       chorus: int(l.chorus, 0, 127, 0),
       pedal: l.pedal !== false,
+      effect: l.effect !== false,
     }));
+}
+
+function sanitizeEffect(raw: unknown): ExpandedSetup['effect'] {
+  if (!isObject(raw) || !EFFECT_NAMES.includes(raw.type as EffectName)) return null;
+  const type = raw.type as EffectName;
+  const speeds: readonly Speed[] = EFFECTS[type].speeds;
+  return { type, speed: speeds.includes(raw.speed as Speed) ? (raw.speed as Speed) : speeds[0] };
 }
 
 /** Clean up data from a file or storage. Null means this is a normal panel preset. */
@@ -90,6 +120,7 @@ export function sanitizeExpanded(raw: unknown, newId: () => string): ExpandedSet
     right: sanitizeLayers(raw.right, newId),
     reverbType: reverb < 0 ? null : reverb,
     chorusType: chorus < 0 ? null : chorus,
+    effect: sanitizeEffect(raw.effect),
   };
 }
 

@@ -8,7 +8,7 @@ import {
 import { ALL_TONES, toneName } from '../src/protocol/tones';
 import { FP30_IDENTITY, parseIdentity } from '../src/protocol/identity';
 import { localControl, noteOn, panicMessages, selectSound } from '../src/protocol/channel';
-import { buildGs, chorusType, reverbType } from '../src/protocol/gs';
+import { buildGs, chorusType, reverbType, insertEffect, partEffect } from '../src/protocol/gs';
 
 const P = 'F0 41 10 00 00 00 28';
 
@@ -161,5 +161,9 @@ describe('channel and GS messages', () => {
     expect(toHex(reverbType(4))).toBe('F0 41 10 42 12 40 01 30 04 0B F7');
     expect(toHex(chorusType(2))).toBe('F0 41 10 42 12 40 01 38 02 05 F7');
     expect(() => reverbType(8)).toThrow(RangeError);
+    expect(toHex(insertEffect([1, 0x22]))).toBe('F0 41 10 42 12 40 03 00 01 22 1A F7');
+    // Channel 10 is block 0, and the channels after it shift down by one.
+    const address = (ch: number) => toHex(partEffect(ch, [1, 0x22], 127, 64, 64)).slice(15, 23);
+    expect([1, 9, 10, 11, 16].map(address)).toEqual(['40 41 23', '40 49 23', '40 40 23', '40 4A 23', '40 4F 23']);
   });
 });

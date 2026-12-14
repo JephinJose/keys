@@ -11,6 +11,7 @@ export interface Settings {
   pedalKeys: Record<StepAction, string[]>;
   trigger: MidiTrigger;
   autoLockTipSeen: boolean;
+  introSeen: boolean;
 }
 
 export const DEFAULT_PEDAL_KEYS: Settings['pedalKeys'] = {
@@ -19,7 +20,7 @@ export const DEFAULT_PEDAL_KEYS: Settings['pedalKeys'] = {
 };
 
 const defaults = (): Settings => ({
-  pedalKeys: structuredClone(DEFAULT_PEDAL_KEYS), trigger: { type: 'off' }, autoLockTipSeen: false,
+  pedalKeys: structuredClone(DEFAULT_PEDAL_KEYS), trigger: { type: 'off' }, autoLockTipSeen: false, introSeen: false,
 });
 
 /** Preferences of this device. Not part of the backup: another device has other pedals. */
@@ -66,6 +67,7 @@ function parse(json: string | null): Settings {
       },
       trigger: validNote ? { type: 'note', note: trigger.note } : trigger?.type === 'soft-pedal' ? { type: 'soft-pedal' } : base.trigger,
       autoLockTipSeen: raw.autoLockTipSeen === true,
+      introSeen: raw.introSeen === true,
     };
   } catch {
     return base;

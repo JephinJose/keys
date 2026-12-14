@@ -65,6 +65,10 @@ export class FakeFP30 {
    * pedal let go while Local Control is off is never noticed, so it hangs.
    */
   readonly panelNotes = new Set<number>();
+  /** GS insertion effect: one type for the piano, and the type each part asks for. */
+  gsEffect = '0000';
+  readonly gsParts = new Map<number, string>();
+  readonly gsEffectSends = new Map<string, number>();
   panelPedal = false;
 
   private memory = new Map<number, number>();
@@ -115,6 +119,9 @@ export class FakeFP30 {
     this.gsSounds.clear();
     this.gsControls.clear();
     this.panelNotes.clear();
+    this.gsEffect = '0000';
+    this.gsParts.clear();
+    this.gsEffectSends.clear();
     this.panelPedal = false;
     this.loadDefaults();
   }
@@ -127,11 +134,34 @@ export class FakeFP30 {
       return;
     }
     if (sameBytes(bytes, IDENTITY_REQUEST)) return this.answer(this.options.identity);
-    if (bytes[1] === 0x41 && bytes[3] === 0x42) return; // GS effects: accepted, not modelled
+    if (bytes[1] === 0x41 && bytes[3] === 0x42) return this.gsMessage(bytes);
     const msg = parseRoland(bytes);
     if (!msg) this.violations.push('Unknown SysEx');
     else if (msg.type === 'rq1') this.answer(buildDt1(msg.address, this.read(msg.address, msg.size)));
     else this.write(msg.address, msg.data);
+  }
+
+  /** The type of effect a channel is heard through, as hex, or null. */
+  effectOn(channel: number): string | null {
+    const block = channel < 10 ? channel : channel === 10 ? 0 : channel - 1;
+    const part = this.gsParts.get(block);
+    return part && part === this.gsEffect && part !== '0000' ? part : null;
+  }
+
+  private gsMessage(bytes: Bytes): void {
+    const body = bytes.subarray(5, -1);
+    const address = [...body.subarray(0, 3)];
+    const data = [...body.subarray(3, -1)];
+    const where = address.map((b) => b.toString(16).padStart(2, '0')).join('');
+    const size = /^404.23$/.test(where) ? 6 : where === '400300' ? 2 : ['400130', '400138', '400317', '400318', '40031a'].includes(where) ? 1 : 0;
+    if (body.reduce((a, b) => a + b, 0) % 128 !== 0) this.violations.push(`GS checksum at ${where}`);
+    else if (size === 0 || data.length !== size) this.violations.push(`Bad GS write to ${where}`);
+    const type = data.slice(0, 2).map((b) => b.toString(16).padStart(2, '0')).join('');
+    if (where === '400300') {
+      if (type !== this.gsEffect) this.gsEffectSends.clear();
+      this.gsEffect = type;
+    } else if (size === 6) this.gsParts.set(address[1] & 0x0f, type);
+    else if (where.startsWith('4003')) this.gsEffectSends.set(where, data[0]);
   }
 
   private write(address: number, data: Bytes): void {

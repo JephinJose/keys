@@ -19,5 +19,25 @@ const effectType = (value: number): number => {
   if (!Number.isInteger(value) || value < 0 || value > 7) throw new RangeError(`Effect type ${value} is not 0..7`);
   return value;
 };
+/**
+ * Insertion effect. Addresses and sizes are from Roland's "FP-30 MIDI Implementation"
+ * 1.00, pages 12 to 16. The order of messages follows FP30playground, which uses them
+ * on a real FP-30. There is one effect for the whole piano; parts join it by naming
+ * the same type.
+ */
+export type EffectCode = readonly [msb: number, lsb: number];
+export const NO_EFFECT: EffectCode = [0, 0];
+export const insertEffect = (code: EffectCode): Bytes => buildGs([0x40, 0x03, 0x00], code);
+/** The piano resets both to 0 whenever the type changes. */
+export const effectToReverb = (level: number): Bytes => buildGs([0x40, 0x03, 0x17], [level]);
+export const effectToChorus = (level: number): Bytes => buildGs([0x40, 0x03, 0x18], [level]);
+export const effectDepth = (depth: number): Bytes => buildGs([0x40, 0x03, 0x1a], [depth]);
+
+/** Roland numbers the blocks 1 to 9, then 0 for channel 10, then A to F. */
+const block = (channel: number): number => (channel < 10 ? channel : channel === 10 ? 0 : channel - 1);
+/** Type, macro, depth, control 1 and control 2 can only be written together. */
+export const partEffect = (channel: number, code: EffectCode, depth: number, control1: number, control2: number): Bytes =>
+  buildGs([0x40, 0x40 | block(channel), 0x23], [...code, 0, depth, control1, control2]);
+
 export const reverbType = (value: number): Bytes => buildGs([0x40, 0x01, 0x30], [effectType(value)]);
 export const chorusType = (value: number): Bytes => buildGs([0x40, 0x01, 0x38], [effectType(value)]);

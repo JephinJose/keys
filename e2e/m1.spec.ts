@@ -103,6 +103,7 @@ test('in MIDIWeb: offers pairing, then connects by itself when the piano appears
     };
   });
   await page.goto('/');
+  await button(page, 'Skip').click();
   await button(page, 'Connect').click();
   await expect(button(page, 'Connect piano over Bluetooth')).toBeVisible();
   await page.screenshot({ path: info.outputPath('pair.png'), fullPage: true });

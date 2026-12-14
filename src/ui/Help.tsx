@@ -1,0 +1,86 @@
+/**
+ * Key combinations are from Roland's FP-30 owner's manual, pages 5 to 7.
+ * Anything not confirmed on a real piano belongs in HARDWARE_TESTS.md too.
+ */
+const COMBINATIONS: [what: string, key: string][] = [
+  ['Bluetooth on', 'Lowest A (A0)'],
+  ['Bluetooth off', 'Lowest black key (A♯0)'],
+  ['Bluetooth for apps like Keys', 'Lowest B (B0)'],
+  ['Bluetooth for turning pages. Keys cannot connect', 'Lowest C (C1)'],
+  ['Give the keys their own sound back', 'Lowest F (F1)'],
+  ['Transpose back to 0', 'Middle C (C4)'],
+  ['Never switch off by itself', 'Highest key (C8)'],
+];
+
+export function Help() {
+  return (
+    <main class="help">
+      <h1>Help</h1>
+
+      <section>
+        <h2>If something goes wrong</h2>
+        <details>
+          <summary>The piano makes no sound</summary>
+          <ol>
+            <li>In Keys, hold the red Panic button, or tap Back to piano.</li>
+            <li>On the piano, hold FUNCTION and press the lowest F.</li>
+            <li>Switch the piano off and on again.</li>
+          </ol>
+        </details>
+        <details>
+          <summary>Keys can't find the piano</summary>
+          <ol>
+            <li>Close Roland's app completely, on every device nearby.</li>
+            <li>Turn Bluetooth on and choose apps, using the list below.</li>
+            <li>If you ever paired the FP-30 in the iOS Bluetooth settings, remove it there. Connect from Keys instead.</li>
+            <li>Switch Bluetooth off and on, on your iPhone or iPad.</li>
+            <li>Still nothing? Use a USB cable.</li>
+          </ol>
+        </details>
+        <details>
+          <summary>A preset shows "Partly applied" or "Not applied"</summary>
+          <p>The piano didn't confirm every setting. Tap Send again. If it keeps happening, open Lab, Timing, and test the send gaps.</p>
+        </details>
+        <details>
+          <summary>A note keeps sounding</summary>
+          <p>Hold Panic for half a second. It silences the hidden sounds and gives the keys back to the piano. If something still rings, switch the piano off and on.</p>
+        </details>
+        <details>
+          <summary>The page-turner pedal does nothing</summary>
+          <p>It only works in Stage view. Check its buttons in Settings with Learn. In MIDIWeb, turn off Musical Typing.</p>
+        </details>
+        <details>
+          <summary>Hidden sounds feel late</summary>
+          <p>Every note travels to this device and back. Use a USB cable.</p>
+        </details>
+      </section>
+
+      <section>
+        <h2>Before a gig</h2>
+        <ul>
+          <li><strong>Stop the piano switching itself off.</strong> It does that after 30 minutes without playing. Hold FUNCTION and press the highest key.</li>
+          <li>Set Auto-Lock to Never in the iOS display settings.</li>
+          <li>Turn on Do Not Disturb, and charge or plug in this device.</li>
+          <li>Open Keys once while you are online, then check that it opens in flight mode.</li>
+          <li>Export a backup in Settings.</li>
+          <li>Step through the whole setlist once.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Keys on the piano</h2>
+        <p>Hold FUNCTION, then press:</p>
+        <table>
+          <tbody>
+            {COMBINATIONS.map(([what, key]) => <tr key={key}><td>{what}</td><td><strong>{key}</strong></td></tr>)}
+          </tbody>
+        </table>
+        <h3>Keep Bluetooth on after switching off</h3>
+        <p>Hold FUNCTION and press the record button ●. Both lights blink. Press ● again to save. This also saves key touch, brilliance, ambience and tuning.</p>
+        <h3>Lock the piano's buttons</h3>
+        <p>Switch the piano on while holding PIANO, and keep holding for six seconds. Switching it off unlocks it.</p>
+        <p class="hint">From Roland's FP-30 owner's manual.</p>
+      </section>
+    </main>
+  );
+}

@@ -1,6 +1,28 @@
-# Hardware checklist, M1 to M4
+# Hardware checklist
 
-Run this on the real FP-30. It takes about 20 minutes. Tick a box or write what happened instead.
+## Before the first gig
+
+Don't use Keys on stage until every line here is ticked, on the device and link you will use.
+The numbers point to the full tests below.
+
+| | Must be true | Tests |
+|---|---|---|
+| [ ] | It connects, and follows the piano when you press its buttons | A1 to A3, B1 to B3 |
+| [ ] | Every preset in the setlist turns green and sounds right, also while you hold a chord | H1 to H9, J1 |
+| [ ] | After switching the piano off and on, it reconnects by itself | J6 |
+| [ ] | After a force-close, it comes back to the same song | J5 |
+| [ ] | Panic works, and stray touches do nothing | J7, J8 |
+| [ ] | The screen stays on for the length of a set | J4 |
+| [ ] | Your pedal steps once per press | J3 |
+| [ ] | You have played one full rehearsal with it | J10 |
+| [ ] | Only if you use hidden sounds: no late notes, no hanging notes | C1, K1, K4, K5, K6, K8 |
+| [ ] | The piano no longer switches itself off after 30 minutes | L1 |
+
+If you only have five minutes, do J1, J6 and K5: those are the ones the simulated piano is least sure about.
+
+## Full checklist
+
+Run this on the real FP-30. Tick a box or write what happened instead.
 
 **When you finish each link, open Settings, Lab, Overview and tap Copy report.** Paste the reports back.
 Do this before closing or reloading Keys: the report is not saved.
@@ -129,6 +151,18 @@ Presets, New preset with hidden sounds, Try it on the piano.
 | K9 | Force-close the browser while a hidden sound plays | Write down if the piano stays silent. Opening Keys or FUNCTION + the lowest F should fix it | [ ] | [ ] | [ ] | [ ] |
 | K10 | Half-pedal and repeated notes on a hidden piano sound | Feels right. Write down anything odd | [ ] | [ ] | [ ] | [ ] |
 | K11 | Change reverb type while playing | You hear a difference | [ ] | [ ] | [ ] | [ ] |
+
+## L. Effects, intro and help (M5)
+
+| # | Do this | Expected | Mac USB | MIDIWeb Bluetooth | MIDIWeb USB | Bluefy |
+|---|---|---|---|---|---|---|
+| L1 | Hold FUNCTION and press the highest key. Leave the piano alone for 35 minutes | It stays on. Switch it off and on: write down if you have to do this again each time | [ ] | n/a | n/a | n/a |
+| L2 | On an organ sound, choose Effect: Rotary speaker, then change the speed to Fast | You hear it spin, and speed up | [ ] | [ ] | [ ] | [ ] |
+| L3 | Try the other four effects, at each speed | Each is audible, nothing is far too loud | [ ] | [ ] | [ ] | [ ] |
+| L4 | Add a second layer and switch off "Uses the rotary speaker" on it | Only the first sound spins | [ ] | [ ] | [ ] | [ ] |
+| L5 | Go from a preset with an effect to one without, then back to a normal preset | No trace of the effect. The piano's own sound is the same as before | [ ] | [ ] | [ ] | [ ] |
+| L6 | Open Keys for the first time on a device | Three short steps lead to the connect screen | [ ] | [ ] | [ ] | [ ] |
+| L7 | Try each FUNCTION key listed in Help, except Bluetooth off if you are using Bluetooth | Each does what Help says | [ ] | n/a | n/a | n/a |
 
 ## G. Optional: unverified addresses
 

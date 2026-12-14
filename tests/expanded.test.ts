@@ -25,7 +25,7 @@ const WURLY = '5/25/64';
 const [PAD, ORGAN] = ['Pad', 'Organ'].map((q) => soundKey(searchSounds(q)[0]));
 const layer = (sound: string, patch = {}) => ({ ...createLayer(sound + JSON.stringify(patch), sound), ...patch });
 const setup = (patch: Partial<ExpandedSetup> = {}): ExpandedSetup =>
-  ({ split: null, left: [], right: [layer(WURLY)], reverbType: null, chorusType: null, ...patch });
+  ({ split: null, left: [], right: [layer(WURLY)], reverbType: null, chorusType: null, effect: null, ...patch });
 
 /** Songs: 0 panel, 1 Wurly, 2 split organ | Wurly + pad, 3 panel. */
 const gig = async () => {
@@ -326,6 +326,72 @@ describe('editing while playing', () => {
   });
 });
 
+describe('the effect', () => {
+  const rotary = { type: 'rotary', speed: 'fast' } as const;
+  const through = (piano: DemoTransport['piano']) =>
+    [...piano.gsSounds].filter(([ch]) => piano.effectOn(ch)).map(([, sound]) => sound).sort();
+
+  it('reaches only the layers that use it', async () => {
+    const { library, songs, piano, go } = await gig();
+    library.update(songs[1].id, {
+      expanded: setup({ effect: rotary, right: [layer(ORGAN, { reverb: 30 }), layer(PAD, { effect: false, reverb: 90 })] }),
+    });
+    await go(1);
+    expect([piano.gsEffect, through(piano)]).toEqual(['0122', [ORGAN]]);
+    expect(Object.fromEntries(piano.gsEffectSends)).toEqual({ 400317: 30, 400318: 0, '40031a': 127 });
+    expect(piano.violations).toEqual([]);
+  });
+
+  it('is gone on the next preset and when the piano has its keys back', async () => {
+    const { app, library, songs, piano, go } = await gig();
+    library.update(songs[1].id, { expanded: setup({ effect: rotary }) });
+    await go(1);
+    await go(2);
+    expect(through(piano)).toEqual([]);
+    await go(1);
+    expect(through(piano)).not.toEqual([]);
+    app.leave();
+    await tick(200);
+    expect(piano.gsEffect).toBe('0000');
+  });
+
+  it('is sent again after the piano was switched off and on', async () => {
+    const { library, songs, piano, link, go } = await gig();
+    library.update(songs[1].id, { expanded: setup({ effect: rotary }) });
+    await go(1);
+    link.drop();
+    piano.powerCycle();
+    await tick(6000);
+    expect(through(piano)).toEqual([WURLY]);
+  });
+
+  it('a new speed sends one message', async () => {
+    const { library, songs, piano, recaller, go } = await gig();
+    const one = layer(ORGAN);
+    library.update(songs[1].id, { expanded: setup({ effect: rotary, right: [one] }) });
+    await go(1);
+    piano.received.length = 0;
+    library.update(songs[1].id, { expanded: setup({ effect: { type: 'rotary', speed: 'slow' }, right: [one] }) });
+    recaller.refresh(library.find(songs[1].id)!);
+    await tick(100);
+    expect(piano.received.map(toHex)).toEqual([expect.stringMatching(/^F0 41 10 42 12 40 4. 23 01 22 00 7F 14 40/)]);
+  });
+
+  it('does not slow down presets without one', async () => {
+    const { piano, go } = await gig();
+    await go(1);
+    piano.received.length = 0;
+    await go(2);
+    expect(piano.received.filter((m) => m[0] === 0xf0 && m[3] === 0x42)).toEqual([]);
+  });
+
+  it('damaged settings fall back', () => {
+    const clean = (effect: unknown) => sanitizeExpanded({ right: [], effect }, () => 'x')!.effect;
+    expect([clean({ type: 'laser' }), clean('x'), clean({ type: 'rotary', speed: 'medium' })])
+      .toEqual([null, null, { type: 'rotary', speed: 'slow' }]);
+  });
+});
+
 describe('the trigger key', () => {
   it('steps without being heard on hidden sounds', async () => {
     const { app, stage, piano, go, down, up } = await gig();
@@ -358,7 +424,7 @@ describe('storage', () => {
       left: 'x', right: [{ sound: 'nope' }, null, { sound: WURLY, volume: 999, octave: 1, curve: 'wild' }],
     }, () => `n${++n}`);
     expect(clean).toEqual({
-      split: null, reverbType: null, chorusType: 2, left: [],
+      split: null, reverbType: null, chorusType: 2, effect: null, left: [],
       right: [{ ...createLayer('n1', WURLY), octave: 1 }],
     });
     expect(sanitizeExpanded(undefined, () => '')).toBeNull();
@@ -381,7 +447,8 @@ describe('storage', () => {
 
 describe('a very bad gig', () => {
   it.each(Array.from({ length: 40 }, (_, i) => i + 1))('random playing, changes and failures, run %i', async (seed) => {
-    const { app, stage, piano, link, set, pedal, sounding } = await gig();
+    const { app, stage, piano, link, set, pedal, sounding, library, songs } = await gig();
+    library.update(songs[2].id, { expanded: { ...songs[2].expanded!, effect: { type: 'rotary', speed: 'slow' } } });
     let a = seed * 7919;
     const random = (n: number) => ((a = (Math.imul(a, 1103515245) + 12345) >>> 0) >>> 8) % n;
     piano.options.latencyMs = [1, 1 + random(30)];

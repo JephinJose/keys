@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
 import { GS_SOUNDS } from '../data/sounds';
-import { DEFAULT_SOUND, createLayer } from '../presets/expanded';
+import { DEFAULT_SOUND, createLayer, createSetup } from '../presets/expanded';
 import { newId, type Preset } from '../presets/preset';
 import type { Recall } from '../presets/recaller';
 import { toneName } from '../protocol/tones';
@@ -94,8 +94,7 @@ export function LibraryScreen({ app, edit, deleted, clearDeleted, goConnect }: {
       <ul class="presets">{library.presets.map(row)}</ul>
       <button type="button" class="plain" onClick={() => edit(library.add('New preset', {}).id, true)}>New empty preset</button>
       <button type="button" class="plain" onClick={() => {
-        const setup = { split: null, left: [], right: [createLayer(newId(), DEFAULT_SOUND)], reverbType: null, chorusType: null };
-        edit(library.add('New hidden sound', {}, setup).id, true);
+        edit(library.add('New hidden sound', {}, createSetup([createLayer(newId(), DEFAULT_SOUND)])).id, true);
       }}>New preset with hidden sounds</button>
       <p class="hint">Hidden sounds are {GS_SOUNDS.length} extra sounds inside the piano that its own buttons can't reach.</p>
     </main>

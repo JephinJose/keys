@@ -1,8 +1,8 @@
 import { useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
 import {
-  CURVES, DEFAULT_SOUND, MAX_LAYERS, createLayer, soundName,
-  type Curve, type ExpandedSetup, type Layer, type ZoneName,
+  CURVES, DEFAULT_SOUND, EFFECTS, EFFECT_NAMES, MAX_LAYERS, createLayer, soundName,
+  type Curve, type EffectName, type Speed, type ExpandedSetup, type Layer, type ZoneName,
 } from '../presets/expanded';
 import { newId } from '../presets/preset';
 import { CHORUS_TYPES, REVERB_TYPES } from '../protocol/gs';
@@ -86,6 +86,12 @@ export function ExpandedEditor({ app, id, setup }: { app: KeysApp; id: string; s
             <input type="checkbox" checked={layer.pedal} onChange={(e) => set({ pedal: e.currentTarget.checked })} />
             Follows the pedals
           </label>
+          {setup.effect && (
+            <label class="check">
+              <input type="checkbox" checked={layer.effect} onChange={(e) => set({ effect: e.currentTarget.checked })} />
+              Uses the {EFFECTS[setup.effect.type].name.toLowerCase()}
+            </label>
+          )}
         </details>
         <button type="button" class="plain" aria-label={`Remove ${soundName(layer.sound)}`}
           onClick={() => change((s) => ({ ...s, [zone]: s[zone].filter((l) => l.id !== layer.id) }))}>Remove</button>
@@ -151,6 +157,34 @@ export function ExpandedEditor({ app, id, setup }: { app: KeysApp; id: string; s
       {zoneSection('right', setup.split === null ? 'Sounds' : 'Right side')}
       <section>
         <h2>Effects</h2>
+        <div class="field">
+          <label for="effect">Effect</label>
+          <div>
+            <select id="effect" value={setup.effect?.type ?? ''} onChange={(e) => {
+              const type = e.currentTarget.value as EffectName | '';
+              change((s) => ({ ...s, effect: type === '' ? null : { type, speed: EFFECTS[type].speeds[0] } }));
+            }}>
+              <option value="">None</option>
+              {EFFECT_NAMES.map((name) => <option key={name} value={name}>{EFFECTS[name].name}</option>)}
+            </select>
+          </div>
+        </div>
+        {setup.effect && (
+          <>
+            <div class="field">
+              <label for="effect-speed">Effect speed</label>
+              <div>
+                <select id="effect-speed" value={setup.effect.speed} onChange={(e) => {
+                  const speed = e.currentTarget.value as Speed;
+                  change((s) => ({ ...s, effect: s.effect && { ...s.effect, speed } }));
+                }}>
+                  {EFFECTS[setup.effect.type].speeds.map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}
+                </select>
+              </div>
+            </div>
+            <p class="hint">The piano has one effect. To keep a sound out of it, open More on that sound.</p>
+          </>
+        )}
         {effect('reverbType', 'Reverb type', REVERB_TYPES)}
         {effect('chorusType', 'Chorus type', CHORUS_TYPES)}
       </section>

@@ -81,6 +81,11 @@ export class KeysApp {
     return this.rig;
   }
 
+  /** A piano has been connected on this device before. */
+  get usedBefore(): boolean {
+    return this.store.get(LINK_KEY) !== null;
+  }
+
   /** Call straight from a tap handler. */
   connect(kind: TransportKind): Promise<boolean> {
     const { session } = this.use(kind);

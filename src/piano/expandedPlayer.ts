@@ -1,8 +1,10 @@
-import type { Bytes } from '../protocol/bytes';
+import { toHex, type Bytes } from '../protocol/bytes';
 import { CC, controlChange, noteOff, noteOn, selectSound } from '../protocol/channel';
-import { chorusType, reverbType } from '../protocol/gs';
 import {
-  findSound, layerNote, shapeVelocity, zonesOf, type ExpandedSetup, type Layer, type ZoneName,
+  NO_EFFECT, chorusType, effectDepth, effectToChorus, effectToReverb, insertEffect, partEffect, reverbType,
+} from '../protocol/gs';
+import {
+  EFFECTS, SPEEDS, findSound, layerNote, shapeVelocity, zonesOf, type ExpandedSetup, type Layer, type ZoneName,
 } from '../presets/expanded';
 import { Listeners } from '../util/listeners';
 import type { KeysGuard } from './keysGuard';
@@ -44,6 +46,8 @@ export class ExpandedPlayer {
   private fading: Part | null = null;
   /** Channels that may still sound because the link broke. */
   private unsilenced = new Set<number>();
+  /** Effect settings the piano has already been given, by name. Empty: anything may be set. */
+  private readonly effects = new Map<string, string>();
 
   constructor(
     private readonly session: PianoSession,
@@ -53,6 +57,7 @@ export class ExpandedPlayer {
     session.onMessage((msg) => this.route(msg));
     session.onChange((s) => {
       if (s.status === 'ready') this.silenceLeftovers();
+      else this.effects.clear(); // it may have been switched off
     });
   }
 
@@ -78,6 +83,7 @@ export class ExpandedPlayer {
     const sends: Promise<boolean>[] = [];
     if (setup.reverbType !== null) sends.push(queue.send(reverbType(setup.reverbType)));
     if (setup.chorusType !== null) sends.push(queue.send(chorusType(setup.chorusType)));
+    sends.push(...this.sendEffect(setup, voices));
     for (const voice of part.voices) for (const msg of voiceMessages(voice)) sends.push(queue.send(msg));
     const sent = (await Promise.all(sends)).every(Boolean);
     if (!sent || signal.aborted) return false;
@@ -122,13 +128,44 @@ export class ExpandedPlayer {
     const { reverbType: oldReverb, chorusType: oldChorus } = part.setup;
     part.voices = next;
     part.setup = setup;
+    this.sendEffect(setup, next);
     if (setup.reverbType !== null && setup.reverbType !== oldReverb) void queue.send(reverbType(setup.reverbType));
     if (setup.chorusType !== null && setup.chorusType !== oldChorus) void queue.send(chorusType(setup.chorusType));
     return true;
   }
 
+  /** Sends only what changed: each message costs a pause, and a change on stage should be quick. */
+  private sendEffect({ effect }: ExpandedSetup, voices: Voice[]): Promise<boolean>[] {
+    const sends: Promise<boolean>[] = [];
+    const set = (name: string, msg: Bytes): boolean => {
+      const hex = toHex(msg);
+      if (this.effects.get(name) === hex) return false;
+      this.effects.set(name, hex);
+      sends.push(this.session.queue.send(msg));
+      return true;
+    };
+    const code = effect ? EFFECTS[effect.type].code : NO_EFFECT;
+    if (set('type', insertEffect(code))) ['reverb', 'chorus', 'depth'].forEach((name) => this.effects.delete(name));
+    if (!effect) return sends; // without a type, no part can be connected
+    // Sound that went through the effect has one shared reverb and chorus.
+    const users = voices.filter((v) => v.layer.effect).map((v) => v.layer);
+    set('reverb', effectToReverb(Math.max(0, ...users.map((l) => l.reverb))));
+    set('chorus', effectToChorus(Math.max(0, ...users.map((l) => l.chorus))));
+    set('depth', effectDepth(127));
+    for (const { channel, layer } of voices) {
+      set(`part ${channel}`, layer.effect
+        ? partEffect(channel, code, 127, SPEEDS[effect.speed], 64)
+        : partEffect(channel, NO_EFFECT, 0, 0, 0));
+    }
+    return sends;
+  }
+
   private stopped(): void {
     for (const part of [this.fading, this.current]) if (part) this.silence(part);
+    // Leave nothing behind that could colour other sounds.
+    if (this.current?.setup.effect && this.session.transport.state === 'connected') {
+      this.sendEffect({ ...this.current.setup, effect: null }, []);
+    }
     this.fading = null;
     this.current = null;
     this.changes.emit();

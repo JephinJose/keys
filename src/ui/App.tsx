@@ -4,6 +4,7 @@ import type { ScreenAwake } from '../stage/wakeLock';
 import { Editor } from './Editor';
 import { ErrorBoundary } from './ErrorBoundary';
 import { useChanges } from './hooks';
+import { Help } from './Help';
 import { Home } from './Home';
 import { STATUS } from './labels';
 import { Lab } from './lab/Lab';
@@ -14,13 +15,13 @@ import { Settings } from './Settings';
 import { EmergencyStage, StageView } from './stage/StageView';
 
 type Screen =
-  | { name: 'piano' | 'presets' | 'setlists' | 'settings' | 'lab' }
+  | { name: 'piano' | 'presets' | 'setlists' | 'settings' | 'lab' | 'help' }
   | { name: 'setlist'; id: string }
   | { name: 'editor'; id: string; isNew: boolean };
 
 const TABS = [['presets', 'Presets'], ['setlists', 'Setlists'], ['piano', 'Piano'], ['settings', 'Settings']] as const;
 const TAB_OF = {
-  piano: 'piano', presets: 'presets', editor: 'presets', setlists: 'setlists', setlist: 'setlists', settings: 'settings', lab: 'settings',
+  piano: 'piano', presets: 'presets', editor: 'presets', setlists: 'setlists', setlist: 'setlists', settings: 'settings', lab: 'settings', help: 'settings',
 } as const;
 
 export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
@@ -83,7 +84,7 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
           <button type="button" onClick={retry}>Try again</button>
         </main>
       )}>
-        {screen.name === 'piano' && <Home app={app} />}
+        {screen.name === 'piano' && <Home app={app} openHelp={() => go({ name: 'help' })} />}
         {screen.name === 'presets' && (
           <LibraryScreen app={app} deleted={deleted} clearDeleted={() => setDeleted(null)}
             goConnect={() => go({ name: 'piano' })} edit={(id, isNew = false) => go({ name: 'editor', id, isNew })} />
@@ -99,8 +100,9 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
         {screen.name === 'setlist' && (
           <SetlistEditor app={app} key={screen.id} id={screen.id} close={() => go({ name: 'setlists' })} onDelete={setDeleted} />
         )}
-        {screen.name === 'settings' && <Settings app={app} openLab={() => go({ name: 'lab' })} />}
+        {screen.name === 'settings' && <Settings app={app} openLab={() => go({ name: 'lab' })} openHelp={() => go({ name: 'help' })} />}
         {screen.name === 'lab' && <Lab app={app} />}
+        {screen.name === 'help' && <Help />}
       </ErrorBoundary>
     </>
   );
