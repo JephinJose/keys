@@ -1,5 +1,5 @@
-import type { KeysApp } from '../app';
-import type { Transport } from '../transport/types';
+import type { KeysApp } from './app';
+import type { Transport } from './transport/types';
 
 export type LinkType = 'USB' | 'Bluetooth' | 'demo' | 'MIDI';
 

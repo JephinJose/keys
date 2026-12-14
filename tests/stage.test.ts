@@ -29,7 +29,7 @@ const gig = async (kv = memory(), library = new LibraryStore(noStorage), connect
   if (!library.loaded) await library.load();
   if (library.presets.length === 0) {
     const set = library.addSetlist('Gig');
-    [1, 2, 3, 4].forEach((n) => library.addToSetlist(set.id, library.add(`Song ${n}`, { ambience: n, transpose: n }).id));
+    [1, 2, 3, 4].forEach((n) => library.addToSetlist(set.id, library.add(`Song ${n}`, { ambience: n }).id));
   }
   const app = new KeysApp('demo', kv, library);
   const link = app.rig.transport as DemoTransport;
@@ -202,7 +202,7 @@ describe('when the link fails during a gig', () => {
     await tick(5);
     link.drop();
     await tick(5000);
-    expect([piano.get('ambience'), piano.get('transpose')]).toEqual([4, 4]);
+    expect(piano.get('ambience')).toBe(4);
   });
 
   it('reconnecting changes nothing by itself when no song was chosen', async () => {

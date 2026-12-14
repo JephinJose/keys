@@ -69,6 +69,8 @@ test('volume and transpose are on the playing screens', async ({ page }) => {
   await nav(page, 'Stage');
   await expect(page.getByLabel('Volume', { exact: true })).toHaveValue('35');
   await button(page, 'Transpose up').click();
+  await expect(page.getByText('✓ Playing')).toBeVisible(); // a built-in sound is moved by the app
+  await button(page, 'Transpose down').click();
   await expect(page.getByText('✓ On the piano')).toBeVisible();
 });
 

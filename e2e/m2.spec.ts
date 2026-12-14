@@ -68,14 +68,14 @@ test('editor: every change is heard at once, and saved', async ({ page }, info) 
   await expect(page.getByText('Use 0 to 100. Still saved as leave as is.')).toBeVisible();
   await page.getByLabel('Volume for this preset').fill('70');
   await page.getByLabel('Tuning', { exact: true }).fill('441,5');
-  await expect(page.getByText('✓ On the piano')).toBeVisible();
+  await expect(page.getByText('✓ Playing')).toBeVisible();
   await page.getByText('Colour, key and notes').click();
   await button(page, 'blue').click();
   await page.getByLabel('Song key').fill('E♭');
   await noSidewaysScroll(page);
   await page.screenshot({ path: info.outputPath('editor.png'), fullPage: true });
   await page.waitForTimeout(900); // half-typed numbers are sent after a pause
-  await expect(page.getByText('✓ On the piano')).toBeVisible();
+  await expect(page.getByText('✓ Playing')).toBeVisible();
 
   await toMain(page);
   await nav(page, 'Settings');

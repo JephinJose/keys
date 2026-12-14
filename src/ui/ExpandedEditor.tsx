@@ -14,7 +14,7 @@ import type { Save } from './Editor';
 import { KeyboardStrip } from './KeyboardStrip';
 import { DEFAULT_SPLIT, NOTE_NAMES, noteName, signed } from './labels';
 import { LayoutPicker, type Layout } from './LayoutPicker';
-import { hiddenReady, linkType } from './link';
+import { hiddenReady, linkType } from '../link';
 import { PianoIdeas } from './PlayControls';
 import type { SoundChoice } from './SoundList';
 import { SoundPicker } from './SoundPicker';

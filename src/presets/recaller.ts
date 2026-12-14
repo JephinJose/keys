@@ -5,7 +5,7 @@ import { applyAndVerify, sameValue } from '../piano/recall';
 import type { PianoSession } from '../piano/session';
 import { INIT_AREAS } from '../protocol/params';
 import { Listeners } from '../util/listeners';
-import { PRESET_FIELDS, captureValues, valuesToSend, type Preset, type PresetField, type PresetValues } from './preset';
+import { PRESET_FIELDS, captureValues, valuesToSend, type Outgoing, type PresetField, type PresetValues } from './preset';
 
 export interface Recall {
   presetId: string;
@@ -57,7 +57,7 @@ export class Recaller {
   }
 
   /** Resolves with the outcome, or null when a newer recall took over. */
-  async recall(preset: Preset, { onlyChanges = false } = {}): Promise<Recall | null> {
+  async recall(preset: Outgoing, { onlyChanges = false } = {}): Promise<Recall | null> {
     const own = valuesToSend(preset);
     // Stepping quickly through presets must end the same way as stepping slowly, so
     // take along what the interrupted one would have set.
@@ -102,7 +102,7 @@ export class Recaller {
     return { status: this.session.snapshot.status === 'ready' ? 'verified' : 'failed', failed };
   }
 
-  private async sendExpanded(preset: Preset, run: Run): Promise<Pick<Recall, 'status' | 'failed'>> {
+  private async sendExpanded(preset: Outgoing, run: Run): Promise<Pick<Recall, 'status' | 'failed'>> {
     const { signal } = run.abort;
     const deadline = performance.now() + HANDS_UP_MS;
     if (!this.player.playing) {
@@ -112,7 +112,8 @@ export class Recaller {
     }
     // Usually right already, which keeps the change between two hidden presets quick.
     const result = await this.send(this.changesIn(run), run);
-    const failed = fieldsOf(valuesToSend(preset)).filter((f) => result.failed.includes(f));
+    // The panel settings of a twin only matter once the keys go back.
+    const failed = fieldsOf(valuesToSend({ ...preset, twin: false })).filter((f) => result.failed.includes(f));
     if (signal.aborted) return { status: 'failed', failed };
     if (failed.length > 0) {
       // Never take the keys away when the piano is not in the right state.
@@ -128,14 +129,26 @@ export class Recaller {
   }
 
   /** Edits to the preset that is on the piano are heard at once. */
-  refresh(preset: Preset): void {
+  refresh(preset: Outgoing): void {
     if (this.last?.presetId !== preset.id || this.session.snapshot.status !== 'ready') return;
     if (!preset.expanded) {
       void this.recall(preset, { onlyChanges: true });
       return;
     }
     if (this.running) void this.recall(preset);
-    else if (this.player.playing && !this.player.update(preset.expanded, preset.values.transpose ?? 0)) void this.recall(preset);
+    else if (!this.player.playing) return;
+    else if (!this.player.update(preset.expanded, preset.values.transpose ?? 0)) void this.recall(preset);
+    else if (preset.twin) this.sendEdits(valuesToSend(preset));
+  }
+
+  /** Volume, tuning and the like belong to the piano, also while a twin plays. */
+  private sendEdits(values: PresetValues): void {
+    const live = this.session.state.values;
+    // Compared with what was sent as well: the piano may not have answered to the last edit yet.
+    const edits = fieldsOf(values).filter((f) => !sameValue(live[f], values[f]) || !sameValue(this.sent[f], values[f]));
+    this.sent = values;
+    // No second try: by then there may be a newer edit.
+    if (edits.length > 0) void applyAndVerify(this.session, Object.fromEntries(edits.map((f) => [f, values[f]])), { retries: 0 });
   }
 
   /** Give the keys back to the piano, also when hidden sounds were only just being prepared. */

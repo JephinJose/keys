@@ -1,7 +1,9 @@
 import type { KeysApp, Rig } from '../app';
 import { EFFECTS, type ExpandedSetup } from '../presets/expanded';
 import { byFamily } from '../presets/family';
-import { PRESET_FIELDS, valuesToSend, type Preset, type PresetField, type PresetValues } from '../presets/preset';
+import { toHidden } from '../presets/convert';
+import { hiddenReady } from '../link';
+import { PRESET_FIELDS, captureValues, createPreset, valuesToSend, type Outgoing, type Preset, type PresetField, type PresetValues } from '../presets/preset';
 import { sameValue } from '../piano/recall';
 import type { SettingsStore, StepAction } from '../settings';
 import type { KeyValueStore } from '../util/storage';
@@ -9,6 +11,8 @@ import { Listeners } from '../util/listeners';
 import { Debounce, TriggerDetector, actionFor, isTrigger, keyId } from './input';
 
 const KEY = 'keys.stage';
+/** Stands for the piano's own sound, when no preset has been chosen. */
+const PIANO = 'the piano itself';
 
 /** Where the player is. Survives a reload or crash. */
 export interface StagePosition {
@@ -64,6 +68,8 @@ export class Stage {
   private pending = false;
   /** The current preset plays hidden sounds, so it needs the keys back after an interruption. */
   private wantsKeys = false;
+  /** What the panel was set to before the app took the keys. */
+  private panel: PresetValues = {};
   private readonly bounce = new Debounce();
   private readonly detector = new TriggerDetector();
 
@@ -167,25 +173,59 @@ export class Stage {
     this.tweak({ expanded: { ...setup, effect: { type, speed: speeds[(speeds.indexOf(speed) + 1) % speeds.length] } } });
   }
 
-  /** The preset as the piano should get it: with the transpose of the keyboard, unless it has its own. */
-  outgoing(preset: Preset): Preset {
+  /**
+   * The preset as the piano should get it: with the transpose of the keyboard, unless it has its own.
+   * The FP-30 does not transpose its own sounds when an app asks for it (found on a real one), so
+   * with a cable their hidden twins play instead, and the app moves the notes.
+   */
+  outgoing(preset: Preset): Outgoing {
+    const out = this.asPanel(preset);
+    if (out.expanded || out.values.transpose === 0 || !hiddenReady(this.app)) return out;
+    return { ...out, expanded: toHidden({ ...this.panel, ...out.values }), twin: true };
+  }
+
+  private asPanel(preset: Preset): Preset {
     return { ...preset, values: { ...preset.values, transpose: preset.values.transpose ?? this.app.globals.sharedTranspose } };
+  }
+
+  /** What should sound: the preset, or the piano's own sound while it is transposed. */
+  private get up(): Preset | null {
+    if (this.selected) return this.current;
+    const { globals, rig } = this.app;
+    if (!rig.player.playing && globals.sharedTranspose === 0) return null;
+    const values = { ...this.panel, ambience: globals.value('ambience'), brilliance: globals.value('brilliance') };
+    return { ...createPreset("The piano's own sound", values), id: PIANO };
+  }
+
+  /** The keys play through the app, or should. */
+  get throughApp(): boolean {
+    const { up } = this;
+    return up !== null && this.outgoing(up).expanded !== null;
   }
 
   /** Bring the piano up to date after an edit. False when this preset is not the one on the piano. */
   refresh(): boolean {
-    const { current } = this;
+    const { up } = this;
     const { recaller, session, player } = this.app.rig;
     const { last } = recaller;
-    if (!current || !this.selected || last?.presetId !== current.id || session.snapshot.status !== 'ready') return false;
-    const hidden = current.expanded !== null;
+    if (!up || session.snapshot.status !== 'ready') return false;
+    if (last?.presetId !== up.id) {
+      if (this.selected || !this.throughApp || !this.on) return false;
+      this.apply();
+      return true;
+    }
+    const hidden = this.throughApp;
     if (last.expanded !== hidden) {
       this.apply(); // from the piano's own sounds to hidden ones, or back
       return true;
     }
     // The player took the keys back. An edit must not grab them again.
-    if (hidden && !player.playing && last.status !== 'sending') return false;
-    recaller.refresh(this.outgoing(current));
+    if (hidden && !player.playing && last.status !== 'sending') {
+      if (up.expanded) return false;
+      this.apply(); // but transposing one of the piano's own sounds asks for exactly that
+      return true;
+    }
+    recaller.refresh(this.outgoing(up));
     return true;
   }
 
@@ -292,6 +332,7 @@ export class Stage {
   /** The player took the keys back on purpose: do not grab them again. */
   letGo(): void {
     this.wantsKeys = false;
+    if (!this.selected) this.app.globals.forget();
   }
 
   /** After a lost link or a trip to another app, hidden sounds need to be started again. */
@@ -302,9 +343,11 @@ export class Stage {
 
   /** Send the current preset, now or when the piano is back. */
   apply(): void {
-    const preset = this.current;
+    const { player: { playing }, session: { state } } = this.app.rig;
+    if (!playing) this.panel = captureValues(state.values);
+    const preset = this.up;
     if (!preset) return;
-    this.wantsKeys = preset.expanded !== null;
+    this.wantsKeys = this.throughApp;
     if (this.wantsKeys && this.app.hidden) return; // resume() sends it
     this.pending = this.app.rig.session.snapshot.status !== 'ready';
     this.changes.emit();
@@ -315,7 +358,7 @@ export class Stage {
     void this.app.recall(preset).finally(stop).then(() => {
       // The link broke while sending, so some settings may be missing even if it is back by now.
       const { last } = recaller;
-      if (!dropped || !this.on || this.current?.id !== preset.id) return;
+      if (!dropped || !this.on || this.up?.id !== preset.id) return;
       if (last?.presetId === preset.id && last.status !== 'verified' && last.status !== 'sending') this.apply();
     });
   }
@@ -327,12 +370,15 @@ export class Stage {
     if (!preset || session.snapshot.status !== 'ready') return { kind: 'offline', willSend: this.pending };
     const last = recaller.last?.presetId === preset.id ? recaller.last : null;
     if (last?.status === 'sending') return { kind: 'sending' };
-    const wanted = valuesToSend(this.outgoing(preset));
+    // How it went out, which for one of the piano's own sounds depends on the transpose.
+    const out = this.outgoing(preset);
+    const hidden = last ? last.expanded : out.expanded !== null && preset.expanded !== null;
+    const wanted = valuesToSend(hidden ? { ...out, twin: false } : this.asPanel(preset));
     const live = session.state.values;
     const fields = PRESET_FIELDS.filter((f) => wanted[f] !== undefined && !sameValue(live[f], wanted[f]));
     if (last?.status === 'failed') return { kind: 'failed' };
-    if (preset.expanded && recaller.playingId !== preset.id) return { kind: 'released' };
-    if (!preset.expanded && player.playing) return { kind: 'failed' };
+    if (hidden && recaller.playingId !== preset.id) return { kind: 'released' };
+    if (!hidden && player.playing) return { kind: 'failed' };
     if (last?.status === 'partial' && fields.length > 0) return { kind: 'partial', fields };
     return fields.length === 0 ? { kind: 'applied' } : { kind: 'differs', fields };
   }
@@ -362,7 +408,15 @@ export class Stage {
       this.changes.emit();
     });
     rig.player.onChange(() => this.changes.emit());
-    rig.session.state.onChange(() => this.changes.emit());
+    rig.session.state.onChange(() => {
+      const { tone } = rig.session.state.values;
+      // Another sound was chosen on the piano while the app plays its sound for it.
+      if (this.app.rig === rig && !this.selected && rig.player.playing && rig.recaller.last?.presetId === PIANO && tone && !sameValue(tone, this.panel.tone)) {
+        this.panel = { ...this.panel, tone };
+        this.refresh();
+      }
+      this.changes.emit();
+    });
     rig.recaller.onChange(() => this.changes.emit());
   }
 

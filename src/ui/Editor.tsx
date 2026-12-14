@@ -100,7 +100,7 @@ export function Editor({ app, id, close, home, setNotice }: {
       <div class="editor-state">
         <div>
           <p class="summary">{summarize(preset)}</p>
-          {status && <SoundState status={status} hidden={expanded !== null} />}
+          {status && <SoundState status={status} hidden={stage.throughApp} />}
         </div>
         {status?.kind !== 'applied' && status?.kind !== 'sending' && (
           <button type="button" class="small" disabled={!ready || silent} onClick={() => stage.play(id)}>Hear it</button>

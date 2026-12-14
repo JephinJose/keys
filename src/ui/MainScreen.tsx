@@ -7,7 +7,7 @@ import { Connection } from './Connection';
 import { useChanges, useJob } from './hooks';
 import { KeyboardStrip, splitShare } from './KeyboardStrip';
 import { DEFAULT_SPLIT, STATUS, handsOf, splitOf } from './labels';
-import { linkType } from './link';
+import { linkType } from '../link';
 import { starters } from './NewPreset';
 import { NoticeBar } from './NoticeBar';
 import { Pads } from './Pads';
@@ -83,7 +83,7 @@ function Display({ app, edit, setNotice, goConnect }: {
       <div class="words">
         <h1>{preset ? preset.name || 'Untitled' : ready ? "The piano's own sound" : 'Not connected'}</h1>
         {preset && (ready || (status.kind === 'offline' && status.willSend)) && (
-          <SoundState status={status} hidden={ready && preset.expanded !== null} />
+          <SoundState status={status} hidden={ready && stage.throughApp} />
         )}
       </div>
       <div class="actions">

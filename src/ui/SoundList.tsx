@@ -4,7 +4,7 @@ import { findSound, searchSounds, soundKey } from '../presets/expanded';
 import { ALL_TONES, toneName, type Tone } from '../protocol/tones';
 import { useChanges } from './hooks';
 import { UsbIcon } from './icons';
-import { hiddenReady, linkType } from './link';
+import { hiddenReady, linkType } from '../link';
 
 /** One of the FP-30's own sounds, or the key of a hidden one. */
 export type SoundChoice = { tone: Tone } | { sound: string };

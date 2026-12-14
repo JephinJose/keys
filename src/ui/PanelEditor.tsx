@@ -10,7 +10,7 @@ import { UsbIcon } from './icons';
 import { KeyboardStrip } from './KeyboardStrip';
 import { DEFAULT_SPLIT, FIELD_NAMES, formatValue } from './labels';
 import { LayoutPicker, type Layout } from './LayoutPicker';
-import { hiddenReady } from './link';
+import { hiddenReady } from '../link';
 import { PianoIdeas } from './PlayControls';
 import type { SoundChoice } from './SoundList';
 import { SoundPicker } from './SoundPicker';

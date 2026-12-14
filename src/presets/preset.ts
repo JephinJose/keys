@@ -29,6 +29,12 @@ export interface Preset {
   lastUsedAt: number | null;
 }
 
+/** A preset on its way to the piano. */
+export interface Outgoing extends Preset {
+  /** One of the piano's own sounds, played by its hidden twin. The panel is set as well, for when the keys go back. */
+  twin?: boolean;
+}
+
 export const MODE = { single: 0, split: 1, dual: 2, twin: 3 } as const;
 
 /** Fields that only matter in one keyboard mode. */
@@ -43,9 +49,11 @@ export const isRelevant = (field: PresetField, mode: number | undefined): boolea
   mode === undefined || ONLY_IN[field] === undefined || ONLY_IN[field] === mode;
 
 /** What a recall sends: settings for other keyboard modes are kept in the preset but not sent. */
-export function valuesToSend({ values, expanded }: Pick<Preset, 'values' | 'expanded'>): PresetValues {
+export function valuesToSend({ values, expanded, twin }: Pick<Outgoing, 'values' | 'expanded' | 'twin'>): PresetValues {
   // The app does the splitting and transposing, so the piano must send plain notes on one channel.
-  if (expanded) return { keyboardMode: MODE.single, transpose: 0 };
+  const plain = { keyboardMode: MODE.single, transpose: 0 };
+  if (twin) return { ...pickFields(values, (f) => isRelevant(f, MODE.single)), ...plain };
+  if (expanded) return plain;
   return pickFields(values, (f) => isRelevant(f, values.keyboardMode));
 }
 

@@ -8,7 +8,7 @@ import { PARAMS } from '../protocol/params';
 import { useChanges } from './hooks';
 import { UsbIcon } from './icons';
 import { formatValue, signed } from './labels';
-import { hiddenReady } from './link';
+import { hiddenReady } from '../link';
 import { RotaryButton } from './stage/RotaryButton';
 
 /** Minus, a value, plus. Big enough to hit without looking for long. */
@@ -41,9 +41,11 @@ export function TransposeDial({ app }: { app: KeysApp }) {
   useChanges(globals.onChange, app.stage.onChange, rig.session.onChange);
   const { transpose } = globals;
   const { min, max } = PARAMS.transpose;
+  // The piano's own sounds are moved by the app, which takes a cable. At 0 nothing is needed.
+  const needsCable = rig.session.snapshot.status === 'ready' && !hiddenReady(app);
   return (
     <Dial label="Transpose" value={signed(transpose)} disabled={rig.session.snapshot.status !== 'ready'}
-      note={globals.ownTranspose && <em> this preset</em>}
+      note={globals.ownTranspose ? <em> this preset</em> : needsCable && <UsbIcon />}
       down={transpose > min ? () => globals.setTranspose(transpose - 1) : undefined}
       up={transpose < max ? () => globals.setTranspose(transpose + 1) : undefined}
       reset={() => globals.setTranspose(0)} />

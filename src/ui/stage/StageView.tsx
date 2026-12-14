@@ -7,7 +7,7 @@ import { MAX_FAVORITES } from '../../store/library';
 import { Connection } from '../Connection';
 import { useChanges } from '../hooks';
 import { summarize } from '../labels';
-import { linkType } from '../link';
+import { linkType } from '../../link';
 import { Keybed } from '../MainScreen';
 import { Pads } from '../Pads';
 import { EffectKeys, TransposeDial, VolumeSlider } from '../PlayControls';
@@ -52,7 +52,7 @@ export function StageView({ app, awake, editPreset }: {
     <div class="stage-song">
       <h1 class={preset.name.length > 18 ? 'long' : preset.name.length <= 9 ? 'short' : ''}>{preset.name || 'Untitled'}</h1>
       <p class="summary">{summarize(preset)}</p>
-      <SoundState status={status} hidden={current?.expanded != null} />
+      <SoundState status={status} hidden={stage.throughApp} />
       {needsApply && <button type="button" class="apply" onClick={() => stage.apply()}>Send again</button>}
       {(preset.songKey || preset.notes) && (
         <p class="stage-notes">{preset.songKey && <strong>{preset.songKey}</strong>} {preset.notes}</p>

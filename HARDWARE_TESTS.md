@@ -36,6 +36,8 @@ If the piano ever stays silent, switch it off and on again.
 
 2026-12-14, Chrome on a Mac over USB, version 5df3a0f: connected as "Roland Digital Piano", exact FP-30 identity, SysEx on,
 round trip 1.8 ms median and 4.1 ms worst, every send gap 18 of 18, Local Control works, GS sounds work.
+Version f41d3ae: transpose from the app moves the hidden sounds, but the FP-30 does not move its own. Since then, Keys plays the
+hidden twin of a built-in sound while transpose is not 0 (N5 and N8).
 Still open: the live state table, and everything on iPhone and iPad.
 
 ## Before you start
@@ -188,14 +190,15 @@ then Add to report. Useful ones: metronome volume, metronome tone, and headphone
 | N2 | Connect over Bluetooth and open New | Sounds with the USB sign are grey | n/a | n/a | [ ] |
 | N3 | Play with transpose at 0, on a normal and on a hidden preset | Exactly the keys you press light up | [ ] | [ ] | [ ] |
 | N4 | The same with transpose at +3 | The same keys light up. Write down if they are 3 keys off | [ ] | [ ] | [ ] |
-| N5 | Set transpose to +2 in Keys, then tap several normal and hidden presets | All sound 2 higher, and it stays at +2 | [ ] | [ ] | [ ] |
+| N5 | Set transpose to +2 in Keys, then tap several normal and hidden presets | All sound 2 higher, and it stays at +2. Normal ones need the cable | [ ] | [ ] | [ ] |
 | N6 | Set transpose back to 0 on the piano itself, wait a few seconds | Keys shows 0 too | [ ] | [ ] | [ ] |
 | N7 | Switch the piano off and on with transpose at +2 and a preset chosen | It comes back at +2 | [ ] | [ ] | [ ] |
-| N8 | Move the volume slider on a normal preset, then on a hidden one | **Write down if hidden sounds follow it** | [ ] | [ ] | [ ] |
-| N9 | Tap Rotary on a built-in organ, then Off | It changes to the closest hidden organ and back. Write down how close they sound | [ ] | [ ] | [ ] |
-| N10 | On a piano, tap Brilliance + past the end and try each suggestion, then the same with − | Each is brighter (or mellower) than the one before. Write down any in the wrong place | [ ] | [ ] | [ ] |
-| N11 | On a hidden sound: brightness, then Low, Middle and High all the way both ways | Each is audible. Write down which sounds ignore brightness | [ ] | [ ] | [ ] |
-| N12 | Attack and Release on strings, Reverb length on a piano | Each is audible | [ ] | [ ] | [ ] |
-| N13 | Temperament: Meantone in C, play C major, then F♯ major | C is sweet, F♯ is sour | [ ] | [ ] | [ ] |
-| N14 | After N11 to N13, tap a normal preset | No trace of the equalizer or the temperament | [ ] | [ ] | [ ] |
-| N15 | Edit a piano, choose "Split, two on the right", play both hands | Two sounds on the right, another on the left | [ ] | [ ] | [ ] |
+| N8 | On Grand Piano 1, go from transpose 0 to +1 and back to 0 | Right key each time. Write down how different +1 sounds, and any gap | [ ] | [ ] | [ ] |
+| N9 | Move the volume slider on a normal preset, then on a hidden one | **Write down if hidden sounds follow it** | [ ] | [ ] | [ ] |
+| N10 | Tap Rotary on a built-in organ, then Off | It changes to the closest hidden organ and back. Write down how close they sound | [ ] | [ ] | [ ] |
+| N11 | On a piano, tap Brilliance + past the end and try each suggestion, then the same with − | Each is brighter (or mellower) than the one before. Write down any in the wrong place | [ ] | [ ] | [ ] |
+| N12 | On a hidden sound: brightness, then Low, Middle and High all the way both ways | Each is audible. Write down which sounds ignore brightness | [ ] | [ ] | [ ] |
+| N13 | Attack and Release on strings, Reverb length on a piano | Each is audible | [ ] | [ ] | [ ] |
+| N14 | Temperament: Meantone in C, play C major, then F♯ major | C is sweet, F♯ is sour | [ ] | [ ] | [ ] |
+| N15 | After N11 to N13, tap a normal preset | No trace of the equalizer or the temperament | [ ] | [ ] | [ ] |
+| N16 | Edit a piano, choose "Split, two on the right", play both hands | Two sounds on the right, another on the left | [ ] | [ ] | [ ] |

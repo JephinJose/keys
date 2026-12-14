@@ -37,19 +37,28 @@ const start = async (...songs: [name: string, values: PresetValues, expanded?: E
   const connect = async () => { void app.connect('demo'); await tick(1500); };
   const play = async (i: number) => { app.stage.play(presets[i].id); await tick(700); };
   const notes = () => [...piano.gsNotes].map((k) => Number(k.split(':')[1])).sort((a, b) => a - b);
-  return { app, stage: app.stage, globals: app.globals, library, presets, link, piano, connect, play, notes };
+  /** Which note sounds for a key. Asked of an FP-30 that ignores a transpose from an app, as the real one does. */
+  const pitch = async (key: number) => {
+    piano.keyDown(key);
+    await tick(20);
+    const sounding = piano.localControl ? [key] : notes();
+    piano.keyUp(key);
+    await tick(20);
+    return sounding[0];
+  };
+  return { app, stage: app.stage, globals: app.globals, library, presets, link, piano, connect, play, notes, pitch };
 };
 const TONE = { tone: { category: 0, index: 1 } };
 
 describe('transpose belongs to the keyboard', () => {
   it('starts with what the piano has, and stays when presets change', async () => {
-    const { globals, piano, connect, play, stage } = await start(['A', TONE], ['B', { ambience: 1 }]);
+    const { globals, piano, connect, play, stage, pitch } = await start(['A', TONE], ['B', { ambience: 1 }]);
     piano.panelSet('transpose', 2);
     await connect();
     expect(globals.transpose).toBe(2);
     await play(0);
     await play(1);
-    expect([piano.get('transpose'), stage.soundStatus().kind]).toEqual([2, 'applied']);
+    expect([await pitch(60), stage.soundStatus().kind]).toEqual([62, 'applied']);
   });
 
   it('follows the buttons of the piano, also the reset to 0 it does not announce', async () => {
@@ -65,32 +74,104 @@ describe('transpose belongs to the keyboard', () => {
   });
 
   it('a preset can have its own, and the shared one comes back afterwards', async () => {
-    const { globals, piano, connect, play } = await start(['A', TONE], ['Own', { ...TONE, transpose: 4 }]);
+    const { globals, connect, play, pitch } = await start(['A', TONE], ['Own', { ...TONE, transpose: 4 }]);
     await connect();
     globals.setTranspose(1);
     await tick(1000);
-    expect(piano.get('transpose')).toBe(1);
+    expect(await pitch(60)).toBe(61);
     await play(1);
-    expect([piano.get('transpose'), globals.transpose, globals.ownTranspose]).toEqual([4, 4, true]);
+    expect([await pitch(60), globals.transpose, globals.ownTranspose]).toEqual([64, 4, true]);
     globals.setTranspose(5);
     await tick(700);
-    expect([piano.get('transpose'), globals.sharedTranspose]).toEqual([5, 1]);
+    expect([await pitch(60), globals.sharedTranspose]).toEqual([65, 1]);
     await play(0);
-    expect([piano.get('transpose'), globals.transpose]).toEqual([1, 1]);
+    expect([await pitch(60), globals.transpose]).toEqual([61, 1]);
   });
 
   it('quick taps end on the last value', async () => {
-    const { globals, piano, connect, play, stage } = await start(['A', TONE]);
+    const { globals, connect, play, stage, pitch } = await start(['A', TONE]);
     await connect();
     for (const prepare of [async () => {}, () => play(0)]) {
       await prepare();
       for (const v of [1, 2, 3, 2, -1]) { globals.setTranspose(v); await tick(15); }
       await tick(1500);
-      expect([piano.get('transpose'), globals.transpose]).toEqual([-1, -1]);
+      expect([await pitch(60), globals.transpose]).toEqual([59, -1]);
     }
     expect(stage.soundStatus().kind).toBe('applied');
     globals.setTranspose(99);
     expect(globals.transpose).toBe(5);
+  });
+
+  it('works for the sounds of a piano that ignores the command', async () => {
+    const { app, globals, piano, connect, play, pitch, stage } = await start(['A', { ...TONE, ambience: 3 }]);
+    piano.stuck.add('transpose');
+    await connect();
+    await play(0);
+    expect([piano.localControl, await pitch(60)]).toEqual([true, 60]);
+    globals.setTranspose(3);
+    await tick(1000);
+    expect([await pitch(60), stage.soundStatus().kind]).toEqual([63, 'applied']);
+    // The twin of the sound, with the tone controls still working on it.
+    expect(app.rig.player.playing).toBe(true);
+    stage.tweak({ values: { brilliance: 1 } });
+    await tick(500);
+    expect([await pitch(60), stage.soundStatus().kind]).toEqual([63, 'applied']);
+    for (const masterVolume of [40, 70, 40]) { stage.tweak({ values: { masterVolume } }); await tick(5); }
+    await tick(500);
+    expect(piano.get('masterVolume')).toBe(40);
+    // At 0 the piano plays itself again, with everything set.
+    globals.setTranspose(0);
+    await tick(1000);
+    expect([piano.localControl, piano.get('tone'), piano.get('brilliance'), piano.get('ambience'), stage.soundStatus().kind])
+      .toEqual([true, TONE.tone, 1, 3, 'applied']);
+    expect(await pitch(60)).toBe(60);
+  });
+
+  it('stays after a visit to a screen where nothing is played', async () => {
+    const { globals, piano, connect, play, pitch, stage } = await start(['A', TONE]);
+    piano.stuck.add('transpose');
+    await connect();
+    await play(0);
+    globals.setTranspose(2);
+    await tick(1000);
+    stage.setPlayable(false);
+    await tick(8000);
+    expect(piano.localControl).toBe(true);
+    stage.setPlayable(true);
+    await tick(1000);
+    expect([globals.transpose, await pitch(60)]).toEqual([2, 62]);
+  });
+
+  it("moves the piano's own sound when no preset was chosen, and puts it back", async () => {
+    const { app, globals, piano, connect, pitch } = await start(['A', TONE]);
+    piano.stuck.add('transpose');
+    piano.panelSet('keyboardMode', 2);
+    await connect();
+    globals.setTranspose(2);
+    await tick(1500);
+    piano.keyDown(60);
+    await tick(20);
+    expect(piano.gsNotes.size).toBe(2); // both sounds of Dual
+    piano.keyUp(60);
+    await tick(20);
+    expect(await pitch(60)).toBe(62);
+    globals.setTranspose(0);
+    await tick(1500);
+    expect([piano.localControl, piano.get('keyboardMode')]).toEqual([true, 2]);
+    globals.setTranspose(2);
+    await tick(1500);
+    app.panic();
+    await tick(6000);
+    expect([piano.localControl, globals.transpose]).toEqual([true, 0]);
+  });
+
+  it('a split keeps both sides', async () => {
+    const { globals, connect, play, pitch } = await start(['S', { ...TONE, keyboardMode: 1, splitPoint: 54, splitLeftTone: { category: 2, index: 18 } }]);
+    await connect();
+    globals.setTranspose(2);
+    await tick(800);
+    await play(0);
+    expect([await pitch(40), await pitch(60)]).toEqual([42, 62]);
   });
 
   it('hidden sounds are moved by the app, and a held note still ends', async () => {

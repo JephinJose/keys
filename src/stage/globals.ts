@@ -20,6 +20,8 @@ export class Globals {
   private shared = 0;
   /** The piano has told us its transpose since the app started. */
   private known = false;
+  /** What the piano last said. Only a change is news: it may not do what we asked. */
+  private reported: number | undefined;
   /** Values on their way to the piano, shown until it has answered. */
   private readonly wanted = new Map<Global, number>();
   private readonly sending = new Set<Global>();
@@ -71,6 +73,13 @@ export class Globals {
   set(name: 'masterVolume' | 'brilliance' | 'ambience', value: number): void {
     const { min, max } = PARAMS[name];
     this.write(name, Math.max(min, Math.min(max, value)));
+    if (name !== 'masterVolume' && !this.app.stage.selected && this.app.rig.player.playing) this.app.stage.refresh();
+  }
+
+  /** The player took the keys back, and the piano has no transpose of its own to offer. */
+  forget(): void {
+    this.shared = 0;
+    this.changes.emit();
   }
 
   private write(name: Global, value: number): void {
@@ -119,16 +128,22 @@ export class Globals {
       if (s.status !== 'ready') return this.settle();
       // The piano decides, unless a song is up: then switching it off and on must not change the key.
       const { transpose } = session.state.values;
-      if (!this.known || !this.app.stage.selected) this.hear(transpose);
-      else if (!this.ownTranspose && !this.app.stage.current?.expanded && transpose !== this.shared) this.write('transposeWrite', this.shared);
+      this.reported = transpose;
+      if (!this.known) this.hear(transpose);
+      else if (this.app.stage.throughApp) return; // the stage sends it again
+      else if (!this.app.stage.selected) this.hear(transpose);
+      else if (!this.ownTranspose && transpose !== this.shared) this.write('transposeWrite', this.shared);
     });
     session.onMessage((bytes) => {
       if (this.app.rig !== rig || bytes[0] !== 0xf0) return;
       const msg = parseRoland(bytes);
       if (msg?.type !== 'dt1' || msg.address !== PARAMS.transpose.address || msg.data.length !== 1) return;
+      const value = decodeParam('transpose', msg.data);
+      const news = value !== this.reported;
+      this.reported = value;
       // Hidden sounds need the piano itself at 0, and a recall is about to set it.
       if (player.playing || recaller.last?.status === 'sending' || this.ownTranspose || this.wanted.has('transposeWrite')) return;
-      this.hear(decodeParam('transpose', msg.data));
+      if (news) this.hear(value);
     });
     player.onChange(() => {
       const stopped = playing && !player.playing;

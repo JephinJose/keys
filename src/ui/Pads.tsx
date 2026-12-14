@@ -4,7 +4,7 @@ import { FAMILIES, FAMILY_NAMES, familyOf, type Family } from '../presets/family
 import type { StageEntry } from '../stage/stage';
 import { UsbIcon } from './icons';
 import { summarize } from './labels';
-import { hiddenReady } from './link';
+import { hiddenReady } from '../link';
 
 /** One preset. Lit only when the piano really has it. */
 export function Pad({ entry, app, onPlay }: { entry: StageEntry; app: KeysApp; onPlay?: () => void }) {
