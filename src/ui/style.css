@@ -649,3 +649,7 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
   .chord output { font-size: 17px; line-height: 1; }
   .chord .key { padding: 1px 0 2px; font-size: 11px; color: var(--muted); } .chord .key small { display: inline; font-size: 9px; }
 }
+/* An instrument, not a document: holding never selects text or opens the callout. Only fields can be edited. */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+img, svg { -webkit-user-drag: none; }
