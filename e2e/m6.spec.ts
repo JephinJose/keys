@@ -250,3 +250,16 @@ test('a bank: name it, fill six slots, take one out, play from it', async ({ pag
   await expect(button(page, 'All')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.bank-slots')).toHaveCount(0);
 });
+
+test('after 30 s without playing the screen goes black, and a touch only wakes it', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/');
+  await toMain(page);
+  await page.clock.fastForward(20_000);
+  await expect(page.locator('.sleep')).toHaveCount(0);
+  await page.clock.fastForward(12_000);
+  await expect(page.locator('.sleep')).toBeVisible();
+  await page.mouse.click(400, 200);
+  await expect(page.locator('.sleep')).toHaveCount(0);
+  await expect(page.locator('.home')).toBeVisible();
+});

@@ -14,6 +14,7 @@ import { PresetsScreen } from './PresetsScreen';
 import type { Family } from '../presets/family';
 import { Settings } from './Settings';
 import { EmergencyStage, StageView } from './stage/StageView';
+import { Sleep } from './Sleep';
 
 type Screen =
   | { name: 'main' | 'connect' | 'presets' | 'settings' | 'lab' }
@@ -71,6 +72,7 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
         </ErrorBoundary>
         {/* Outside the boundary: whatever happens to Stage, there is a way out. */}
         <NavBar place="stage" stage={() => {}} go={leave} />
+        <Sleep app={app} awake={awake} />
       </>
     );
   }
@@ -132,6 +134,7 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
           if (screen.name === 'connect') app.settings.set({ introSeen: true });
           go({ name: place });
         }} />
+      <Sleep app={app} awake={awake} />
     </>
   );
 }

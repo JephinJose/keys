@@ -27,10 +27,7 @@ export function StageView({ app, awake, editPreset }: {
   const [tab, setTab] = useState<Tab>(stage.selected ? 'song' : 'list');
   const [panicked, setPanicked] = useState<string | null>(null);
 
-  useEffect(() => {
-    awake.start();
-    return () => awake.stop();
-  }, [awake]);
+  useEffect(() => awake.start(), [awake]);
   useEffect(() => {
     if (!panicked) return;
     const timer = setTimeout(() => setPanicked(null), 2500);

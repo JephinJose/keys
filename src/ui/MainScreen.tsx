@@ -1,3 +1,4 @@
+import { CC } from '../protocol/channel';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { KeyGuess, chordName } from './chord';
 import type { KeysApp } from '../app';
@@ -46,8 +47,21 @@ export function Keybed({ app, chord = false }: { app: KeysApp; chord?: boolean }
         </div>
       )}
       <KeyboardStrip split={split} keys={keys} />
+      <PedalLights app={app} />
       </div>
       {chord && <Chord app={app} />}
+    </div>
+  );
+}
+
+/** Like the lights on a dashboard: a pedal shows only while it is down. */
+function PedalLights({ app }: { app: KeysApp }) {
+  const { keys } = app.rig;
+  useChanges(keys.onChange);
+  const pedals = ([[CC.soft, 'Soft'], [CC.sostenuto, 'Sost'], [CC.sustain, 'Damper']] as const).filter(([cc]) => keys.pedalDown(cc));
+  return (
+    <div class="pedals" role="status" aria-label="Pedals">
+      {pedals.map(([cc, name]) => <span key={cc}>{name}</span>)}
     </div>
   );
 }

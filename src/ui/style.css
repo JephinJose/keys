@@ -637,3 +637,10 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 @media (orientation: landscape) and (max-height: 500px) {
   .chord { width: 112px; gap: 6px; } .chord .key { min-height: 0; font-size: 13px; color: var(--muted); } .chord .key small { display: none; }
 }
+/* Asleep: pure black, which an OLED shows by switching its pixels off. */
+.sleep { position: fixed; inset: 0; z-index: 100; background: #000; cursor: none; }
+/* Pedal lights sit on the lowest keys, which are rarely played. */
+.keymain { position: relative; }
+.pedals { position: absolute; left: 4px; bottom: 4px; display: flex; gap: 4px; pointer-events: none; }
+.pedals span { padding: 2px 8px; border-radius: 8px; background: var(--right); color: #000; font: 700 12px var(--panel-text); text-transform: uppercase; letter-spacing: 0.05em; box-shadow: 0 0 0 2px #000; }
+@media (orientation: landscape) and (max-height: 500px) { .pedals { bottom: 2px; left: 2px; } .pedals span { padding: 0 5px; font-size: 10px; } }

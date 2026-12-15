@@ -24,6 +24,10 @@ export class KeyTracker {
     });
   }
 
+  pedalDown(cc: number): boolean {
+    return (this.pedals.get(cc) ?? 0) >= PEDAL_DOWN;
+  }
+
   get handsUp(): boolean {
     return this.held.size === 0 && (this.pedals.get(CC.sustain) ?? 0) < PEDAL_DOWN && (this.pedals.get(CC.sostenuto) ?? 0) < PEDAL_DOWN;
   }
@@ -55,8 +59,11 @@ export class KeyTracker {
     const kind = msg[0] & 0xf0;
     if (kind === 0x90 && msg[2] > 0) this.held.add(msg[1]);
     else if (kind === 0x80 || kind === 0x90) this.held.delete(msg[1]);
-    else if (kind === 0xb0) this.pedals.set(msg[1], msg[2]);
-    else return;
+    else if (kind === 0xb0) {
+      const was = this.pedalDown(msg[1]);
+      this.pedals.set(msg[1], msg[2]);
+      if (was !== this.pedalDown(msg[1])) this.changes.emit();
+    } else return;
     if (this.handsUp) this.lifted.emit();
     if (kind !== 0xb0) this.changes.emit();
   }
