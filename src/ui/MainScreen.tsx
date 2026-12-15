@@ -11,7 +11,7 @@ const sameSound = (a: PresetValues, b: PresetValues) => a.keyboardMode === b.key
 import { exportBackup } from './Backup';
 import { useChanges, useJob } from './hooks';
 import { KeyboardStrip, splitShare } from './KeyboardStrip';
-import { DEFAULT_SPLIT, STATUS, handsOf, splitOf } from './labels';
+import { DEFAULT_SPLIT, STATUS, handsOf, otherSounds, soundLine, splitOf } from './labels';
 import { linkType } from '../link';
 import { starters } from './NewPreset';
 import { NoticeBar } from './NoticeBar';
@@ -108,6 +108,7 @@ function Display({ app, edit, setNotice }: {
   const { busy, error, run } = useJob();
   const ready = session.snapshot.status === 'ready';
   const preset = stage.selected ? stage.current : null;
+  const saved = preset && app.library.find(preset.id);
   const status = stage.soundStatus();
 
   const capture = () => run(async () => {
@@ -131,7 +132,8 @@ function Display({ app, edit, setNotice }: {
   return (
     <section class="display" aria-label="Now playing">
       <div class="words">
-        <h1>{preset ? preset.name || 'Untitled' : "The piano's own sound"}</h1>
+        {/* Other sounds than the preset's, set in Tone: their names, until saved. */}
+        <h1>{!preset ? "The piano's own sound" : saved && otherSounds(saved, preset) ? soundLine(preset) : preset.name || 'Untitled'}</h1>
       </div>
       <div class="actions">
         <MetronomeTray app={app} />
@@ -140,8 +142,8 @@ function Display({ app, edit, setNotice }: {
         {stage.tweaked && status.kind !== 'differs' && (
           <>
             <button type="button" onClick={() => stage.dropTweaks()}>Undo</button>
-            {/* The Grand Piano is fixed: a change to it is saved as a new preset, from Tone. */}
-            {preset!.id !== GRAND.id && <button type="button" class="keep" onClick={() => setNotice({ text: `Saved in ${preset!.name}.`, undo: stage.keep() })}>Save</button>}
+            {/* Other sounds, or the fixed Grand Piano: saved from Tone, as new or over a preset of your choice. */}
+            {preset!.id !== GRAND.id && !(saved && otherSounds(saved, preset!)) && <button type="button" class="keep" onClick={() => setNotice({ text: `Saved in ${preset!.name}.`, undo: stage.keep() })}>Save</button>}
           </>
         )}
         {!preset && ready && !guard.active && <button type="button" disabled={busy} onClick={capture}>Save as preset</button>}

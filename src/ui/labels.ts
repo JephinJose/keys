@@ -100,3 +100,13 @@ export function summarize(preset: Pick<Preset, 'values' | 'expanded'>): string {
   if (v.metronomeTempo !== undefined) parts.push(`tempo ${v.metronomeTempo}`);
   return parts.join(', ') || (Object.keys(v).length ? 'Small changes only' : 'Changes nothing yet');
 }
+
+/** The sounds, main first, joined: "Grand Piano 2 + Strings". */
+export function soundLine(preset: Pick<Preset, 'values' | 'expanded'>): string {
+  const { left, right } = handsOf(preset);
+  return [...right, ...(left ?? [])].join(' + ');
+}
+
+/** Other sounds than the saved preset has: it is no longer that preset that plays. */
+export const otherSounds = (saved: Pick<Preset, 'values' | 'expanded'>, now: Pick<Preset, 'values' | 'expanded'>): boolean =>
+  JSON.stringify(handsOf(saved)) !== JSON.stringify(handsOf(now));

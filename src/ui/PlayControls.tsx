@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
-import { brighten, pianoIdeas, toHidden, withPiano, type PianoIdea } from '../presets/convert';
+import { brighten, pianoIdeas, withPiano, type PianoIdea } from '../presets/convert';
 import { EFFECTS, EFFECT_NAMES, MAX_SHAPE, type EffectName, type ExpandedSetup } from '../presets/expanded';
 import type { Preset } from '../presets/preset';
 import { PARAMS } from '../protocol/params';
@@ -10,7 +10,7 @@ import { UsbIcon } from './icons';
 import { formatValue, signed } from './labels';
 import { hiddenReady } from '../link';
 import { RotaryButton } from './stage/RotaryButton';
-import { familyOfSound, familyOfTone } from '../presets/family';
+import { familyOfSound } from '../presets/family';
 import { zonesOf } from '../presets/expanded';
 
 /** Minus, a value, plus. Big enough to hit without looking for long. */
@@ -189,22 +189,16 @@ export function EffectKeys({ app }: { app: KeysApp }) {
   const { stage, settings, rig } = app;
   useChanges(stage.onChange, settings.onChange, rig.session.onChange);
   const preset = stage.selected ? stage.current : null;
-  if (!preset || (!preset.expanded && !preset.values.tone)) return null;
-  const { expanded } = preset;
+  // Only the hidden sounds take an effect: the piano's own would have to become another sound for it.
+  const expanded = preset?.expanded;
+  if (!expanded) return null;
   // Rotary and the rest belong to organs: a plain piano shows none of it.
-  const organ = expanded
-    ? zonesOf(expanded).some((z) => z.layers.some((l) => familyOfSound(l.sound) === 'organ'))
-    : [preset.values.tone, preset.values.dualTone2, preset.values.splitLeftTone].some((t) => t && familyOfTone(t) === 'organ');
-  if (!organ) return null;
+  if (!zonesOf(expanded).some((z) => z.layers.some((l) => familyOfSound(l.sound) === 'organ'))) return null;
   const now = expanded?.effect?.type ?? null;
   const usb = hiddenReady(app);
   const choose = (type: EffectName | null) => {
     if (type === now) return;
-    const saved = app.library.find(preset.id);
-    // Off brings the piano's own sound back, if that is what the preset has.
-    if (type === null && saved && !saved.expanded) return stage.tweak({ expanded: null });
-    const setup = expanded ?? toHidden(preset.values);
-    stage.tweak({ expanded: { ...setup, effect: type && { type, speed: EFFECTS[type].speeds[0] } } });
+    stage.tweak({ expanded: { ...expanded, effect: type && { type, speed: EFFECTS[type].speeds[0] } } });
   };
   return (
     <div class="effects" role="group" aria-label="Effects">
@@ -213,7 +207,7 @@ export function EffectKeys({ app }: { app: KeysApp }) {
         <button type="button" aria-label="No effect" aria-pressed={now === null} onClick={() => choose(null)}>Off</button>
         {EFFECT_NAMES.map((type) => (
           <button type="button" key={type} aria-pressed={now === type} disabled={!usb} onClick={() => choose(type)}>
-            {SHORT[type]}{!expanded && <UsbIcon />}
+            {SHORT[type]}
           </button>
         ))}
       </div>

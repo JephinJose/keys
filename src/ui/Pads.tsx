@@ -5,7 +5,7 @@ import type { KeysApp } from '../app';
 import { FAMILIES, FAMILY_NAMES, familyOf, type Family } from '../presets/family';
 import type { StageEntry } from '../stage/stage';
 import { UsbIcon } from './icons';
-import { summarize } from './labels';
+import { otherSounds, summarize } from './labels';
 import { hiddenReady } from '../link';
 import { useHold } from './hooks';
 import { BankBar, BankSlots } from './Banks';
@@ -15,7 +15,9 @@ export function Pad({ entry, app, onPlay, onHold }: { entry: StageEntry; app: Ke
   const hold = useHold(600, onHold);
   const { stage } = app;
   const { preset } = entry;
-  const chosen = stage.selected && (stage.isGuest ? stage.current?.id === preset.id : stage.entries[stage.index]?.id === entry.id);
+  // Lit only while it plays its own sounds: other ones set in Tone are not this preset.
+  const chosen = stage.selected && (stage.isGuest ? stage.current?.id === preset.id : stage.entries[stage.index]?.id === entry.id)
+    && !(stage.current && otherSounds(preset, stage.current));
   const status = chosen ? stage.soundStatus().kind : null;
   const light = status === 'applied' ? 'on' : chosen ? 'waiting' : 'off';
   const summary = summarize(preset);

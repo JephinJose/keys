@@ -71,22 +71,29 @@ test('volume and transpose are on the playing screens', async ({ page }) => {
 
 test('effects at a tap, then kept or dropped', async ({ page }, info) => {
   await starters(page);
+  // The piano's own organ takes no effect: it would have to become another sound.
   await pad(page, 'Jazz Organ 1').click();
-  await lit(page, 'Jazz Organ 1');
+  await expect(page.getByRole('group', { name: 'Effects' })).toBeHidden();
+  await newSound(page, 'Full Stops', true);
+  await toMain(page);
+  await pad(page, 'Full Stops').click();
+  await lit(page, 'Full Stops');
   const effects = page.getByRole('group', { name: 'Effects' });
-  await effects.getByRole('button', { name: 'Rotary', exact: true }).click();
-  await expect(page.getByText('✓ Playing')).toBeVisible();
+  // A hidden organ starts with the rotary speaker: its speed is a tap away.
+  await expect(effects.getByRole('button', { name: 'Rotary', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await button(page, 'Rotary: slow').click();
   await expect(button(page, 'Rotary: fast')).toBeVisible();
+  await effects.getByRole('button', { name: 'Tremolo', exact: true }).click();
+  await expect(page.getByText('✓ Playing')).toBeVisible();
   await page.screenshot({ path: info.outputPath('effects.png') });
   await noSidewaysScroll(page);
-  await button(page, 'Undo').click();
-  await expect(page.getByText('✓ On piano')).toBeVisible();
+  await page.locator('.display').getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(page.getByText('✓ Playing')).toBeVisible();
   await effects.getByRole('button', { name: 'Phaser', exact: true }).click();
-  await button(page, 'Save').click();
-  await pad(page, 'E-Piano 1').click();
-  await lit(page, 'E-Piano 1');
-  await pad(page, 'Jazz Organ 1').click();
+  await page.locator('.display').getByRole('button', { name: 'Save', exact: true }).click();
+  await page.locator('.pad.fixed').click(); // another sound, then back
+  await expect(page.locator('.pad.fixed')).toHaveAttribute('aria-pressed', 'true');
+  await pad(page, 'Full Stops').click();
   await expect(effects.getByRole('button', { name: 'Phaser', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await nav(page, 'Stage');
   await effects.getByRole('button', { name: 'No effect', exact: true }).click();

@@ -226,8 +226,9 @@ test('Tone changes what plays, not the preset, until Save', async ({ page }) => 
   await nav(page, 'Tone');
   await button(page, 'Dual').click();
   await nav(page, 'Home');
-  // Still playing what was set in Tone, with the saved preset as it was.
-  await expect(pad(page, 'E-Piano 1')).toHaveAttribute('aria-pressed', 'true');
+  // Still playing what was set in Tone, by the names of its sounds; the preset is as it was, and not lit.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^E-Piano 1 \+ /);
+  await expect(pad(page, 'E-Piano 1')).toHaveAttribute('aria-pressed', 'false');
   await expect(pad(page, 'E-Piano 1')).not.toContainText('Dual');
   await expect(button(page, 'Undo')).toBeVisible();
   // Back in Tone, it is there to carry on with.
