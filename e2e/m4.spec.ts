@@ -45,27 +45,6 @@ test('build a split with layers, hear it, and find it again after a reload', asy
   await expect(page.locator('.layer-strip').nth(2).getByRole('group', { name: 'Volume' })).toContainText('92');
 });
 
-test('on stage: switching apps gives the keys back, returning resumes', async ({ page }, info) => {
-  await startDemo(page);
-  await newHidden(page, 'Pad song');
-  await toMain(page);
-  await nav(page, 'Stage');
-  await expect(page.getByText('✓ Playing')).toBeVisible();
-  await expect(page.getByText('Keys are playing through the app.')).toBeVisible();
-  await page.screenshot({ path: info.outputPath('stage-hidden.png') });
-
-  const visibility = (state: string) => page.evaluate((s) => {
-    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => s });
-    document.dispatchEvent(new Event('visibilitychange'));
-  }, state);
-  await visibility('hidden');
-  await expect(page.getByText("Piano's own sound")).toBeVisible();
-  await expect(page.getByText('Keys are playing through the app.')).toBeHidden();
-  await visibility('visible');
-  await expect(page.getByText('✓ Playing')).toBeVisible();
-  await expect(page.getByText('Keys are playing through the app.')).toBeVisible();
-});
-
 test('leaving the playing screens gives the keys back, returning brings the sound back', async ({ page }) => {
   await startDemo(page);
   await newSound(page, 'Full Stops', true);

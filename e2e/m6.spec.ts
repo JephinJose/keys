@@ -37,9 +37,6 @@ test('the keys that are down light up, in the colour of their side', async ({ pa
   await expect(page.locator('.keyboard .right[data-down]')).toHaveCount(3);
   await expect(page.locator('.keyboard .left[data-down]')).toHaveCount(1);
   await page.screenshot({ path: info.outputPath('keys.png') });
-  await nav(page, 'Stage');
-  await expect(page.locator('.stage .keyboard [data-down]')).toHaveCount(4);
-  await page.screenshot({ path: info.outputPath('stage-keys.png') });
 });
 
 test('transpose stays when the preset changes, unless a preset has its own', async ({ page }) => {
@@ -61,7 +58,6 @@ test('volume and transpose are on the playing screens', async ({ page }) => {
   await starters(page);
   await pad(page, 'E-Piano 1').click();
   await page.getByLabel('Volume', { exact: true }).fill('35');
-  await nav(page, 'Stage');
   await expect(page.getByLabel('Volume', { exact: true })).toHaveValue('35');
   await button(page, 'Transpose up').click();
   await expect(page.getByText('✓ Playing')).toBeVisible(); // a built-in sound is moved by the app
@@ -95,7 +91,6 @@ test('effects at a tap, then kept or dropped', async ({ page }, info) => {
   await expect(page.locator('.pad.fixed')).toHaveAttribute('aria-pressed', 'true');
   await pad(page, 'Full Stops').click();
   await expect(effects.getByRole('button', { name: 'Phaser', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await nav(page, 'Stage');
   await effects.getByRole('button', { name: 'No effect', exact: true }).click();
   await expect(page.getByText('✓ Playing')).toBeVisible();
 });
@@ -155,10 +150,10 @@ test('lying down, every control fits without scrolling', async ({ page }, info) 
   expect(keys.y + keys.height).toBeLessThanOrEqual(page.viewportSize()!.height);
 });
 
-test('Home is on every screen, also on stage and while choosing a sound', async ({ page }) => {
+test('Home is on every screen, also while choosing a sound', async ({ page }) => {
   await starters(page);
   const home = page.locator('.home');
-  for (const place of ['Tone', 'Presets', 'Settings'] as const) {
+  for (const place of ['Tone', 'Presets', 'Record', 'Settings'] as const) {
     await nav(page, place);
     await nav(page, 'Home');
     await expect(home).toBeVisible();
@@ -169,41 +164,8 @@ test('Home is on every screen, also on stage and while choosing a sound', async 
   await nav(page, 'Home');
   await expect(home).toBeVisible();
 
-  for (const place of ['Home', 'Tone', 'Presets', 'Settings'] as const) {
-    await nav(page, 'Stage');
-    await expect(page.locator('.stage')).toBeVisible();
-    await nav(page, place);
-    await expect(page.locator('.stage')).toBeHidden();
-  }
-  // A reload on stage comes back to Stage, also with a way out.
-  await nav(page, 'Stage');
-  await page.reload();
-  await expect(page.locator('.stage')).toBeVisible();
   await nav(page, 'Home');
   await expect(home).toBeVisible();
-});
-
-test('favourites on the Now page: add, switch and remove at a tap', async ({ page }, info) => {
-  await starters(page);
-  await pad(page, 'E-Piano 1').click();
-  await nav(page, 'Stage');
-  const favorites = page.getByRole('group', { name: 'Favourites' });
-  const title = page.getByRole('heading', { level: 1 });
-  const star = button(page, 'Favourite');
-  await star.click();
-  await expect(star).toHaveAttribute('aria-pressed', 'true');
-  await button(page, 'Next').click();
-  await expect(title).toHaveText('E-Piano 2');
-  await star.click();
-  await favorites.getByRole('button', { name: 'E-Piano 1' }).click();
-  await expect(title).toHaveText('E-Piano 1');
-  await expect(page.getByText('✓ On piano')).toBeVisible();
-  await expect(favorites.getByRole('button', { name: 'E-Piano 1' })).toHaveAttribute('aria-pressed', 'true');
-  await page.screenshot({ path: info.outputPath('favourites.png') });
-
-  await star.click();
-  await expect(favorites.getByRole('button', { name: 'E-Piano 1' })).toBeHidden();
-  await expect(favorites.getByRole('button', { name: 'E-Piano 2' })).toBeVisible();
 });
 
 test('the Presets page: play, favourite, edit and come back', async ({ page }, info) => {
@@ -261,4 +223,16 @@ test('after 30 s without playing the screen goes black, and a touch only wakes i
   await page.mouse.click(400, 200);
   await expect(page.locator('.sleep')).toHaveCount(0);
   await expect(page.locator('.home')).toBeVisible();
+});
+
+test('recording shows in the top bar until stopped', async ({ page }) => {
+  await starters(page);
+  await nav(page, 'Record');
+  await button(page, 'Start recording').click();
+  await expect(page.getByRole('status', { name: 'Recording' })).toBeVisible();
+  await nav(page, 'Home');
+  await expect(page.getByRole('status', { name: 'Recording' })).toBeVisible();
+  await nav(page, 'Record');
+  await button(page, 'Stop recording').click();
+  await expect(page.getByRole('status', { name: 'Recording' })).toBeHidden();
 });

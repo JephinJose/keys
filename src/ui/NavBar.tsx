@@ -1,10 +1,10 @@
 import type { ComponentChildren } from 'preact';
-import { HomeIcon, ListIcon, NewIcon, SettingsIcon, StageIcon } from './icons';
+import { HomeIcon, ListIcon, NewIcon, RecordIcon, SettingsIcon } from './icons';
 
-export type Place = 'main' | 'new' | 'presets' | 'settings';
+export type Place = 'main' | 'new' | 'presets' | 'record' | 'settings';
 
 /** Always in the same spot, within reach of a thumb. */
-export function NavBar({ place, go, stage }: { place: Place | 'stage' | null; go: (place: Place) => void; stage: () => void }) {
+export function NavBar({ place, go }: { place: Place | null; go: (place: Place) => void }) {
   const item = (to: Place, label: string, icon: ComponentChildren) => (
     <button type="button" aria-current={place === to ? 'page' : undefined} onClick={() => go(to)}>{icon}<span>{label}</span></button>
   );
@@ -13,7 +13,7 @@ export function NavBar({ place, go, stage }: { place: Place | 'stage' | null; go
       {item('main', 'Home', <HomeIcon />)}
       {item('new', 'Tone', <NewIcon />)}
       {item('presets', 'Presets', <ListIcon />)}
-      <button type="button" aria-current={place === 'stage' ? 'page' : undefined} onClick={stage}><StageIcon /><span>Stage</span></button>
+      {item('record', 'Record', <RecordIcon />)}
       {item('settings', 'Settings', <SettingsIcon />)}
     </nav>
   );

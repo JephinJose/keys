@@ -58,7 +58,7 @@ export function Backup({ library }: { library: LibraryStore }) {
       {library.versions.length > 0 && (
         <section>
           <h2>Older versions</h2>
-          <p class="hint">Going back keeps your current presets here too.</p>
+          <p class="hint">The last three are kept.</p>
           <ul class="list">
             {library.versions.map((v) => (
               <li key={`${v.savedAt}${v.reason}`}>

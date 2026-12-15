@@ -123,7 +123,7 @@ describe('library store', () => {
     expect((await reopen(storage)).find(p.id)!.name).toBe('name 49');
   });
 
-  it('keeps ten versions: spaced out for edits, always before a delete', async () => {
+  it('keeps three versions: spaced out for edits, always before a delete', async () => {
     const { store, storage } = await openStore();
     const p = store.add('a', {});
     for (let i = 0; i < 30; i++) store.update(p.id, { name: `typing ${i}` });
@@ -138,7 +138,7 @@ describe('library store', () => {
     }
     await store.settled();
     const again = await reopen(storage);
-    expect(again.versions).toHaveLength(10);
+    expect(again.versions).toHaveLength(3);
     expect(again.versions[0].library.presets[0].name).toBe('day 18');
   });
 

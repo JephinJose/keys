@@ -10,7 +10,7 @@ import {
 } from './library';
 import { ConflictError, type LibraryStorage, type Version } from './storage';
 
-const MAX_VERSIONS = 10;
+const MAX_VERSIONS = 3;
 const UNSAVED_KEY = 'keys.unsaved';
 /** Ordinary edits add to the history at most this often, so ten versions span a useful time. */
 const SNAPSHOT_EVERY_MS = 10 * 60_000;

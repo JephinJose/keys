@@ -15,11 +15,11 @@ import { PresetsScreen } from './PresetsScreen';
 import type { Family } from '../presets/family';
 import { GRAND_ID } from '../presets/preset';
 import { Settings } from './Settings';
-import { EmergencyStage, StageView } from './stage/StageView';
+import { Record } from './Record';
 import { Sleep } from './Sleep';
 
 type Screen =
-  | { name: 'main' | 'connect' | 'presets' | 'settings' | 'lab' }
+  | { name: 'main' | 'connect' | 'presets' | 'record' | 'settings' | 'lab' }
   | { name: 'help'; from: 'connect' | 'settings' }
   | { name: 'editor'; id: string; from: 'main' | 'presets' | 'new'; fresh?: boolean };
 
@@ -34,6 +34,8 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
   useChanges(app.onRigChange, session.onChange, guard.onChange, stage.onChange);
 
   // Once connected, the connect screen has done its job, and with nothing chosen the Grand Piano plays.
+  // Stage view is gone; a lock saved by an older version must not hide the app.
+  useEffect(() => { if (stage.active) stage.unlock(); }, [stage]);
   useEffect(() => {
     // The Grand Piano on the first connection only: after that, what was chosen stays.
     let first = true;
@@ -80,22 +82,8 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
 
 
 
-  if (stage.active) {
-    const leave = (name: Place) => { if (name === 'new') tone(); else go({ name }); stage.unlock(); };
-    return (
-      <>
-        <ErrorBoundary key="stage" onError={(e) => app.logError(e)} fallback={(retry) => <EmergencyStage app={app} retry={retry} />}>
-          <StageView app={app} awake={awake} editPreset={(id) => { edit(id); stage.unlock(); }} />
-        </ErrorBoundary>
-        {/* Outside the boundary: whatever happens to Stage, there is a way out. */}
-        <NavBar place="stage" stage={() => {}} go={leave} />
-        <Sleep app={app} awake={awake} />
-      </>
-    );
-  }
-
   /** The tab that is lit, also on the screens behind it. */
-  const places: { [N in Screen['name']]?: Place } = { main: 'main', presets: 'presets' };
+  const places: { [N in Screen['name']]?: Place } = { main: 'main', presets: 'presets', record: 'record' };
   const parent = screen.name === 'help' ? screen.from : screen.name === 'editor' ? (screen.from === 'new' ? 'main' : screen.from) : screen.name === 'lab' ? 'settings' : 'main';
   const back = () => {
     if (screen.name === 'connect') app.settings.set({ introSeen: true }); // once is enough
@@ -111,7 +99,6 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
           <h1>This screen stopped working</h1>
           <p>Your presets are safe. The error is in the Lab report.</p>
           <button type="button" onClick={retry}>Try again</button>
-          <button type="button" class="plain" onClick={() => stage.lock()}>Stage view</button>
         </main>
       )}>
         {screen.name === 'main' && (
@@ -130,10 +117,11 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
           <Settings app={app} openLab={() => go({ name: 'lab' })} openHelp={() => go({ name: 'help', from: 'settings' })}
             openConnect={() => go({ name: 'connect' })} />
         )}
+        {screen.name === 'record' && <Record app={app} />}
         {screen.name === 'lab' && <Lab app={app} />}
         {screen.name === 'help' && <Help />}
       </ErrorBoundary>
-      <NavBar place={(screen.name === 'editor' ? screen.from : places[screen.name]) ?? (screen.name === 'connect' ? null : 'settings')} stage={() => stage.lock()}
+      <NavBar place={(screen.name === 'editor' ? screen.from : places[screen.name]) ?? (screen.name === 'connect' ? null : 'settings')}
         go={(place) => {
           if (screen.name === 'connect') app.settings.set({ introSeen: true });
           if (place === 'new') tone();

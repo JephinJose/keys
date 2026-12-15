@@ -12,10 +12,11 @@ import { SoundState } from './SoundState';
  */
 export function TopBar({ app, back, goConnect }: { app: KeysApp; back?: () => void; goConnect: () => void }) {
   const { stage, rig: { guard, recaller, transport } } = app;
-  useChanges(stage.onChange, recaller.onChange, app.rig.session.onChange, app.rig.player.onChange);
+  useChanges(app.recorder.onChange, stage.onChange, recaller.onChange, app.rig.session.onChange, app.rig.player.onChange);
   const [panicked, setPanicked] = useState(false);
   return (
     <header class="topbar">
+      {app.recorder.startedAt !== null && <span class="rec" role="status" aria-label="Recording"><span class="rec-dot" />REC</span>}
       {back && <button type="button" class="back" aria-label="Back" onClick={back}>‹ Back</button>}
       <span class="topbar-gap" />
       {/* Over a cable this is how hidden sounds always play, so it is not news. */}

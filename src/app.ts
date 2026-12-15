@@ -4,7 +4,8 @@ import { Audition } from './piano/audition';
 import { ExpandedPlayer } from './piano/expandedPlayer';
 import { KeysGuard } from './piano/keysGuard';
 import { KeyTracker } from './piano/keyTracker';
-import { noteOff, noteOn, panicMessages } from './protocol/channel';
+import { panicMessages } from './protocol/channel';
+import { Recorder } from './piano/recorder';
 import { PianoSession } from './piano/session';
 import type { Preset } from './presets/preset';
 import { Recaller, type Recall } from './presets/recaller';
@@ -54,6 +55,7 @@ export class KeysApp {
   readonly onRigChange = this.changes.add;
   rig: Rig;
   readonly settings: SettingsStore;
+  readonly recorder = new Recorder(() => this.rig.session);
   readonly stage: Stage;
   readonly globals: Globals;
   /** Unexpected errors, newest last, for the Lab report. */
@@ -130,17 +132,6 @@ export class KeysApp {
     if (result.status !== 'failed') this.library.markUsed(preset.id);
   }
 
-  /** Test: play C5 D E F G A B on channel 1, one every 400 ms. False if no piano can hear it. */
-  playTestScale(): boolean {
-    const { session } = this.rig;
-    if (session.transport.state !== 'connected') return false;
-    [72, 74, 76, 77, 79, 81, 83].forEach((note, i) => {
-      setTimeout(() => void session.queue.send(noteOn(1, note, 90)), i * 400);
-      setTimeout(() => void session.queue.send(noteOff(1, note)), i * 400 + 350);
-    });
-    return true;
-  }
-
   /** Silence everything and hand the keys back. False if no piano can hear it. */
   panic(): boolean {
     const { recaller, session } = this.rig;
@@ -188,6 +179,7 @@ export class KeysApp {
       audition: new Audition(session, guard),
       recaller: new Recaller(session, guard, keys, player),
     };
+    session.onMessage((bytes) => this.recorder.take(bytes));
     session.onChange((s) => {
       // The demo is never resumed: on stage it would look like a real piano.
       if (s.status === 'ready' && kind !== 'demo') this.store.set(LINK_KEY, kind);

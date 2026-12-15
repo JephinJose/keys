@@ -1046,3 +1046,7 @@ img, svg { -webkit-user-drag: none; }
 .tone-settings .layer-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 2px; }
 .tone-settings .layer-head h2 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tone-settings .layer-head .chips button { min-height: 26px; height: 26px; padding: 0 9px; font-size: 12px; }
+.topbar .rec { display: inline-flex; align-items: center; gap: 6px; margin-right: 8px; color: var(--danger); font-weight: 600; font-size: 14px; }
+.rec-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--danger); animation: rec-blink 1.2s steps(2) infinite; }
+@keyframes rec-blink { 50% { opacity: 0.25; } }
+.record .list li span { flex: 1; }
