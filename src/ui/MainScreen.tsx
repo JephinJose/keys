@@ -1,4 +1,5 @@
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
+import { chordName } from './chord';
 import type { KeysApp } from '../app';
 import { FAMILY_NAMES, type Family } from '../presets/family';
 import { toneName } from '../protocol/tones';
@@ -21,7 +22,7 @@ export interface Notice {
 }
 
 /** The sounds above the keys that play them, and the keys that are down. */
-export function Keybed({ app }: { app: KeysApp }) {
+export function Keybed({ app, chord = false }: { app: KeysApp; chord?: boolean }) {
   const { stage, rig: { session, keys } } = app;
   useChanges(stage.onChange, session.state.onChange, session.onChange);
   const preset = stage.selected ? stage.current : null;
@@ -36,7 +37,8 @@ export function Keybed({ app }: { app: KeysApp }) {
     </p>
   );
   return (
-    <div class="keybed">
+    <div class={`keybed${chord ? ' chorded' : ''}`}>
+      <div class="keymain">
       {(preset || session.snapshot.status === 'ready') && (
         <div class="hands" style={split === null ? {} : { gridTemplateColumns: `${share}fr ${1 - share}fr` }}>
           {split !== null && side('left', left ?? [])}
@@ -44,6 +46,23 @@ export function Keybed({ app }: { app: KeysApp }) {
         </div>
       )}
       <KeyboardStrip split={split} keys={keys} />
+      </div>
+      {chord && <Chord app={app} />}
+    </div>
+  );
+}
+
+/** What the hands are playing, named. Kept after the keys come up, dimmed, so it can be read. */
+function Chord({ app }: { app: KeysApp }) {
+  const { keys } = app.rig;
+  useChanges(keys.onChange);
+  const now = chordName(keys.held);
+  const last = useRef<string | null>(null);
+  if (now) last.current = now;
+  return (
+    <div class="chord" role="status" aria-label="Chord" data-held={now !== null}>
+      <small>Chord</small>
+      <output>{now ?? last.current ?? '–'}</output>
     </div>
   );
 }
@@ -129,7 +148,7 @@ export function MainScreen({ app, edit, addPreset, goNew, goConnect, notice, set
         </HoldButton>
       </div>
       <Display app={app} edit={edit} setNotice={setNotice} goConnect={goConnect} />
-      <Keybed app={app} />
+      <Keybed app={app} chord />
       <section class="controls" aria-label="Controls">
         <div class="strip"><TransposeDial app={app} /><VolumeSlider app={app} /></div>
         <ToneDials app={app} />

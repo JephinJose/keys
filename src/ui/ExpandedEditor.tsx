@@ -1,3 +1,4 @@
+import { usePager } from './Paged';
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
@@ -206,6 +207,7 @@ export function ExpandedEditor({ app, preset, setup, save, live, head, sound, fo
   const tune = (next: Temperament) => change(({ temperament: _, ...s }) => (next.type === 'equal' ? s : { ...s, temperament: next }));
 
   const picked = picking && setup[picking.zone].find((l) => l.id === picking.layerId);
+  const [ref, pager] = usePager<HTMLDivElement>();
   return (
     <>
       <div class="editor-side">
@@ -228,9 +230,9 @@ export function ExpandedEditor({ app, preset, setup, save, live, head, sound, fo
             </div>
           </>
         )}
-        {sound}
       </div>
-      <div class="editor-main">
+      <div class="editor-main paged" ref={ref}>{pager}
+        {sound}
       {split && zoneSection('left', 'Left side')}
       {zoneSection('right', split ? 'Right side' : 'Sounds')}
       <section>

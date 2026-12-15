@@ -1,3 +1,4 @@
+import { usePager } from './Paged';
 import { useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
 import { FAMILIES, FAMILY_NAMES, familyOf } from '../presets/family';
@@ -21,6 +22,7 @@ export function PresetsScreen({ app, edit, goNew, notice, setNotice }: {
   const [ordering, setOrdering] = useState(false);
   const { presets } = library;
   const full = library.favorites.length >= MAX_FAVORITES;
+  const [ref, pager] = usePager<HTMLDivElement>();
   return (
     <main class="presets">
       <div class="presets-top">
@@ -33,7 +35,7 @@ export function PresetsScreen({ app, edit, goNew, notice, setNotice }: {
       <NoticeBar notice={notice} setNotice={setNotice} />
       {library.loaded && presets.length === 0 && <p>No presets yet. Tap New preset to make one.</p>}
       {!ordering && full && <p class="hint">All {MAX_FAVORITES} favourite places are taken. Tap a ★ to free one.</p>}
-      <div class="preset-groups">
+      <div class="preset-groups paged" ref={ref}>{pager}
         {FAMILIES.map((family) => {
           const items = presets.filter((p) => familyOf(p) === family);
           return items.length > 0 && (

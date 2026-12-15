@@ -1,3 +1,4 @@
+import { usePager } from './Paged';
 /**
  * Key combinations are from Roland's FP-30 owner's manual, pages 5 to 7.
  * Anything not confirmed on a real piano belongs in HARDWARE_TESTS.md too.
@@ -13,8 +14,9 @@ const COMBINATIONS: [what: string, key: string][] = [
 ];
 
 export function Help() {
+  const [ref, pager] = usePager();
   return (
-    <main class="help">
+    <main class="help paged" ref={ref}>{pager}
       <h1>Help</h1>
 
       <section>

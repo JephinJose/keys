@@ -593,3 +593,42 @@ label.volume:not(.button) { display: grid; grid-template-columns: 1fr auto; alig
   .overlay { gap: 6px; padding: 6px 10px; } .overlay-head input.name, .overlay button.done { min-height: 44px; } .overlay .hint { margin: 0; font-size: 15px; }
   .overlay .pads { grid-auto-rows: 56px; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
 }
+
+/* Every screen is one screenful: the app is as tall as the display, and long content turns in pages. */
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+#app { display: flex; flex-direction: column; height: 100%; }
+#app > main { flex: 1; min-height: 0; width: 100%; max-width: none; padding-bottom: 8px; }
+#app > main.home { height: auto; }
+.paged { column-width: 300px; column-gap: 28px; column-fill: auto; overflow: hidden; }
+.paged > *, .paged section, .paged li, .paged fieldset, .paged .row, .paged .strip, .paged .dial, .paged label { break-inside: avoid; }
+.paged h1, .paged h2 { margin-top: 0; break-after: avoid; }
+.pager { position: fixed; z-index: 4; top: calc(env(safe-area-inset-top) + 6px); left: calc(50% + var(--rail) / 2); transform: translateX(-50%);
+  padding: 3px; border-radius: 16px; background: var(--panel); box-shadow: 0 0 20px #000; }
+.presets, .editor, .new { display: flex; flex-direction: column; }
+.presets > .paged { flex: 1; min-height: 0; display: block; }
+.editor, .new { display: grid; grid-template-rows: minmax(0, 1fr); height: 100%; }
+.editor-side { max-height: none; height: 100%; overflow: hidden; position: static; }
+.editor-main { height: 100%; }
+.new { grid-template-rows: auto minmax(0, 1fr); }
+.new .sound-list { height: 100%; min-height: 0; }
+.picker { height: 100%; overflow: hidden; grid-template-rows: auto auto minmax(0, 1fr); }
+.picker .sound-list { height: 100%; min-height: 0; }
+.picker .sound-side { position: static; }
+.sounds { margin: 0; }
+
+/* The chord box: as tall as the keys, beside them. */
+.keybed.chorded { display: flex; gap: 8px; align-items: flex-end; }
+.keymain { flex: 1; min-width: 0; }
+.chord { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 116px; height: 150px; border-radius: 14px; background: var(--panel); }
+.chord small { font: 700 12px var(--panel-text); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.chord output { font-size: 30px; font-weight: 700; line-height: 1.1; letter-spacing: -0.01em; white-space: nowrap; color: var(--right); }
+.chord[data-held='false'] output { color: var(--muted); }
+@media (orientation: landscape) and (max-height: 500px) {
+  .paged { column-width: 260px; column-gap: 18px; }
+  .chord { width: 84px; height: 40px; flex-direction: row; gap: 0; } .chord small { display: none; } .chord output { font-size: 20px; }
+}
+#app > header { width: 100%; max-width: none; margin: 0; min-height: 52px; padding-top: 4px; }
+#app > header .pill { margin-left: auto; }
+/* In the sound picker the top row is its own: the pages turn from the bottom corner. */
+.picker .pager { top: auto; bottom: calc(env(safe-area-inset-bottom) + 8px); left: auto; right: calc(env(safe-area-inset-right) + 12px); transform: none; z-index: 11; }
+.picker .sound-list { padding-bottom: 56px; }

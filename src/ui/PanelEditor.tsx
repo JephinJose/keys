@@ -1,3 +1,4 @@
+import { usePager } from './Paged';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
@@ -142,6 +143,7 @@ export function PanelEditor({ app, preset, change, save, live, head, sound: shar
   const picked = picking && values[picking];
   const end = values.brilliance === PARAMS.brilliance.max ? 'brighter' : values.brilliance === PARAMS.brilliance.min ? 'mellower' : null;
 
+  const [ref, pager] = usePager<HTMLDivElement>();
   return (
     <>
       <div class="editor-side">
@@ -150,9 +152,9 @@ export function PanelEditor({ app, preset, change, save, live, head, sound: shar
         <KeyboardStrip split={mode === MODE.split ? values.splitPoint ?? DEFAULT_SPLIT : null} keys={app.rig.keys} min={35} max={95}
           onSplit={mode === MODE.split ? (note) => change({ splitPoint: note }) : undefined} />
         {mode === MODE.split && <p class="hint">Touch the keyboard to move the split.</p>}
-        {shared}
       </div>
-      <div class="editor-main">
+      <div class="editor-main paged" ref={ref}>{pager}
+      {shared}
       <section aria-label="Sound">
         {mode === MODE.split ? (
           <>

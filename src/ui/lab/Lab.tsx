@@ -1,3 +1,4 @@
+import { usePager } from '../Paged';
 import { useState } from 'preact/hooks';
 import type { KeysApp } from '../../app';
 import { useChanges } from '../hooks';
@@ -18,9 +19,10 @@ export function Lab({ app }: { app: KeysApp }) {
   const [tab, setTab] = useState<Tab>('Overview');
   useChanges(app.onRigChange, app.rig.session.onChange);
   const Content = TABS[tab];
+  const [ref, pager] = usePager();
   const ready = app.rig.session.snapshot.status === 'ready';
   return (
-    <main class="lab">
+    <main class="lab paged" ref={ref}>{pager}
       <h1>Lab</h1>
       <nav aria-label="Lab sections">
         {(Object.keys(TABS) as Tab[]).map((name) => (

@@ -1,3 +1,4 @@
+import { usePager } from './Paged';
 import type { KeysApp } from '../app';
 import { updates } from '../update';
 import { Backup } from './Backup';
@@ -13,8 +14,9 @@ export function Settings({ app, openLab, openHelp, openConnect }: {
   openConnect: () => void;
 }) {
   useChanges(updates.onChange, app.settings.onChange);
+  const [ref, pager] = usePager();
   return (
-    <main>
+    <main class="paged" ref={ref}>{pager}
       <h1>Settings</h1>
       {updates.available && (
         <section>

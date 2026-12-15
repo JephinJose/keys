@@ -1,3 +1,4 @@
+import { usePager } from './Paged';
 import { useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
 import { findSound, searchSounds, soundKey } from '../presets/expanded';
@@ -53,6 +54,7 @@ export function SoundList({ app, selected, start, builtIn = true, pick }: {
   const isTone = (t: Tone) => selected !== null && 'tone' in selected && selected.tone.category === t.category && selected.tone.index === t.index;
   const overBluetooth = rig.session.snapshot.status === 'ready' && linkType(rig.transport) === 'Bluetooth';
 
+  const [ref, pager] = usePager<HTMLDivElement>();
   return (
     <>
       <div class="sound-side">
@@ -73,7 +75,7 @@ export function SoundList({ app, selected, start, builtIn = true, pick }: {
         </div>
       )}
       </div>
-      <div class="sound-list">
+      <div class="sound-list paged" ref={ref}>{pager}
       <ul class="sounds">
         {tones.map((t) => (
           <li key={toneName(t)}>

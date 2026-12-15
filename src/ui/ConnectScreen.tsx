@@ -1,3 +1,4 @@
+import { usePager } from './Paged';
 import type { KeysApp } from '../app';
 import { canPairInApp, detectHost, midiWebLink, openPairingSheet } from '../host';
 import { toHex } from '../protocol/bytes';
@@ -28,6 +29,7 @@ function Ports({ app, transport }: { app: KeysApp; transport: WebMidiTransport }
 export function ConnectScreen({ app, openHelp }: { app: KeysApp; openHelp: () => void }) {
   const { session, transport } = app.rig;
   useChanges(session.onChange, session.state.onChange, app.settings.onChange);
+  const [ref, pager] = usePager();
   const { status, error, identity, needsIdentityConfirmation } = session.snapshot;
   const idle = status === 'disconnected';
   const missing = idle && error?.code === 'not-found' && transport instanceof WebMidiTransport;
@@ -68,7 +70,7 @@ export function ConnectScreen({ app, openHelp }: { app: KeysApp; openHelp: () =>
   }
 
   return (
-    <main>
+    <main class="paged" ref={ref}>{pager}
       <h1>Connect your FP-30</h1>
       {error && <p role="alert">{error.message}</p>}
       {missing && canPairInApp() && (
