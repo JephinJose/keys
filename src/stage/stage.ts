@@ -63,7 +63,7 @@ export class Stage {
   position: StagePosition = { setlistId: null, itemId: null, index: 0 };
   /** A favourite tapped in the grid. The place in the setlist stays where it was. */
   private guest: string | null = null;
-  private live: (Tweak & { id: string }) | null = null;
+  private live: (Tweak & { id: string; whole?: boolean }) | null = null;
   /** Chosen while the piano was away. */
   private pending = false;
   /** The current preset plays hidden sounds, so it needs the keys back after an interruption. */
@@ -108,7 +108,7 @@ export class Stage {
     if (!saved || live?.id !== saved.id) return saved;
     return {
       ...saved,
-      values: { ...saved.values, ...live.values },
+      values: live.whole ? live.values ?? {} : { ...saved.values, ...live.values },
       expanded: live.expanded === undefined ? saved.expanded : live.expanded,
     };
   }
@@ -136,9 +136,19 @@ export class Stage {
     const before = live?.id === saved.id ? live : null;
     this.live = {
       id: saved.id,
+      whole: before?.whole,
       values: { ...before?.values, ...values },
       expanded: expanded === undefined ? before?.expanded : expanded,
     };
+    this.changes.emit();
+    this.refresh();
+  }
+
+  /** The Tone page: what plays now, all of it. The saved preset stays as it is until Save. */
+  replace({ values, expanded }: { values: PresetValues; expanded: ExpandedSetup | null }): void {
+    const { saved } = this;
+    if (!saved || !this.selected) return;
+    this.live = { id: saved.id, whole: true, values, expanded };
     this.changes.emit();
     this.refresh();
   }
@@ -285,16 +295,16 @@ export class Stage {
 
   /** Show another list. The sound does not change until a preset is tapped. */
   show(setlistId: string | null): void {
-    const { current, selected } = this;
+    const { current, selected, live } = this;
     this.live = null;
     this.position = { setlistId, itemId: null, index: 0 };
     this.guest = null;
     // Stay on the preset that is sounding, if the new list has it.
     const index = current && selected ? this.entries.findIndex((e) => e.preset.id === current.id) : -1;
-    if (index >= 0) this.position = { setlistId, itemId: this.entries[index].id, index };
+    if (index >= 0) { this.position = { setlistId, itemId: this.entries[index].id, index }; this.live = live; }
     this.selected = index >= 0;
-    // The Grand Piano is in every bank: it stays up.
-    if (selected && current?.id === GRAND_ID) { this.guest = GRAND_ID; this.selected = true; }
+    // The Grand Piano is in every bank: it stays up, with what was changed in it.
+    if (selected && current?.id === GRAND_ID) { this.guest = GRAND_ID; this.selected = true; this.live = live; }
     this.save();
     this.changes.emit();
   }

@@ -140,7 +140,8 @@ function Display({ app, edit, setNotice }: {
         {stage.tweaked && status.kind !== 'differs' && (
           <>
             <button type="button" onClick={() => stage.dropTweaks()}>Undo</button>
-            <button type="button" class="keep" onClick={() => setNotice({ text: `Saved in ${preset!.name}.`, undo: stage.keep() })}>Save</button>
+            {/* The Grand Piano is fixed: a change to it is saved as a new preset, from Tone. */}
+            {preset!.id !== GRAND.id && <button type="button" class="keep" onClick={() => setNotice({ text: `Saved in ${preset!.name}.`, undo: stage.keep() })}>Save</button>}
           </>
         )}
         {!preset && ready && !guard.active && <button type="button" disabled={busy} onClick={capture}>Save as preset</button>}

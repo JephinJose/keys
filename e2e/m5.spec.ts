@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { button, nav, newSound, noSidewaysScroll, pad, startDemo, test, toMain, editChosen, closeSounds } from './helpers';
+import { button, nav, newSound, noSidewaysScroll, pad, startDemo, test, toMain, editChosen, closeSounds, keep } from './helpers';
 
 test('the intro shows once', async ({ page }, info) => {
   await page.goto('/');
@@ -47,6 +47,7 @@ test('an effect with a speed, left out of one layer', async ({ page }, info) => 
   await expect(page.getByText('✓ Playing')).toBeVisible();
   await page.screenshot({ path: info.outputPath('effect.png'), fullPage: true });
   await noSidewaysScroll(page);
+  await keep(page);
   await page.reload();
   await toMain(page);
   await pad(page, 'Wurly 200').click();

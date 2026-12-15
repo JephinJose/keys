@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
-import { capturePreset, newPreset, button, lit, nav, newEmpty, newSound, noSidewaysScroll, openDemoLab, pad, pads, pill, test, toMain, closeSounds, allSounds, editChosen, deletePreset, setName, expectName } from './helpers';
+import { capturePreset, newPreset, button, lit, nav, newEmpty, newSound, noSidewaysScroll, openDemoLab, pad, pads, pill, test, toMain, closeSounds, allSounds, editChosen, deletePreset, setName, expectName, keep } from './helpers';
 
 async function capture(page: Page, name: string) {
   await toMain(page);
@@ -88,6 +88,7 @@ test('a preset keeps the name of its sound until you name it', async ({ page }) 
   await newPreset(page);
   await button(page, 'Grand Piano 1 Built in').click();
   await closeSounds(page);
+  await keep(page);
   await expectName(page, 'Grand Piano 1');
   const choose = async (tone: string) => {
     await page.locator('.layer-name').first().click();
@@ -96,9 +97,11 @@ test('a preset keeps the name of its sound until you name it', async ({ page }) 
     await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Settings', exact: true }).click();
   };
   await choose('E-Piano 2');
+  await keep(page); // the name follows the sound when saved
   await expectName(page, 'E-Piano 2');
   await setName(page, 'My tune');
   await choose('Grand Piano 3');
+  await keep(page);
   await expectName(page, 'My tune');
 });
 
@@ -214,7 +217,7 @@ test('presets can be used offline', async ({ page, context }) => {
   await expect(pill(page)).toHaveText('demo');
 });
 
-test('the Tone page changes nothing until Save', async ({ page }) => {
+test('Tone changes what plays, not the preset, until Save', async ({ page }) => {
   await page.goto('/');
   await openDemoLab(page);
   await toMain(page);
@@ -223,12 +226,17 @@ test('the Tone page changes nothing until Save', async ({ page }) => {
   await nav(page, 'Tone');
   await button(page, 'Dual').click();
   await nav(page, 'Home');
+  // Still playing what was set in Tone, with the saved preset as it was.
+  await expect(pad(page, 'E-Piano 1')).toHaveAttribute('aria-pressed', 'true');
   await expect(pad(page, 'E-Piano 1')).not.toContainText('Dual');
-  // With the Grand Piano up, Tone plays with a copy of it: nothing new appears unless saved.
-  await page.locator('.pad.fixed').click();
+  await expect(button(page, 'Undo')).toBeVisible();
+  // Back in Tone, it is there to carry on with.
   await nav(page, 'Tone');
-  await button(page, 'Dual').click();
+  await expect(page.locator('.editor-side .layouts [aria-pressed="true"]')).toHaveText('Dual');
+  // Another pad drops it.
   await nav(page, 'Home');
-  await expect(pads(page)).toHaveCount(5);
-  await expect(page.locator('.pad.fixed')).toHaveAttribute('aria-pressed', 'true');
+  await pad(page, 'E-Piano 2').click();
+  await pad(page, 'E-Piano 1').click();
+  await nav(page, 'Tone');
+  await expect(page.locator('.editor-side .layouts [aria-pressed="true"]')).toHaveText('Solo');
 });

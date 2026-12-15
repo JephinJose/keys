@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { button, lit, nav, newSound, noSidewaysScroll, pad, startDemo, test, toMain, allSounds, editChosen, setName } from './helpers';
+import { button, lit, nav, newSound, noSidewaysScroll, pad, startDemo, test, toMain, allSounds, editChosen, setName, keep } from './helpers';
 
 const picker = (page: Page) => page.getByRole('dialog', { name: 'Choose a sound' });
 
@@ -32,6 +32,7 @@ test('build a split with layers, hear it, and find it again after a reload', asy
   await page.screenshot({ path: info.outputPath('editor.png'), fullPage: true });
   await noSidewaysScroll(page);
 
+  await keep(page);
   await button(page, 'Back to piano').click();
   await expect(page.getByRole('button', { name: 'Back to piano' })).toBeHidden();
   await expect(page.getByText("Piano's own sound")).toBeVisible();

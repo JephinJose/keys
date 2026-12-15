@@ -1,5 +1,5 @@
 import { GRAND_ID } from '../presets/preset';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
 import { soundName } from '../presets/expanded';
 import { familyOf } from '../presets/family';
@@ -13,7 +13,6 @@ import { handsOf } from './labels';
 import type { Notice } from './MainScreen';
 import { PanelEditor, type Change } from './PanelEditor';
 
-const TYPING_MS = 600;
 
 export const mainSound = ({ values, expanded }: Pick<Preset, 'values' | 'expanded'>): string | null =>
   expanded ? (expanded.right[0] ? soundName(expanded.right[0].sound) : null) : values.tone ? toneName(values.tone) : null;
@@ -36,25 +35,23 @@ function Playing({ preset }: { preset: Pick<Preset, 'values' | 'expanded'> }) {
  * Save: as a new preset, or over one that exists. The preset opened here is put back as it
  * was, unless it is the one saved over: the changes go only where the player said.
  */
-function SaveSheet({ app, id, origin, open, close, setNotice, keep }: {
-  keep: () => void;
+function SaveSheet({ app, id, now, open, close, setNotice }: {
   app: KeysApp;
   id: string;
-  origin: Preset;
+  /** What plays, with the changes. */
+  now: Preset;
   open: (id: string) => void;
   close: () => void;
   setNotice: (notice: Notice) => void;
 }) {
   const { library, stage } = app;
-  const now = library.find(id)!;
-  const [name, setName] = useState(now.name);
+  const [name, setName] = useState(() => (id === GRAND_ID ? mainSound(now) ?? now.name : now.name));
   // Where it goes: the bank it is in, else the one that is up.
   const [bankId, setBankId] = useState(() =>
     (library.banksOf(id)[0] ?? library.findSetlist(stage.position.setlistId) ?? library.setlists[0])?.id ?? null);
   const bank = library.findSetlist(bankId);
   const others = bank ? library.entries(bank).map((e) => e.preset) : [];
   const room = bank ? library.hasRoom(bank) : library.setlists.length === 0;
-  const restore = () => library.update(id, { values: origin.values, expanded: origin.expanded, name: origin.name });
   const asNew = () => {
     const same = library.findSame(now.values, now.expanded, id);
     if (same) {
@@ -67,7 +64,6 @@ function SaveSheet({ app, id, origin, open, close, setNotice, keep }: {
       setNotice({ text: 'Every bank is full. Nothing was saved.', undo: () => {} });
       return close();
     }
-    restore();
     setNotice({ text: `Saved ${made.name}.`, undo: () => library.remove(made.id) });
     open(made.id);
   };
@@ -75,12 +71,15 @@ function SaveSheet({ app, id, origin, open, close, setNotice, keep }: {
     if (target.id !== id) {
       const before = { values: target.values, expanded: target.expanded };
       library.update(target.id, { values: now.values, expanded: now.expanded });
-      restore();
       setNotice({ text: `Saved over ${target.name || 'Untitled'}.`, undo: () => library.update(target.id, before) });
       return open(target.id);
     }
-    keep();
-    setNotice({ text: `Saved ${target.name || 'Untitled'}.`, undo: () => {} });
+    // A preset still named after its sound takes the name of the new one.
+    const saved = library.find(id)!;
+    const follow = saved.name === mainSound(saved) ? mainSound(now) : null;
+    const undo = stage.keep();
+    if (follow && follow !== saved.name) library.update(id, { name: follow });
+    setNotice({ text: `Saved ${follow ?? target.name ?? 'Untitled'}.`, undo: () => { undo(); if (follow) library.update(id, { name: saved.name }); } });
     close();
   };
   return (
@@ -109,9 +108,7 @@ function SaveSheet({ app, id, origin, open, close, setNotice, keep }: {
 }
 
 /** Every change is saved and heard straight away, as on a keyboard. */
-export function Editor({ app, id, fresh = false, draft = false, close, home, open, setNotice }: {
-  /** Made for this visit only: gone on leaving unless saved as new. */
-  draft?: boolean;
+export function Editor({ app, id, fresh = false, close, home, open, setNotice }: {
   /** Goes on with another preset, after a save. */
   open: (id: string) => void;
   app: KeysApp;
@@ -129,58 +126,26 @@ export function Editor({ app, id, fresh = false, draft = false, close, home, ope
   const memory = useRef(new Map<Layout, Pick<Preset, 'values' | 'expanded'>>());
   const [deleting, setDeleting] = useState(false);
   const [renaming, setRenaming] = useState(false);
-  // As it was when opened: Save as new leaves it so.
-  const [origin] = useState(() => library.find(id));
-  // What is saved. Changes are heard at once, but only Save keeps them: leaving puts this back.
-  const kept = useRef(origin);
-  const renamed = useRef(false);
-  useEffect(() => () => {
-    const sounding = stage.current?.id === id;
-    if (draft) {
-      library.discard(id);
-      if (sounding) stage.play(GRAND_ID);
-      return;
-    }
-    const before = kept.current;
-    const now = library.find(id);
-    if (!before || !now) return;
-    if (JSON.stringify([now.values, now.expanded]) === JSON.stringify([before.values, before.expanded]) && (renamed.current || now.name === before.name)) return;
-    library.update(id, { values: before.values, expanded: before.expanded, ...(!renamed.current && { name: before.name }) });
-    if (sounding) stage.refresh();
-  }, [id]);
-  const typing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const refresh = () => {
-    clearTimeout(typing.current);
-    typing.current = undefined;
-    if (stage.current?.id === id) stage.refresh();
-  };
-  useEffect(() => () => { if (typing.current) refresh(); }, [id]);
-
-  const preset = library.find(id);
-  if (!preset) return <main><h1>This preset is gone</h1><button type="button" onClick={close}>Done</button></main>;
+  // What plays: the preset with the changes made here, which only Save keeps.
+  const saved = library.find(id);
+  const preset = stage.selected && stage.current?.id === id ? stage.current : saved;
+  if (!preset || !saved) return <main><h1>This preset is gone</h1><button type="button" onClick={close}>Done</button></main>;
   const { expanded } = preset;
   const ready = session.snapshot.status === 'ready';
   const chosen = stage.selected && stage.current?.id === id;
 
-  const write: Save = (patch) => {
-    const before = library.find(id);
-    if (!before) return;
-    // A preset still named after its sound keeps following it.
-    const name = mainSound({ ...before, ...patch });
-    library.update(id, { ...patch, ...(name && before.name === mainSound(before) && { name }) });
-  };
+  // Read the latest version: two quick edits must not undo each other.
+  const latest = () => (stage.current?.id === id ? stage.current : library.find(id));
   const save: Save = (patch) => {
-    write(patch);
-    refresh();
+    const now = latest();
+    if (!now) return;
+    if (stage.current?.id !== id || !stage.selected) stage.play(id);
+    stage.replace({ values: patch.values ?? now.values, expanded: patch.expanded !== undefined ? patch.expanded : now.expanded });
   };
-  const change: Change = (patch, soon = false) => {
-    // Read the latest version: two quick edits must not undo each other.
-    const next: Record<string, unknown> = { ...library.find(id)?.values, ...patch };
+  const change: Change = (patch) => {
+    const next: Record<string, unknown> = { ...latest()?.values, ...patch };
     for (const key of Object.keys(next)) if (next[key] === undefined) delete next[key];
-    write({ values: next as PresetValues });
-    if (!soon) return refresh();
-    clearTimeout(typing.current);
-    typing.current = setTimeout(refresh, TYPING_MS);
+    save({ values: next as PresetValues });
   };
   const live = ready && chosen;
 
@@ -190,22 +155,21 @@ export function Editor({ app, id, fresh = false, draft = false, close, home, ope
         <Playing preset={preset} />
         <button type="button" class="small save" onClick={() => setSaving(true)}>Save</button>
       </div>
-      {saving && origin && <SaveSheet app={app} id={id} origin={origin} open={open} close={() => setSaving(false)} setNotice={setNotice}
-        keep={() => { kept.current = library.find(id); }} />}
+      {saving && <SaveSheet app={app} id={id} now={preset} open={open} close={() => setSaving(false)} setNotice={setNotice} />}
     </>
   );
   const foot = (
     <>
-      <div class="row editor-end">
+      {id !== GRAND_ID && <div class="row editor-end">
         <button type="button" onClick={() => setRenaming(true)}>Rename</button>
         <button type="button" class="danger" onClick={() => setDeleting(true)}>Delete</button>
-      </div>
+      </div>}
       {renaming && (
         <div class="overlay confirm" role="dialog" aria-label="Rename">
           <h2>Rename</h2>
-          <input class="name" aria-label="Name" value={preset.name} maxLength={200} autocomplete="off"
+          <input class="name" aria-label="Name" value={saved.name} maxLength={200} autocomplete="off"
             ref={(el) => { if (el && !el.dataset.seen) { el.dataset.seen = '1'; el.focus(); el.select(); } }}
-            onInput={(e) => { renamed.current = true; library.update(id, { name: e.currentTarget.value }); }} onKeyDown={(e) => e.key === 'Enter' && setRenaming(false)} />
+            onInput={(e) => library.update(id, { name: e.currentTarget.value })} onKeyDown={(e) => e.key === 'Enter' && setRenaming(false)} />
           <div class="row"><button type="button" class="done" onClick={() => setRenaming(false)}>Done</button></div>
         </div>
       )}
@@ -219,7 +183,7 @@ export function Editor({ app, id, fresh = false, draft = false, close, home, ope
     </>
   );
   const switchLayout: SwitchLayout = (to, make) => {
-    const now = library.find(id);
+    const now = latest();
     if (!now) return;
     const from = layoutOf(now);
     if (from === to) return;

@@ -59,7 +59,8 @@ export function ExpandedEditor({ app, preset, setup, save, live, head, foot, fre
 
   const change = (edit: (now: ExpandedSetup) => ExpandedSetup) => {
     // Read the latest version: two quick edits must not undo each other.
-    const now = library.find(preset.id)?.expanded;
+    const { stage } = app;
+    const now = (stage.current?.id === preset.id ? stage.current : library.find(preset.id))?.expanded;
     if (now) save({ expanded: edit(now) });
   };
   const changeLayer = (zone: ZoneName, layerId: string, patch: Partial<Layer>) =>

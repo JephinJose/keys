@@ -118,6 +118,7 @@ test('two sounds on the right with another on the left', async ({ page }, info) 
   for (let i = 0; i < 4; i++) await button(page, 'Low up').click();
   await page.screenshot({ path: info.outputPath('editor.png'), fullPage: true });
   await noSidewaysScroll(page);
+  await keep(page);
   await page.reload();
   await toMain(page);
   await page.locator('.pad').nth(2).click(); // renamed after its new sound
