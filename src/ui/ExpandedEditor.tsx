@@ -19,6 +19,7 @@ import { hiddenReady, linkType } from '../link';
 import { PianoIdeas } from './PlayControls';
 import type { SoundChoice } from './SoundList';
 import { SoundPicker } from './SoundPicker';
+import { Mini, SideTabs, Strip, type Side } from './ToneParts';
 
 const CURVE_NAMES: Record<Curve, string> = { linear: 'Normal', soft: 'Soft, easier to play loud', hard: 'Hard, more control when quiet', organ: 'Organ, always equally loud' };
 const BASS = '33/0/67';
@@ -55,8 +56,9 @@ export function ExpandedEditor({ app, preset, setup, save, live, head, sound, fo
   foot: ComponentChildren;
 }) {
   const { library } = app;
-  const [picking, setPicking] = useState<{ zone: ZoneName; layerId: string } | null>(
-    fresh && setup.right[0] ? { zone: 'right', layerId: setup.right[0].id } : null);
+  const [target, setTarget] = useState<{ zone: ZoneName; layerId: string } | null>(null);
+  const [side, setSide] = useState<Side>(fresh ? 'sounds' : 'settings');
+  const setPicking = (at: { zone: ZoneName; layerId: string }) => { setTarget(at); setSide('sounds'); };
   const usb = hiddenReady(app);
 
   const change = (edit: (now: ExpandedSetup) => ExpandedSetup) => {
@@ -207,7 +209,18 @@ export function ExpandedEditor({ app, preset, setup, save, live, head, sound, fo
   }), ' dB');
   const tune = (next: Temperament) => change(({ temperament: _, ...s }) => (next.type === 'equal' ? s : { ...s, temperament: next }));
 
-  const picked = picking && setup[picking.zone].find((l) => l.id === picking.layerId);
+  const first = setup.right[0] ? { zone: 'right' as ZoneName, layerId: setup.right[0].id } : setup.left[0] ? { zone: 'left' as ZoneName, layerId: setup.left[0].id } : null;
+  const aim = target && setup[target.zone].some((l) => l.id === target.layerId) ? target : first;
+  const picked = aim && setup[aim.zone].find((l) => l.id === aim.layerId);
+  const strips = (['left', 'right'] as const).flatMap((zone) => (zone === 'left' && !split ? [] : setup[zone].map((layer, i) => (
+    <Strip key={layer.id} side={split ? zone : ''} label={split ? (zone === 'left' ? 'Left hand' : 'Right hand') : i === 0 ? 'Main sound' : `Layer ${i + 1}`}
+      name={soundName(layer.sound)} on={side === 'sounds' && aim?.layerId === layer.id} choose={() => setPicking({ zone, layerId: layer.id })}>
+      <Mini label="Octave" value={signed(layer.octave)} down={layer.octave > -3 ? () => changeLayer(zone, layer.id, { octave: layer.octave - 1 }) : undefined}
+        up={layer.octave < 3 ? () => changeLayer(zone, layer.id, { octave: layer.octave + 1 }) : undefined} />
+      <Mini label="Volume" value={String(layer.volume)} down={layer.volume > 0 ? () => changeLayer(zone, layer.id, { volume: Math.max(0, layer.volume - 8) }) : undefined}
+        up={layer.volume < 127 ? () => changeLayer(zone, layer.id, { volume: Math.min(127, layer.volume + 8) }) : undefined} />
+    </Strip>
+  ))));
   const [ref, pager] = usePager<HTMLDivElement>();
   return (
     <>
@@ -216,9 +229,15 @@ export function ExpandedEditor({ app, preset, setup, save, live, head, sound, fo
         <LatencyHint app={app} />
         <LayoutPicker value={layout} usb={usb} choose={choose} />
         <KeyboardStrip split={setup.split} keys={app.rig.keys} onSplit={split ? splitAt : undefined} />
+        <div class="strips">{strips}</div>
+      </div>
+      <SideTabs side={side} choose={setSide} />
+      {side === 'sounds' && picked && aim ? (
+        <SoundPicker app={app} selected={{ sound: picked.sound }} live={live} builtIn={alone} pick={(choice) => pick(aim.zone, picked, choice)} />
+      ) : (
+      <div class="editor-main paged" ref={ref}>{pager}
         {split && (
           <>
-            <p class="hint">Touch the keyboard to move the split.</p>
             <div class="field">
               <label for="split">Right side starts at</label>
               <div>
@@ -231,8 +250,6 @@ export function ExpandedEditor({ app, preset, setup, save, live, head, sound, fo
             </div>
           </>
         )}
-      </div>
-      <div class="editor-main paged" ref={ref}>{pager}
         {sound}
       {split && zoneSection('left', 'Left side')}
       {zoneSection('right', split ? 'Right side' : 'Sounds')}
@@ -316,9 +333,6 @@ export function ExpandedEditor({ app, preset, setup, save, live, head, sound, fo
       </section>
       {foot}
       </div>
-      {picking && picked && (
-        <SoundPicker app={app} selected={{ sound: picked.sound }} live={live} builtIn={alone}
-          pick={(choice) => pick(picking.zone, picked, choice)} close={() => setPicking(null)} />
       )}
     </>
   );

@@ -1,3 +1,5 @@
+import { useJob } from './hooks';
+import { toneName } from '../protocol/tones';
 import { usePager } from './Paged';
 import { useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
@@ -12,7 +14,7 @@ import { Pad } from './Pads';
 /** Every preset in one place: play it, make it a favourite, change it, or put them in order. */
 export function PresetsScreen({ app, edit, goNew, notice, setNotice }: {
   app: KeysApp;
-  edit: (id: string) => void;
+  edit: (id: string, isNew?: boolean) => void;
   goNew: () => void;
   notice: Notice | null;
   setNotice: (notice: Notice | null) => void;
@@ -23,6 +25,9 @@ export function PresetsScreen({ app, edit, goNew, notice, setNotice }: {
   const { presets } = library;
   const full = library.favorites.length >= MAX_FAVORITES;
   const [ref, pager] = usePager<HTMLDivElement>();
+  const { busy, error, run } = useJob();
+  const { recaller, session, player } = app.rig;
+  const ready = session.snapshot.status === 'ready' && !player.playing;
   return (
     <main class="presets">
       <div class="presets-top">
@@ -30,8 +35,14 @@ export function PresetsScreen({ app, edit, goNew, notice, setNotice }: {
         {presets.length > 1 && (
           <button type="button" class="small" aria-pressed={ordering} onClick={() => setOrdering(!ordering)}>{ordering ? 'Done' : 'Change the order'}</button>
         )}
+        <button type="button" class="small" disabled={!ready || busy} onClick={() => run(async () => {
+          const values = await recaller.capture();
+          if (!values) throw new Error('The piano did not answer. Nothing was saved. Try again.');
+          edit(library.add(values.tone ? toneName(values.tone) : 'From the piano', values).id, true);
+        })}>Save what's on the piano now</button>
         <button type="button" class="small" onClick={goNew}>New preset</button>
       </div>
+      {error && <p role="alert">{error}</p>}
       <NoticeBar notice={notice} setNotice={setNotice} />
       {library.loaded && presets.length === 0 && <p>No presets yet. Tap New preset to make one.</p>}
       {!ordering && full && <p class="hint">All {MAX_FAVORITES} favourite places are taken. Tap a ★ to free one.</p>}

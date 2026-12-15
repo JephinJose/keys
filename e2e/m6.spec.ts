@@ -163,7 +163,7 @@ test('Home is on every screen, also on stage and while choosing a sound', async 
   }
   await pad(page, 'Grand Piano 1').click();
   await button(page, 'Edit').click();
-  await button(page, /^Sound/).click();
+  await page.locator('.layer-name').first().click();
   await nav(page, 'Home');
   await expect(home).toBeVisible();
 

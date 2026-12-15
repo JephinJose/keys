@@ -5,7 +5,7 @@ import { findSound, searchSounds, soundKey } from '../presets/expanded';
 import { ALL_TONES, toneName, type Tone } from '../protocol/tones';
 import { useChanges } from './hooks';
 import { UsbIcon } from './icons';
-import { hiddenReady, linkType } from '../link';
+import { hiddenReady } from '../link';
 
 /** One of the FP-30's own sounds, or the key of a hidden one. */
 export type SoundChoice = { tone: Tone } | { sound: string };
@@ -20,6 +20,8 @@ const FILTERS: { label: string; categories: string[]; tones: (t: Tone) => boolea
 ];
 const FAVORITES = '★';
 const ALL = 'All';
+/** Up front, the ones played most; the rest behind ›. */
+const MAIN = ['Piano', 'Organ', 'Bass', 'Strings'];
 
 export const filterOf = (choice: SoundChoice | null): string =>
   (choice && FILTERS.find((f) => ('tone' in choice ? f.tones(choice.tone) : f.categories.includes(findSound(choice.sound)?.category ?? '')))?.label) ?? ALL;
@@ -40,6 +42,7 @@ export function SoundList({ app, selected, start, builtIn = true, pick }: {
   useChanges(library.onChange, settings.onChange, rig.session.onChange);
   const [filter, setFilter] = useState(start ?? filterOf(selected));
   const [query, setQuery] = useState('');
+  const [more, setMore] = useState(!MAIN.includes(start ?? filterOf(selected)));
   const usb = hiddenReady(app);
   const favorites = library.library.favoriteSounds;
   const group = FILTERS.find((f) => f.label === filter);
@@ -52,7 +55,6 @@ export function SoundList({ app, selected, start, builtIn = true, pick }: {
     return words.length > 0 || !group || group.categories.includes(s.category);
   });
   const isTone = (t: Tone) => selected !== null && 'tone' in selected && selected.tone.category === t.category && selected.tone.index === t.index;
-  const overBluetooth = rig.session.snapshot.status === 'ready' && linkType(rig.transport) === 'Bluetooth';
 
   const [ref, pager] = usePager<HTMLDivElement>();
   return (
@@ -60,20 +62,15 @@ export function SoundList({ app, selected, start, builtIn = true, pick }: {
       <div class="sound-side">
       <div class="sound-filters">
         <div class="chips">
-          {[...FILTERS.map((f) => f.label), ALL, FAVORITES].map((label) => (
+          {(more ? [...FILTERS.map((f) => f.label).filter((l) => !MAIN.includes(l)), ALL, FAVORITES] : MAIN).map((label) => (
             <button type="button" key={label} aria-pressed={label === filter} aria-label={label === FAVORITES ? 'Favourite sounds' : label}
               onClick={() => { setFilter(label); setQuery(''); }}>{label}</button>
           ))}
+          <button type="button" class="more" aria-label={more ? 'Main sounds' : 'More sounds'} onClick={() => setMore(!more)}>{more ? '‹' : '›'}</button>
         </div>
         <input type="search" placeholder="Search all sounds" aria-label="Search sounds" value={query}
           onInput={(e) => setQuery(e.currentTarget.value)} />
       </div>
-      {!usb && (
-        <div class="notice calm">
-          <span>Sounds with <UsbIcon /> need the piano on a USB cable.</span>
-          {overBluetooth && <button type="button" onClick={() => settings.set({ hiddenAnyway: true })}>Use them anyway</button>}
-        </div>
-      )}
       </div>
       <div class="sound-list paged" ref={ref}>{pager}
       <ul class="sounds">

@@ -28,7 +28,7 @@ export function Backup({ library }: { library: LibraryStore }) {
     <>
       <section>
         <h2>Backup</h2>
-        <p>Presets live only in this browser. A backup file keeps them safe and moves them to another device.</p>
+        <p class="hint">Presets live only in this browser. A backup keeps them safe and moves them.</p>
         <button type="button" class="plain" disabled={busy || library.presets.length === 0}
           onClick={() => run(() => exportBackup(library))}>Export backup</button>
         <label class="button plain">
@@ -58,11 +58,11 @@ export function Backup({ library }: { library: LibraryStore }) {
       {library.versions.length > 0 && (
         <section>
           <h2>Older versions</h2>
-          <p>Going back keeps your current presets in this list too.</p>
+          <p class="hint">Going back keeps your current presets here too.</p>
           <ul class="list">
             {library.versions.map((v) => (
               <li key={`${v.savedAt}${v.reason}`}>
-                <span>{new Date(v.savedAt).toLocaleString()}<small>{v.reason}, {count(v.library.presets.length)}</small></span>
+                <span>{new Date(v.savedAt).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}<small>{v.reason}, {count(v.library.presets.length)}</small></span>
                 <button type="button" class="small" onClick={() => {
                   library.restore(v);
                   setMessage('Older version restored.');

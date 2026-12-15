@@ -14,10 +14,8 @@ export function Connection({ app, fallback }: { app: KeysApp; fallback?: () => v
     else void app.connect(app.rig.kind);
   };
   return (
-    <div class="notice" role="alert">
-      <span>{reconnecting ? 'Connecting to the piano. Your last sound keeps playing.' : error?.message ?? 'The piano is not connected.'}</span>
-      {/* While reconnecting, a tap only helps where the Bluetooth sheet can be opened. */}
-      {(!reconnecting || pair) && <button type="button" onClick={connect}>Connect piano</button>}
-    </div>
+    // The words are in the status beside it; this is only the button that helps.
+    // While reconnecting, a tap only helps where the Bluetooth sheet can be opened.
+    (!reconnecting || pair) ? <button type="button" class="chip warn" title={error?.message} onClick={connect}>Connect piano</button> : null
   );
 }

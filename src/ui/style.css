@@ -6,7 +6,7 @@
 * { box-sizing: border-box; }
 body {
   margin: 0; background: var(--bg); color: var(--ink); font: 500 18px/1.45 var(--text);
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(var(--nav) + env(safe-area-inset-bottom)) calc(var(--rail) + env(safe-area-inset-left));
+  padding: env(safe-area-inset-top) var(--sr) calc(var(--nav) + env(safe-area-inset-bottom)) calc(var(--rail) + var(--sl));
   -webkit-text-size-adjust: 100%;
 }
 header, main, .banner { max-width: 44rem; margin: 0 auto; padding: 0 16px; }
@@ -110,7 +110,7 @@ button.swatch[aria-pressed='true'] { box-shadow: 0 0 0 3px #fff; }
 /* Stage: black, big, and nothing moves except the hold indicator. */
 .stage {
   position: fixed; inset: 0 0 calc(var(--nav) + env(safe-area-inset-bottom)); z-index: 3; display: grid; gap: 8px; background: #000; overflow: hidden;
-  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left));
+  padding: max(10px, env(safe-area-inset-top)) max(12px, var(--sr)) 10px max(12px, var(--sl));
   grid-template: 'top top' auto 'messages messages' auto 'tabs tabs' auto 'center center' minmax(0, 1fr) 'keys keys' auto 'controls controls' auto 'upnext upnext' auto 'prev next' 80px 'panic lock' auto / 2fr 3fr;
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
@@ -172,7 +172,7 @@ label.check { color: var(--ink); display: flex; align-items: center; gap: 12px; 
 label.check input { width: 24px; height: 24px; min-height: 0; margin: 0; accent-color: var(--ink); }
 .picker {
   position: fixed; inset: 0; z-index: 10; overflow-y: auto; background: #000;
-  padding: 0 max(16px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(16px, env(safe-area-inset-left));
+  padding: 0 max(16px, var(--sr)) env(safe-area-inset-bottom) max(16px, var(--sl));
 }
 .picker-top { position: sticky; top: 0; z-index: 1; padding: max(10px, env(safe-area-inset-top)) 0 4px; background: #000; }
 .picker .sounds li { display: flex; gap: 6px; }
@@ -252,7 +252,7 @@ input.name { width: 100%; font-size: 24px; font-weight: 800; }
 /* The five places, always under the thumb. */
 .nav {
   position: fixed; inset: auto 0 0; z-index: 4; display: flex; justify-content: center; background: var(--panel); border-top: 1px solid var(--line);
-  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  padding: 0 var(--sr) env(safe-area-inset-bottom) var(--sl);
 }
 .nav button {
   flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; max-width: 150px; min-width: 0;
@@ -395,8 +395,8 @@ label.volume:not(.button) { display: grid; grid-template-columns: 1fr auto; alig
   :root { --nav: 0px; --rail: 88px; --side: clamp(120px, 14vw, 180px); }
 
   .nav {
-    inset: 0 auto 0 0; flex-direction: column; width: calc(var(--rail) + env(safe-area-inset-left)); border-top: 0; border-right: 1px solid var(--line);
-    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left);
+    inset: 0 auto 0 0; flex-direction: column; width: calc(var(--rail) + var(--sl)); border-top: 0; border-right: 1px solid var(--line);
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) var(--sl);
   }
   .nav button { max-width: none; max-height: 120px; }
 
@@ -429,7 +429,7 @@ label.volume:not(.button) { display: grid; grid-template-columns: 1fr auto; alig
   .hand { font-size: 20px; }
   .keyboard { height: 150px; }
   /* Over the pads: the control that opened it and the keys stay free. */
-  .sheet { inset: calc(env(safe-area-inset-top) + 84px) calc(env(safe-area-inset-right) + 16px) auto auto; width: 50%; border-radius: 20px; }
+  .sheet { inset: calc(env(safe-area-inset-top) + 84px) calc(var(--sr) + 16px) auto auto; width: 50%; border-radius: 20px; }
 
   header, .banner { max-width: none; } header { padding-top: 8px; } header .back { min-height: 44px; padding: 4px 16px; }
   .layouts button { min-height: 72px; }
@@ -446,11 +446,11 @@ label.volume:not(.button) { display: grid; grid-template-columns: 1fr auto; alig
   .sound-side .chips { flex-wrap: wrap; }
   .sounds { margin-top: 8px; }
   .picker > * { max-width: none; margin-inline: 0; }
-  .picker { display: grid; grid-template: 'top top' auto 'side list' auto 'leave list' 1fr / minmax(0, 36%) minmax(0, 1fr); gap: 0 28px; align-items: start; padding-left: max(24px, env(safe-area-inset-left)); padding-right: max(24px, env(safe-area-inset-right)); }
+  .picker { display: grid; grid-template: 'top top' auto 'side list' auto 'leave list' 1fr / minmax(0, 36%) minmax(0, 1fr); gap: 0 28px; align-items: start; padding-left: max(24px, var(--sl)); padding-right: max(24px, var(--sr)); }
   .picker-top { grid-area: top; } .picker .sound-side { grid-area: side; position: sticky; top: 70px; } .picker .sound-list { grid-area: list; } .picker > .plain { grid-area: leave; }
 
   .stage {
-    inset: 0 0 0 calc(var(--rail) + env(safe-area-inset-left)); padding-left: 12px; padding-bottom: max(10px, env(safe-area-inset-bottom));
+    inset: 0 0 0 calc(var(--rail) + var(--sl)); padding-left: 12px; padding-bottom: max(10px, env(safe-area-inset-bottom));
     grid-template:
       'prev top next' auto 'prev messages next' auto 'prev tabs next' auto 'prev center next' minmax(0, 1fr)
       'prev upnext next' auto 'panic controls lock' auto 'keys keys keys' auto / var(--side) minmax(0, 1fr) var(--side);
@@ -487,7 +487,7 @@ label.volume:not(.button) { display: grid; grid-template-columns: 1fr auto; alig
   .pad { min-height: 60px; padding: 6px 8px 6px 26px; font-size: 16px; } .pad::before { left: 10px; width: 8px; height: 8px; top: calc(50% - 4px); }
   .hands { margin-bottom: 1px; } .hand, .stage .hand { font-size: 14px; }
   .keyboard { height: 40px; }
-  .sheet { top: calc(env(safe-area-inset-top) + 54px); right: calc(env(safe-area-inset-right) + 10px); width: calc((100% - var(--rail) - env(safe-area-inset-left) - env(safe-area-inset-right)) * 0.56); padding: 2px 10px; }
+  .sheet { top: calc(env(safe-area-inset-top) + 54px); right: calc(var(--sr) + 10px); width: calc((100% - var(--rail) - var(--sl) - var(--sr)) * 0.56); padding: 2px 10px; }
   .sheet .chips button { min-height: 44px; padding: 2px 10px; font-size: 15px; } .sheet p { margin: 6px 0; font-size: 16px; } .sheet button.plain { min-height: 44px; margin: 8px 0; }
 
   .editor, .new { gap: 0 18px; } .editor { padding-top: 6px; }
@@ -579,7 +579,7 @@ label.volume:not(.button) { display: grid; grid-template-columns: 1fr auto; alig
 .bank-slots { flex: 1; min-height: 0; display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr)); gap: 8px; }
 .bank-slots .pad { min-height: 0; height: 100%; margin: 0; }
 .bank-slots .pad strong { font-size: 20px; }
-.overlay { position: fixed; z-index: 5; inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) calc(var(--rail) + env(safe-area-inset-left));
+.overlay { position: fixed; z-index: 5; inset: env(safe-area-inset-top) var(--sr) env(safe-area-inset-bottom) calc(var(--rail) + var(--sl));
   display: flex; flex-direction: column; gap: 10px; padding: 12px 16px; background: var(--bg); }
 .overlay-head { display: flex; align-items: center; gap: 10px; }
 .overlay-head h2 { flex: 1; margin: 0; }
@@ -630,7 +630,7 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 #app > header { width: 100%; max-width: none; margin: 0; min-height: 52px; padding-top: 4px; }
 #app > header .pill { margin-left: auto; }
 /* In the sound picker the top row is its own: the pages turn from the bottom corner. */
-.picker .pager { top: auto; bottom: calc(env(safe-area-inset-bottom) + 8px); left: auto; right: calc(env(safe-area-inset-right) + 12px); transform: none; z-index: 11; }
+.picker .pager { top: auto; bottom: calc(env(safe-area-inset-bottom) + 8px); left: auto; right: calc(var(--sr) + 12px); transform: none; z-index: 11; }
 .picker .sound-list { padding-bottom: 56px; }
 /* Asleep: pure black, which an OLED shows by switching its pixels off. */
 .sleep { position: fixed; inset: 0; z-index: 100; background: #000; cursor: none; }
@@ -696,3 +696,108 @@ img, svg { -webkit-user-drag: none; }
 .editor > .picker .sound-list { width: 100%; align-self: stretch; }
 @media (orientation: landscape) and (max-height: 500px) { .editor > .picker .sound-list { column-width: 150px; } }
 .paged > ul, .paged > ol, .paged > .families, .paged > div:has(> ul) { break-inside: auto; }
+/* Settings: panels like a car's settings screen, small lettering, compact controls. */
+.settings { column-width: 250px; column-gap: 12px; }
+.settings > section, .settings > .tiles { margin: 0 0 12px; padding: 10px 12px; border-radius: 14px; background: var(--panel); }
+.settings > .tiles { background: none; padding: 0; }
+.settings h2 { margin: 0 0 6px; font: 700 13px var(--panel-text); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.settings p { margin: 4px 0 8px; font-size: 15px; line-height: 1.3; }
+.settings .hint { font-size: 14px; }
+.settings button, .settings .button, .settings label.button { min-height: 48px; margin: 6px 0; padding: 6px 14px; font-size: 16px; }
+.settings .tiles button { margin: 0; }
+.settings select { min-height: 44px; font-size: 15px; }
+.settings label:not(.check, .button) { display: block; margin: 4px 0; font-size: 14px; color: var(--muted); }
+.settings label.check { font-size: 15px; gap: 10px; }
+.settings .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.settings .setting-row span { min-width: 0; font-size: 15px; }
+.settings .setting-row strong { margin-right: 6px; }
+.settings .setting-row button { flex: none; width: auto; margin: 4px 0; }
+.settings .box { padding: 8px 10px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .settings { column-width: 230px; column-gap: 10px; }
+  .settings > section { padding: 8px 10px; margin-bottom: 8px; }
+  .settings button, .settings .button, .settings label.button { min-height: 42px; margin: 4px 0; font-size: 15px; }
+  .settings p { margin: 2px 0 6px; font-size: 14px; } .settings .hint { font-size: 13px; }
+}
+.settings .tiles { grid-template-columns: 1fr 1fr; }
+.settings .tiles button { min-height: 48px; padding: 4px 8px; font-size: 15px; }
+.settings .list { margin: 0; padding: 0; list-style: none; }
+.settings .list li { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 0; padding: 3px 0; font-size: 14px; line-height: 1.2; border-top: 1px solid var(--line); }
+.settings .list li span { min-width: 0; }
+.settings .list small { display: block; color: var(--muted); font-size: 12px; }
+.settings .list button { flex: none; width: auto; min-height: 38px; margin: 0; padding: 2px 10px; font-size: 14px; }
+
+/* The sides: held with the charging port on the left, the notch is always on the right. Some iPhone browsers report no safe area at all, so the right keeps its room anyway. */
+:root { --sl: env(safe-area-inset-left); --sr: env(safe-area-inset-right); --bar: 40px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  :root { --sl: env(safe-area-inset-left); --sr: max(env(safe-area-inset-right), 40px); --bar: 32px; }
+}
+
+/* The top bar: thin, like a menu bar. Small things only. */
+#app > header.topbar { display: flex; align-items: center; gap: 8px; width: 100%; max-width: none; min-height: var(--bar); height: var(--bar); margin: 0; padding: 0 12px; flex: none; }
+.topbar-gap { flex: 1; }
+.topbar button { width: auto; min-height: 0; height: calc(var(--bar) - 8px); margin: 0; padding: 0 12px; border-radius: 9px; font-size: 14px; }
+.topbar .back { background: var(--fill); color: var(--ink); }
+.topbar .link { padding: 0 4px; background: none; }
+.topbar .pill { font-size: 13px; }
+.topbar .chip { background: var(--fill); color: var(--ink); }
+.topbar .chip.warn { background: var(--tint-fill); color: var(--right); }
+.topbar .panic { font-size: 13px; padding: 0 12px; }
+.pager { top: calc(env(safe-area-inset-top) + 2px); padding: 2px; border-radius: 12px; box-shadow: none; }
+.pager button { width: 44px; min-height: 0; height: calc(var(--bar) - 8px); font-size: 22px; }
+.pager span { min-width: 2.6em; text-align: center; font-size: 13px; }
+.banner { display: none; }
+
+/* Home: the name runs the full width; status and Panic are up in the bar. */
+@media (orientation: landscape) {
+  .home { grid-template: 'display display' auto 'controls pads' minmax(0, 1fr) 'keys keys' auto / minmax(0, 38%) minmax(0, 1fr); padding-top: 4px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .home { grid-template-columns: minmax(0, 43%) minmax(0, 1fr); padding-top: 2px; }
+}
+
+/* Tone: layouts, keys and a strip per sound on the left; Sounds or Settings on the right. */
+.editor { grid-template: 'side tabs' auto 'side right' minmax(0, 1fr) / minmax(0, 42%) minmax(0, 1fr); gap: 8px 20px; }
+.editor > .editor-side { grid-area: side; display: flex; flex-direction: column; gap: 8px; }
+.editor > .side-tabs { grid-area: tabs; }
+.editor > .editor-main, .editor > .picker { grid-area: right; visibility: visible; }
+.side-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 14px; background: var(--panel); }
+.side-tabs button { flex: 1; width: auto; min-height: 44px; margin: 0; padding: 0 10px; background: none; color: var(--muted); font-size: 16px; }
+.side-tabs button[aria-pressed='true'] { background: var(--ink); color: #000; }
+.name-row { display: flex; gap: 8px; align-items: center; }
+.name-row input.name { flex: 1; min-width: 0; margin: 0; }
+.name-row .new { flex: none; width: auto; margin: 0; min-height: 48px; padding: 0 14px; background: var(--fill); color: var(--right); }
+.editor-side .editor-state { margin: 0; min-height: 0; }
+.editor-side .editor-state .sound { margin: 0; font-size: 14px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.editor-side .layouts { margin: 0; }
+.editor-side .keyboard { margin: 0; }
+.strips { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.layer-strip { display: flex; align-items: stretch; gap: 6px; padding: 4px; border-radius: 14px; background: var(--panel); border-left: 4px solid var(--edge); }
+.layer-strip.left { border-left-color: var(--left); } .layer-strip.right { border-left-color: var(--right); }
+.layer-name { flex: 1; min-width: 0; width: auto; min-height: 48px; margin: 0; padding: 2px 10px; text-align: left; background: none; color: var(--ink); border-radius: 10px; }
+.layer-name small { display: block; font: 700 11px var(--panel-text); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.layer-name span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 700; }
+.layer-name[aria-pressed='true'] { background: var(--tint-fill); box-shadow: inset 0 0 0 2px var(--right); }
+.mini, .layer-strip .stepper { display: grid; grid-template: auto 1fr / 34px minmax(2.6em, auto) 34px; align-items: center; flex: none; margin: 0; padding: 0; background: none; }
+.mini small, .layer-strip .stepper-name { grid-column: 1 / -1; text-align: center; font: 700 10px var(--panel-text); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.mini button, .layer-strip .stepper button { width: 34px; min-height: 30px; height: 30px; margin: 0; padding: 0; border-radius: 9px; background: var(--fill); color: var(--ink); font-size: 18px; }
+.mini output, .layer-strip .stepper output { text-align: center; font-size: 14px; font-weight: 700; }
+.layer-strip .stepper .clear { display: none; }
+.editor > .picker { padding: 0; }
+.editor > .picker > .plain { margin: 0; }
+.sound-filters .chips button.more { flex: none; width: 44px; padding: 0; font-size: 20px; background: var(--fill); color: var(--ink); }
+@media (orientation: landscape) and (max-height: 500px) {
+  .editor { gap: 4px 12px; }
+  .editor > .editor-side { gap: 4px; }
+  .side-tabs button { min-height: 34px; font-size: 14px; }
+  .name-row input.name { min-height: 38px; font-size: 18px; padding: 2px 10px; } .name-row .new { min-height: 38px; font-size: 14px; }
+  .editor-side .editor-state { display: flex; align-items: center; gap: 6px; } .editor-side .editor-state .summary { display: none; } .editor-side .editor-state button { min-height: 30px; padding: 0 10px; font-size: 13px; }
+  .editor-side .layouts button { min-height: 40px; }
+  .editor-side .layouts .icon, .editor-side .layouts svg { display: none; }
+  .layer-name { min-height: 38px; } .layer-name span { font-size: 14px; } .layer-name small { font-size: 9px; }
+  .mini, .layer-strip .stepper { grid-template-columns: 28px minmax(2.2em, auto) 28px; }
+  .mini button, .layer-strip .stepper button { width: 28px; height: 24px; min-height: 24px; font-size: 15px; }
+  .mini output, .layer-strip .stepper output { font-size: 12px; }
+}
+.name-row .new { white-space: nowrap; }
+.layer-name { min-width: 84px; }

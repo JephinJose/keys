@@ -10,6 +10,8 @@ import { UsbIcon } from './icons';
 import { formatValue, signed } from './labels';
 import { hiddenReady } from '../link';
 import { RotaryButton } from './stage/RotaryButton';
+import { familyOfSound, familyOfTone } from '../presets/family';
+import { zonesOf } from '../presets/expanded';
 
 /** Minus, a value, plus. Big enough to hit without looking for long. */
 export function Dial({ label, value, down, up, reset, disabled, note }: {
@@ -176,6 +178,11 @@ export function EffectKeys({ app }: { app: KeysApp }) {
   const preset = stage.selected ? stage.current : null;
   if (!preset || (!preset.expanded && !preset.values.tone)) return null;
   const { expanded } = preset;
+  // Rotary and the rest belong to organs: a plain piano shows none of it.
+  const organ = expanded
+    ? zonesOf(expanded).some((z) => z.layers.some((l) => familyOfSound(l.sound) === 'organ'))
+    : [preset.values.tone, preset.values.dualTone2, preset.values.splitLeftTone].some((t) => t && familyOfTone(t) === 'organ');
+  if (!organ) return null;
   const now = expanded?.effect?.type ?? null;
   const usb = hiddenReady(app);
   const choose = (type: EffectName | null) => {

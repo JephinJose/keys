@@ -6,7 +6,6 @@ import type { KeysApp } from '../app';
 import { FAMILY_NAMES, type Family } from '../presets/family';
 import { toneName } from '../protocol/tones';
 import { exportBackup } from './Backup';
-import { Connection } from './Connection';
 import { useChanges, useJob } from './hooks';
 import { KeyboardStrip, splitShare } from './KeyboardStrip';
 import { DEFAULT_SPLIT, STATUS, handsOf, splitOf } from './labels';
@@ -16,7 +15,6 @@ import { NoticeBar } from './NoticeBar';
 import { Pads } from './Pads';
 import { EffectKeys, ToneDials, TransposeDial, VolumeSlider } from './PlayControls';
 import { SoundState, canResend } from './SoundState';
-import { HoldButton } from './stage/HoldButton';
 
 export interface Notice {
   text: string;
@@ -96,11 +94,10 @@ function Chord({ app }: { app: KeysApp }) {
 }
 
 /** What the piano is set to, at a glance. */
-function Display({ app, edit, setNotice, goConnect }: {
+function Display({ app, edit, setNotice }: {
   app: KeysApp;
   edit: (id: string, isNew?: boolean) => void;
   setNotice: (notice: Notice) => void;
-  goConnect: () => void;
 }) {
   const { stage, library } = app;
   const { session, recaller, guard } = app.rig;
@@ -146,17 +143,15 @@ function Display({ app, edit, setNotice, goConnect }: {
         {!preset && ready && !guard.active && <button type="button" disabled={busy} onClick={capture}>Save as preset</button>}
       </div>
       {error && <p role="alert">{error}</p>}
-      <Connection app={app} fallback={goConnect} />
     </section>
   );
 }
 
-export function MainScreen({ app, edit, addPreset, goNew, goConnect, notice, setNotice }: {
+export function MainScreen({ app, edit, addPreset, goNew, notice, setNotice }: {
   app: KeysApp;
   edit: (id: string, isNew?: boolean) => void;
   addPreset: (family: Family) => void;
   goNew: () => void;
-  goConnect: () => void;
   notice: Notice | null;
   setNotice: (notice: Notice | null) => void;
 }) {
@@ -164,18 +159,11 @@ export function MainScreen({ app, edit, addPreset, goNew, goConnect, notice, set
   const { session, player, recaller, guard } = app.rig;
   useChanges(stage.onChange, session.onChange, session.state.onChange, recaller.onChange, player.onChange, guard.onChange, library.onChange, settings.onChange);
   const [later, setLater] = useState(false);
-  const [panicked, setPanicked] = useState(false);
   const { run, error } = useJob();
 
   return (
     <main class="home">
-      <div class="home-bar">
-        <button type="button" class="link" onClick={goConnect}><StatusPill app={app} /></button>
-        <HoldButton ms={500} class="panic" onHold={() => { app.panic(); setPanicked(true); setTimeout(() => setPanicked(false), 2500); }}>
-          {panicked ? 'All sound stopped' : 'Hold: Panic'}
-        </HoldButton>
-      </div>
-      <Display app={app} edit={edit} setNotice={setNotice} goConnect={goConnect} />
+      <Display app={app} edit={edit} setNotice={setNotice} />
       <Keybed app={app} chord />
       <section class="controls" aria-label="Controls">
         <div class="strip"><TransposeDial app={app} /><VolumeSlider app={app} /></div>

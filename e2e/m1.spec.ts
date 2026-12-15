@@ -36,13 +36,13 @@ test('Local Control test counts down and can be stopped', async ({ page }) => {
   await openDemoLab(page);
   await button(page, 'Local Control').click();
   await button(page, 'Start the test').click();
-  await expect(page.getByText('Keys are playing through the app.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Back to piano' })).toBeVisible();
   await expect(page.getByRole('timer')).toHaveText('7');
   await button(page, 'Bring the keys back now').click();
-  await expect(page.getByText('Keys are playing through the app.')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Back to piano' })).toBeHidden();
   await button(page, 'Start the test').click();
   await expect(page.getByRole('timer')).toBeHidden({ timeout: 10_000 });
-  await expect(page.getByText('Keys are playing through the app.')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Back to piano' })).toBeHidden();
 });
 
 test('GS sounds play, and leaving gives the keys back', async ({ page }, info) => {
@@ -51,11 +51,11 @@ test('GS sounds play, and leaving gives the keys back', async ({ page }, info) =
   await button(page, 'GS sounds').click();
   await page.getByRole('searchbox').fill('wurly 200');
   await button(page, /^Wurly 200/).first().click();
-  await expect(page.getByText('Keys are playing through the app.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Back to piano' })).toBeVisible();
   await page.screenshot({ path: info.outputPath('sounds.png') });
   await noSidewaysScroll(page);
   await button(page, 'MIDI log').click();
-  await expect(page.getByText('Keys are playing through the app.')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Back to piano' })).toBeHidden();
   await expect(page.getByTestId('midi-log')).toContainText('OUT B0 7A 7F');
 });
 

@@ -22,7 +22,8 @@ export const nav = (page: Page, name: 'Home' | 'Tone' | 'Presets' | 'Stage' | 'S
   page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true }).click();
 /** A new preset from the list of all sounds. `hidden` takes the one behind the USB sign. */
 export async function newSound(page: Page, sound: string, hidden = false) {
-  await nav(page, 'Tone');
+  await nav(page, 'Presets');
+  await button(page, 'New preset').click();
   await page.getByLabel('Search sounds').fill(sound);
   await page.locator('.sounds li').filter({ has: page.locator('span', { hasText: new RegExp(`^${sound}$`) }) })
     .filter(hidden ? { has: page.locator('.usb') } : { hasText: 'Built in' }).first().getByRole('button').first().click();
@@ -32,9 +33,7 @@ export async function newSound(page: Page, sound: string, hidden = false) {
 
 /** A new preset opens with its sounds beside the layouts; Settings shows the rest. */
 export async function closeSounds(page: Page) {
-  const done = page.getByRole('dialog', { name: 'Choose a sound' }).getByRole('button', { name: 'Settings', exact: true });
-  await expect(done).toBeVisible();
-  await done.click();
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Settings', exact: true }).click();
 }
 
 /** From any screen to the presets. */
@@ -53,8 +52,8 @@ export async function startDemo(page: Page) {
 /** A preset that changes only what you choose. */
 export async function newEmpty(page: Page, name: string) {
   await toMain(page);
-  await nav(page, 'Tone');
-  await button(page, /^Empty/).click();
+  await nav(page, 'Presets');
+  await button(page, 'New preset').click();
   await closeSounds(page);
   await page.getByLabel('Name', { exact: true }).fill(name);
 }

@@ -64,7 +64,7 @@ export function StageView({ app, awake, editPreset }: {
       </div>
       <div class="stage-messages">
         <Connection app={app} />
-        {guard.active && <div class="notice" role="alert"><span>Keys are playing through the app.</span></div>}
+        {guard.active && linkType(app.rig.transport) !== 'USB' && <div class="notice" role="alert"><span>Keys are playing through the app.</span></div>}
         {tip && (
           <div class="notice calm">
             <span>This browser can't keep the screen on. In iOS Settings, Display & Brightness, set Auto-Lock to Never.</span>

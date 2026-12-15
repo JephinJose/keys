@@ -1,9 +1,11 @@
+import { familyOfSound } from '../presets/family';
+import { createOrgan } from '../presets/expanded';
 import { usePager } from './Paged';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
 import { layerFor, toHidden, twinOf } from '../presets/convert';
-import { MODE, isRelevant, isValid, type Preset, type PresetField, type PresetValues } from '../presets/preset';
+import { MODE, newId, isRelevant, isValid, type Preset, type PresetField, type PresetValues } from '../presets/preset';
 import { PARAMS, paramDef, type NumberParam } from '../protocol/params';
 import { toneName, type Tone } from '../protocol/tones';
 import type { Save } from './Editor';
@@ -15,6 +17,7 @@ import { hiddenReady } from '../link';
 import { PianoIdeas } from './PlayControls';
 import type { SoundChoice } from './SoundList';
 import { SoundPicker } from './SoundPicker';
+import { SideTabs, Strip, type Side } from './ToneParts';
 
 const LEAVE = 'Leave as is';
 type Patch = { [N in PresetField]?: PresetValues[N] | undefined };
@@ -30,9 +33,9 @@ const STRINGS: Tone = { category: 2, index: 0 };
 const START: Partial<Record<NumberField, number>> = { ambience: 2, splitPoint: DEFAULT_SPLIT };
 
 /** Minus, the value, plus. Quick to hit without looking closely. */
-function Stepper({ field, value, change }: { field: NumberField; value: number | undefined; change: Change }) {
+function Stepper({ field, value, change, label }: { field: NumberField; value: number | undefined; change: Change; label?: string }) {
   const { min, max } = paramDef(field) as NumberParam;
-  const name = FIELD_NAMES[field];
+  const name = label ?? FIELD_NAMES[field];
   const step = (by: number) => {
     const from = value ?? START[field] ?? Math.max(min, 0);
     change({ [field]: value === undefined ? from : Math.max(min, Math.min(max, from + by)) });
@@ -104,7 +107,8 @@ export function PanelEditor({ app, preset, change, save, live, head, sound: shar
   foot: ComponentChildren;
 }) {
   const { values } = preset;
-  const [picking, setPicking] = useState<ToneField | null>(fresh ? 'tone' : null);
+  const [target, setTarget] = useState<ToneField>('tone');
+  const [side, setSide] = useState<Side>(fresh ? 'sounds' : 'settings');
   const mode = values.keyboardMode;
   const usb = hiddenReady(app);
   const choose = (layout: Layout) => {
@@ -124,6 +128,10 @@ export function PanelEditor({ app, preset, change, save, live, head, sound: shar
   const layout: Layout | undefined = mode === MODE.split ? 'split' : mode === MODE.dual ? 'two' : mode === MODE.single ? 'one' : undefined;
   const pick = (field: ToneField, choice: SoundChoice) => {
     if ('tone' in choice) return change({ [field]: choice.tone });
+    // A hidden organ on its own comes with its rotary speaker, ready to play.
+    if (field === 'tone' && mode !== MODE.split && mode !== MODE.dual && familyOfSound(choice.sound) === 'organ') {
+      return save({ expanded: createOrgan(newId(), choice.sound) });
+    }
     // One hidden sound takes the others along: the piano plays either its own sounds or hidden ones.
     const setup = toHidden(values, field === 'tone' ? choice.sound : undefined);
     const second = layerFor(choice.sound);
@@ -133,17 +141,23 @@ export function PanelEditor({ app, preset, change, save, live, head, sound: shar
     });
   };
 
-  const sound = (field: ToneField, label: string, side = '') => (
-    <button type="button" class={`sound-button ${side}`} onClick={() => setPicking(field)}>
-      <small>{label}</small>{values[field] ? toneName(values[field]) : 'As is'}
-    </button>
-  );
+
   const steppers = (...fields: NumberField[]) =>
     fields.filter((f) => isRelevant(f, mode)).map((f) => <Stepper key={f} field={f} value={values[f]} change={change} />);
-  const picked = picking && values[picking];
   const end = values.brilliance === PARAMS.brilliance.max ? 'brighter' : values.brilliance === PARAMS.brilliance.min ? 'mellower' : null;
 
   const [ref, pager] = usePager<HTMLDivElement>();
+  const strip = (field: ToneField, label: string, where: '' | 'left' | 'right', ...fields: NumberField[]) => (
+    <Strip side={where} label={label} name={values[field] ? toneName(values[field]) : 'As is'} on={side === 'sounds' && target === field}
+      choose={() => { setTarget(field); setSide('sounds'); }}>
+      {fields.filter((f) => isRelevant(f, mode)).map((f) => (
+        <Stepper key={f} field={f} value={values[f]} change={change} label={f.endsWith('Shift') ? 'Octave' : 'Balance'} />
+      ))}
+    </Strip>
+  );
+  // A slot that is gone, after the layout changed, gives the list back to the main sound.
+  const slots: ToneField[] = mode === MODE.split ? ['splitLeftTone', 'tone'] : mode === MODE.dual ? ['tone', 'dualTone2'] : ['tone'];
+  const aim = slots.includes(target) ? target : 'tone';
   return (
     <>
       <div class="editor-side">
@@ -151,31 +165,29 @@ export function PanelEditor({ app, preset, change, save, live, head, sound: shar
         <LayoutPicker value={layout} usb={usb} choose={choose} />
         <KeyboardStrip split={mode === MODE.split ? values.splitPoint ?? DEFAULT_SPLIT : null} keys={app.rig.keys} min={35} max={95}
           onSplit={mode === MODE.split ? (note) => change({ splitPoint: note }) : undefined} />
-        {mode === MODE.split && <p class="hint">Touch the keyboard to move the split.</p>}
+        <div class="strips">
+          {mode === MODE.split ? (
+            <>
+              {strip('splitLeftTone', 'Left hand', 'left', 'splitLeftShift', 'splitBalance')}
+              {strip('tone', 'Right hand', 'right')}
+            </>
+          ) : mode === MODE.dual ? (
+            <>
+              {strip('tone', 'Main sound', '')}
+              {strip('dualTone2', 'Second sound', '', 'dualTone2Shift', 'dualBalance')}
+            </>
+          ) : strip('tone', 'Sound', '')}
+        </div>
       </div>
+      <SideTabs side={side} choose={setSide} />
+      {side === 'sounds' ? (
+        <SoundPicker app={app} selected={values[aim] ? { tone: values[aim]! } : null} live={live} pick={(choice) => pick(aim, choice)}
+          leave={aim === 'tone' ? undefined : () => change({ [aim]: undefined })} />
+      ) : (
       <div class="editor-main paged" ref={ref}>{pager}
       {shared}
-      <section aria-label="Sound">
-        {mode === MODE.split ? (
-          <>
-            <div class="sides">
-              {sound('splitLeftTone', 'Left hand', 'left')}
-              {sound('tone', 'Right hand', 'right')}
-            </div>
-            {steppers('splitPoint', 'splitLeftShift', 'splitBalance')}
-          </>
-        ) : mode === MODE.dual ? (
-          <>
-            <div class="sides">
-              {sound('tone', 'Main sound')}
-              {sound('dualTone2', 'Second sound')}
-            </div>
-            {steppers('dualTone2Shift', 'dualBalance')}
-          </>
-        ) : sound('tone', 'Sound')}
-        {mode === MODE.twin && <p class="hint">Both halves of the keyboard play the same notes, for two players.</p>}
-      </section>
-
+      {mode === MODE.split && <section aria-label="Split">{steppers('splitPoint')}</section>}
+      {mode === MODE.twin && <p class="hint">Both halves of the keyboard play the same notes, for two players.</p>}
       <section aria-label="Settings">
         {steppers('brilliance', 'ambience')}
         {end && <PianoIdeas app={app} preset={preset} direction={end} choose={save} />}
@@ -214,13 +226,6 @@ export function PanelEditor({ app, preset, change, save, live, head, sound: shar
       </details>
       {foot}
       </div>
-      {picking && (
-        <SoundPicker app={app} selected={picked ? { tone: picked } : null} live={live} pick={(choice) => pick(picking, choice)}
-          leave={picking === 'tone' ? undefined : () => change({ [picking]: undefined })} close={() => setPicking(null)}
-          slots={(mode === MODE.split ? [['splitLeftTone', 'Left hand'], ['tone', 'Right hand']] as const
-            : mode === MODE.dual ? [['tone', 'Main sound'], ['dualTone2', 'Second sound']] as const : []).map(([field, label]) => ({
-            label, on: picking === field, choose: () => setPicking(field),
-          }))} />
       )}
     </>
   );

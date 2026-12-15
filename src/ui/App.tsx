@@ -7,9 +7,10 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { Help } from './Help';
 import { useChanges } from './hooks';
 import { Lab } from './lab/Lab';
-import { MainScreen, StatusPill, type Notice } from './MainScreen';
+import { MainScreen, type Notice } from './MainScreen';
+import { TopBar } from './TopBar';
 import { NavBar, type Place } from './NavBar';
-import { NewPreset } from './NewPreset';
+import { starters } from './NewPreset';
 import { PresetsScreen } from './PresetsScreen';
 import type { Family } from '../presets/family';
 import { Settings } from './Settings';
@@ -18,9 +19,8 @@ import { Sleep } from './Sleep';
 
 type Screen =
   | { name: 'main' | 'connect' | 'presets' | 'settings' | 'lab' }
-  | { name: 'new'; family?: Family }
   | { name: 'help'; from: 'connect' | 'settings' }
-  | { name: 'editor'; id: string; from: 'main' | 'presets'; fresh?: boolean };
+  | { name: 'editor'; id: string; from: 'main' | 'presets' | 'new'; fresh?: boolean };
 
 export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
   // The very first time, connecting comes first. After that, the presets are the app.
@@ -29,7 +29,7 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
   });
   const [notice, setNotice] = useState<Notice | null>(null);
   const { stage } = app;
-  const { session, guard, recaller } = app.rig;
+  const { session, guard } = app.rig;
   useChanges(app.onRigChange, session.onChange, guard.onChange, stage.onChange);
 
   // Once connected, the connect screen has done its job.
@@ -56,15 +56,27 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
     scrollTo(0, 0);
   };
   /** A new preset is played at once, so every change can be heard. */
-  const edit = (id: string, isNew = false) => {
+  const edit = (id: string, isNew = false, from: 'main' | 'presets' | 'new' = screen.name === 'presets' ? 'presets' : 'main') => {
     if (isNew) stage.play(id);
     // Changes made while playing come along: in the editor, everything is saved.
     else if (stage.tweaked && stage.current?.id === id) stage.keep();
-    go({ name: 'editor', id, from: screen.name === 'presets' ? 'presets' : 'main', fresh: isNew });
+    go({ name: 'editor', id, from, fresh: isNew });
+  };
+  /** A new preset, already sounding, with the sounds open beside it. */
+  const fresh = (family: Family = 'piano') => {
+    const { name, values } = starters[family === 'organ' ? 4 : 0];
+    edit(app.library.add(name, values).id, true, 'new');
+  };
+  /** Tone: the last preset played, sounding and ready to change. Only with no presets at all is a new one made. */
+  const tone = () => {
+    const last = stage.current ?? app.library.presets[0];
+    if (last && app.library.find(last.id)) edit(last.id, true, 'new');
+    else fresh();
   };
 
+
   if (stage.active) {
-    const leave = (name: Place) => { go({ name }); stage.unlock(); };
+    const leave = (name: Place) => { if (name === 'new') tone(); else go({ name }); stage.unlock(); };
     return (
       <>
         <ErrorBoundary key="stage" onError={(e) => app.logError(e)} fallback={(retry) => <EmergencyStage app={app} retry={retry} />}>
@@ -78,8 +90,8 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
   }
 
   /** The tab that is lit, also on the screens behind it. */
-  const places: { [N in Screen['name']]?: Place } = { main: 'main', new: 'new', presets: 'presets' };
-  const parent = screen.name === 'help' || screen.name === 'editor' ? screen.from : screen.name === 'lab' ? 'settings' : 'main';
+  const places: { [N in Screen['name']]?: Place } = { main: 'main', presets: 'presets' };
+  const parent = screen.name === 'help' ? screen.from : screen.name === 'editor' ? (screen.from === 'new' ? 'main' : screen.from) : screen.name === 'lab' ? 'settings' : 'main';
   const back = () => {
     if (screen.name === 'connect') app.settings.set({ introSeen: true }); // once is enough
     go({ name: parent } as Screen);
@@ -87,20 +99,8 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
   const editing = screen.name === 'editor';
   return (
     <>
-      {screen.name !== 'main' && (
-        <header>
-          {/* Home is in the bar, so only a screen behind another one needs a way back. */}
-          {/* The editor saves as it goes: the lit place in the bar is the way back. */}
-          {!editing && parent !== 'main' && <button type="button" class="back" aria-label="Back" onClick={back}>‹ Back</button>}
-          <StatusPill app={app} />
-        </header>
-      )}
-      {screen.name !== 'main' && guard.active && (
-        <div class="banner">
-          <span>Keys are playing through the app.</span>
-          <button type="button" onClick={() => { stage.letGo(); recaller.letGo(); }}>Back to piano</button>
-        </div>
-      )}
+      <TopBar app={app} goConnect={() => go({ name: 'connect' })}
+        back={!editing && parent !== 'main' && screen.name !== 'main' ? back : undefined} />
       <ErrorBoundary key={screen.name} onError={(e) => app.logError(e)} fallback={(retry) => (
         <main>
           <h1>This screen stopped working</h1>
@@ -110,17 +110,16 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
         </main>
       )}>
         {screen.name === 'main' && (
-          <MainScreen app={app} edit={edit} addPreset={(family) => go({ name: 'new', family })}
-            goNew={() => go({ name: 'new' })} goConnect={() => go({ name: 'connect' })}
+          <MainScreen app={app} edit={edit} addPreset={fresh}
+            goNew={() => fresh()}
             notice={notice} setNotice={setNotice} />
         )}
         {screen.name === 'connect' && <ConnectScreen app={app} openHelp={() => go({ name: 'help', from: 'connect' })} />}
-        {screen.name === 'new' && <NewPreset app={app} key={screen.family} family={screen.family} edit={edit} done={() => go({ name: 'main' })} />}
         {screen.name === 'editor' && (
-          <Editor app={app} key={screen.id} id={screen.id} fresh={screen.fresh} close={() => setScreen({ name: screen.from })} home={() => go({ name: 'main' })} setNotice={setNotice} />
+          <Editor app={app} key={screen.id} id={screen.id} fresh={screen.fresh} makeNew={() => fresh()} close={() => setScreen({ name: screen.from === 'new' ? 'main' : screen.from })} home={() => go({ name: 'main' })} setNotice={setNotice} />
         )}
         {screen.name === 'presets' && (
-          <PresetsScreen app={app} edit={edit} goNew={() => go({ name: 'new' })} notice={notice} setNotice={setNotice} />
+          <PresetsScreen app={app} edit={edit} goNew={() => fresh()} notice={notice} setNotice={setNotice} />
         )}
         {screen.name === 'settings' && (
           <Settings app={app} openLab={() => go({ name: 'lab' })} openHelp={() => go({ name: 'help', from: 'settings' })}
@@ -132,7 +131,8 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
       <NavBar place={(screen.name === 'editor' ? screen.from : places[screen.name]) ?? (screen.name === 'connect' ? null : 'settings')} stage={() => stage.lock()}
         go={(place) => {
           if (screen.name === 'connect') app.settings.set({ introSeen: true });
-          go({ name: place });
+          if (place === 'new') tone();
+          else go({ name: place });
         }} />
       <Sleep app={app} awake={awake} />
     </>

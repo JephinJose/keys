@@ -42,7 +42,9 @@ function Transpose({ app, values, change }: { app: KeysApp; values: PresetValues
 }
 
 /** Every change is saved and heard straight away, as on a keyboard. */
-export function Editor({ app, id, fresh = false, close, home, setNotice }: {
+export function Editor({ app, id, fresh = false, close, home, makeNew, setNotice }: {
+  /** Starts another preset from here. */
+  makeNew?: () => void;
   app: KeysApp;
   id: string;
   /** Just made from a sound: the sounds stay open, so choosing goes on where it started. */
@@ -96,9 +98,12 @@ export function Editor({ app, id, fresh = false, close, home, setNotice }: {
 
   const head = (
     <>
-      <label for="name" class="sr-only">Name</label>
-      <input id="name" class="name" value={preset.name} maxLength={200} autocomplete="off"
-        onInput={(e) => library.update(id, { name: e.currentTarget.value })} />
+      <div class="name-row">
+        <label for="name" class="sr-only">Name</label>
+        <input id="name" class="name" value={preset.name} maxLength={200} autocomplete="off"
+          onInput={(e) => library.update(id, { name: e.currentTarget.value })} />
+        {makeNew && <button type="button" class="small new" aria-label="New preset" onClick={makeNew}>＋ New</button>}
+      </div>
       <div class="editor-state">
         <div>
           <p class="summary">{summarize(preset)}</p>

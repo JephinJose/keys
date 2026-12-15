@@ -122,11 +122,11 @@ test('learning a pedal button', async ({ page }) => {
   await nav(page, 'Settings');
   await button(page, 'Learn Next').click();
   await page.keyboard.press('F9');
-  await expect(page.getByText(/^Next:.*F9/)).toBeVisible();
+  await expect(page.getByText(/^Next .*F9/)).toBeVisible();
   await page.reload();
   await toMain(page);
   await nav(page, 'Settings');
-  await expect(page.getByText(/^Next:.*F9/)).toBeVisible();
+  await expect(page.getByText(/^Next .*F9/)).toBeVisible();
 });
 
 test('presets saved by the previous version are still there', async ({ page }) => {
