@@ -868,3 +868,84 @@ img, svg { -webkit-user-drag: none; }
   .presets .pads { grid-auto-rows: 58px; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
 }
 .slot .pad { padding-right: 52px; }
+
+/* The bar: one status, on the same line as everything else. */
+.topbar .link { display: inline-flex; align-items: center; }
+#app > header.topbar .pill, .topbar .pill { display: inline-flex; align-items: center; margin: 0; line-height: 1; }
+
+/* Pads: the words centred and kept inside, whatever their length. */
+.pad { overflow: hidden; }
+.pad strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.bank-slots .pad { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 8px 22px 8px 30px; text-align: center; }
+.bank-slots .pad small { max-width: 100%; }
+.pad.empty { background: rgb(118 118 128 / 8%); }
+.pad.empty::before { display: none; }
+
+/* Home: the bank that is up, and › to the next. */
+.bankbar { align-items: center; }
+.bankbar .bank-now { flex: 1; min-width: 0; padding: 0 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 17px var(--panel-text); line-height: 44px; border-radius: 12px; background: var(--fill); }
+.bankbar button.next { flex: 0 0 64px; font-size: 26px; background: var(--fill); color: var(--ink); }
+
+/* Presets: wide bank switcher, and Edit a full-height key beside each preset. */
+.presets-top { flex-wrap: nowrap; }
+.banknav { flex: 1; min-width: 0; gap: 6px; }
+.banknav button { width: 72px; flex: none; }
+.banknav .bank-name { flex: 1; width: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bank-slots.manage .slot { display: grid; grid-template-columns: minmax(0, 1fr) 64px; gap: 4px; }
+.bank-slots.manage .slot .pad { padding-right: 12px; }
+.slot .edit { position: static; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: auto; height: 100%; min-height: 0; padding: 0; border-radius: 16px; background: var(--fill); color: var(--right); font-size: 13px; font-weight: 700; }
+.slot .edit .icon { width: 22px; height: 22px; }
+
+/* Add to a bank: new, from the piano, or from the other banks, one bank per row. */
+.add-new { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.add-new button { margin: 0; min-height: 52px; background: var(--tint-fill); color: var(--right); font-weight: 700; }
+.add-banks { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.add-banks h3 { margin: 6px 0 4px; font: 700 13px var(--panel-text); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.add-banks .pads { grid-auto-rows: 56px; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0; }
+.add-banks .pad { min-height: 0; padding: 4px 8px 4px 24px; font-size: 14px; }
+
+/* Save: banks along the top, that bank's presets below. */
+.save-banks { flex: none; }
+.save-sheet > .hint { margin: 0; }
+.save-sheet .pads { grid-auto-rows: 72px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* Delete: asked first. */
+.overlay.confirm { inset: auto calc(var(--sr) + 16px) auto auto; top: 50%; transform: translateY(-50%); width: min(420px, 60%); border-radius: 20px; background: var(--panel); box-shadow: 0 0 80px #000; }
+.overlay.confirm h2 { margin: 0; }
+.overlay.confirm .row { margin: 0; } .overlay.confirm .row button { flex: 1; }
+
+/* Tone, Settings: the app's own − value + and chips. */
+.tone-settings section { margin: 0 0 14px; }
+.tone-settings h2 { margin: 0 0 6px; }
+.minis { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.choice { margin: 8px 0 0; }
+.choice small { display: block; margin-bottom: 4px; font: 700 10px var(--panel-text); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.choice .chips button, .layer .chips button { min-height: 38px; padding: 2px 12px; font-size: 14px; }
+.layer .chips { margin-top: 8px; }
+.box.layer { padding: 8px 10px; border-left: 4px solid var(--right); }
+.box.layer.left { border-left-color: var(--left); }
+.layer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.layer-head .small { min-height: 34px; padding: 0 12px; font-size: 14px; color: var(--danger); }
+
+/* Sounds: the groups across the top, the pages along the bottom. */
+.sound-filters .chips button:not(.more) { flex: 1 1 auto; }
+.picker > .pager, .editor > .picker > .pager { position: static; inset: auto; transform: none; align-self: center; flex: none; margin: 0; }
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .bankbar .bank-now { line-height: 40px; font-size: 15px; } .bankbar button.next { flex-basis: 56px; }
+  .banknav button { width: 60px; }
+  .slot .edit .icon { width: 18px; height: 18px; } .bank-slots.manage .slot { grid-template-columns: minmax(0, 1fr) 52px; }
+  .add-banks .pads { grid-auto-rows: 44px; } .add-new button { min-height: 44px; }
+  .save-sheet .pads { grid-auto-rows: 52px; }
+  .choice .chips button, .layer .chips button { min-height: 34px; font-size: 13px; }
+}
+.tone-settings section { break-inside: auto; }
+.tone-settings .choice, .tone-settings .box.layer, .tone-settings .minis { break-inside: avoid; }
+/* Settings: the pages turn along the bottom, as in Sounds. */
+.editor:has(> .pager) { grid-template: 'side tabs' auto 'side right' minmax(0, 1fr) 'side pager' auto / minmax(0, 42%) minmax(0, 1fr); }
+.editor > .pager { grid-area: pager; position: static; inset: auto; transform: none; justify-self: center; margin: 0 0 4px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .tone-settings .choice .chips button, .tone-settings .layer .chips button { min-height: 30px; padding: 2px 9px; font-size: 12px; }
+  .tone-settings section { margin-bottom: 8px; } .tone-settings h2 { margin-bottom: 2px; }
+  .box.layer { padding: 4px 8px; margin: 0 0 6px; } .layer-head { margin-bottom: 2px; } .layer-head .small { min-height: 28px; }
+}

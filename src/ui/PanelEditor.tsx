@@ -99,16 +99,15 @@ function NumberInput({ field, value, change }: { field: NumberField; value: numb
 const MORE: NumberField[] = ['masterTuning', 'metronomeTempo', 'metronomeBeat', 'keyTouch'];
 
 /** A preset made of the FP-30's own sounds and settings. */
-export function PanelEditor({ app, preset, change, save, live, head, sound: shared, foot, fresh = false }: {
+export function PanelEditor({ app, preset, change, save, live, head, foot, fresh = false }: {
   app: KeysApp;
   fresh?: boolean;
   preset: Preset;
   change: Change;
   save: Save;
   live: boolean;
-  /** Above the keyboard, below it, and below the settings. */
+  /** Above the keyboard, and below the settings. */
   head: ComponentChildren;
-  sound: ComponentChildren;
   foot: ComponentChildren;
 }) {
   const { values } = preset;
@@ -198,9 +197,7 @@ export function PanelEditor({ app, preset, change, save, live, head, sound: shar
         <SoundPicker app={app} selected={values[aim] ? { tone: values[aim]! } : null} live={live} pick={(choice) => pick(aim, choice)}
           leave={aim === 'tone' ? undefined : () => change({ [aim]: undefined })} />
       ) : (
-      <div class="editor-main paged" ref={ref}>{pager}
-      {shared}
-      {mode === MODE.split && <section aria-label="Split">{steppers('splitPoint')}</section>}
+      <div class="editor-main paged tone-settings" ref={ref}>
       {mode === MODE.twin && <p class="hint">Both halves of the keyboard play the same notes, for two players.</p>}
       <section aria-label="Settings">
         {isRelevant('brilliance', mode) && <Stepper field="brilliance" value={values.brilliance} change={change} beyond={beyond} />}
@@ -241,6 +238,7 @@ export function PanelEditor({ app, preset, change, save, live, head, sound: shar
       {foot}
       </div>
       )}
+      {side === 'settings' && pager}
       {ideas && <IdeasSheet app={app} preset={preset} direction={ideas} choose={save} close={() => setIdeas(null)} />}
     </>
   );

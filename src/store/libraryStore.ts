@@ -5,7 +5,7 @@ import { Listeners } from '../util/listeners';
 import { localStore, type KeyValueStore } from '../util/storage';
 import { delay } from '../util/time';
 import {
-  MAX_FAVORITES, emptyLibrary, mergeLibraries, parseBackup, parseLibrary, toBackup,
+  BANK_SIZE, MAX_BANKS, MAX_FAVORITES, emptyLibrary, mergeLibraries, parseBackup, parseLibrary, toBackup,
   type Library, type MergeResult, type Setlist, type SetlistItem,
 } from './library';
 import { ConflictError, type LibraryStorage, type Version } from './storage';
@@ -64,6 +64,7 @@ export class LibraryStore {
     }
     this.loaded = true;
     this.recoverUnsaved();
+    if (!this.problem) this.tidy();
     this.changes.emit();
   }
 
@@ -196,9 +197,67 @@ export class LibraryStore {
     this.commit({ setlists: this.setlists.map((s) => (s.id === id ? { ...s, ...patch, updatedAt: Date.now() } : s)) });
   }
 
+  /** Never twice in one bank. */
   addToSetlist(id: string, presetId: string): void {
     const setlist = this.findSetlist(id);
-    if (setlist) this.updateSetlist(id, { items: [...setlist.items, { id: newId(), presetId }] });
+    if (setlist && !setlist.items.some((i) => i.presetId === presetId)) {
+      this.updateSetlist(id, { items: [...setlist.items, { id: newId(), presetId }] });
+    }
+  }
+
+  /** The banks a preset is in. */
+  banksOf(presetId: string): Setlist[] {
+    return this.setlists.filter((s) => s.items.some((i) => i.presetId === presetId));
+  }
+
+  hasRoom(setlist: Setlist): boolean {
+    return this.entries(setlist).length < BANK_SIZE;
+  }
+
+  /**
+   * Every preset lives in a bank: this one if it has room, else the first that has,
+   * else a new one. Null when all banks are full.
+   */
+  placeInBank(presetId: string, prefer?: string | null): string | null {
+    const fits = (s: Setlist | undefined) => s && this.hasRoom(s) && !s.items.some((i) => i.presetId === presetId);
+    const wanted = this.findSetlist(prefer ?? null);
+    const bank = (fits(wanted) ? wanted : this.setlists.find(fits))
+      ?? (this.setlists.length < MAX_BANKS ? this.addSetlist(`Bank ${this.setlists.length + 1}`) : undefined);
+    if (!bank) return null;
+    this.addToSetlist(bank.id, presetId);
+    return bank.id;
+  }
+
+  /** A new preset, straight into a bank. One that sounds the same is reused. Null when no bank has room. */
+  addToBank(name: string, values: PresetValues, expanded: ExpandedSetup | null = null, bankId?: string | null): Preset | null {
+    const same = this.findSame(values, expanded);
+    const bank = this.findSetlist(bankId ?? null);
+    if (same && (!bank || bank.items.some((i) => i.presetId === same.id))) return same;
+    const preset = same ?? this.add(name, values, expanded);
+    if (this.placeInBank(preset.id, bankId)) return preset;
+    if (!same) this.remove(preset.id);
+    return null;
+  }
+
+  /**
+   * No preset without a bank, and none twice in one bank. Without any banks, the
+   * presets are put into new ones; otherwise a preset in no bank is removed.
+   */
+  tidy(): void {
+    const setlists = this.setlists.map((s) => {
+      const seen = new Set<string>();
+      const items = s.items.filter((i) => this.find(i.presetId) && !seen.has(i.presetId) && seen.add(i.presetId));
+      return items.length === s.items.length ? s : { ...s, items };
+    });
+    if (setlists.some((s, i) => s !== this.setlists[i])) this.commit({ setlists });
+    const banked = new Set(this.setlists.flatMap((s) => s.items.map((i) => i.presetId)));
+    const stray = this.presets.filter((p) => !banked.has(p.id));
+    if (stray.length === 0) return;
+    if (this.setlists.length === 0) {
+      for (const p of stray) if (!this.placeInBank(p.id)) this.remove(p.id);
+      return;
+    }
+    this.commit({ presets: this.presets.filter((p) => banked.has(p.id)) }, 'Before removing presets that were in no bank');
   }
 
   /** `to` is the position among the remaining items. */
@@ -229,14 +288,20 @@ export class LibraryStore {
     if (index < 0) return () => {};
     const setlist = this.setlists[index];
     const wasCurrent = this.library.currentSetlistId === id;
+    const setlists = this.setlists.filter((s) => s.id !== id);
+    // A preset that was only in this bank goes with it.
+    const kept = new Set(setlists.flatMap((s) => s.items.map((i) => i.presetId)));
+    const presets = this.presets;
     this.commit({
-      setlists: this.setlists.filter((s) => s.id !== id),
+      setlists,
+      presets: presets.filter((p) => kept.has(p.id) || !setlist.items.some((i) => i.presetId === p.id)),
       currentSetlistId: wasCurrent ? null : this.library.currentSetlistId,
     }, `Before deleting ${setlist.name}`);
     return () => {
       if (this.findSetlist(id)) return;
       this.commit({
         setlists: insert(this.setlists, index, setlist),
+        presets: [...this.presets, ...presets.filter((p) => !this.find(p.id))],
         currentSetlistId: wasCurrent ? id : this.library.currentSetlistId,
       });
     };

@@ -1,5 +1,5 @@
 import { usePager } from './Paged';
-import { useState } from 'preact/hooks';
+import { useLayoutEffect, useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
 import { findSound, searchSounds, soundKey } from '../presets/expanded';
 import { ALL_TONES, toneName, type Tone } from '../protocol/tones';
@@ -49,7 +49,9 @@ export function SoundList({ app, selected, start, builtIn = true, pick }: {
   const sounds = searchSounds('', (s) => (filter === FAVORITES ? favorites.includes(soundKey(s)) : !group || group.categories.includes(s.category)));
   const isTone = (t: Tone) => selected !== null && 'tone' in selected && selected.tone.category === t.category && selected.tone.index === t.index;
 
-  const [ref, pager] = usePager<HTMLDivElement>();
+  const [ref, pager, show] = usePager<HTMLDivElement>();
+  // A new group opens where its chosen sound is, else at its first page.
+  useLayoutEffect(() => show('[aria-pressed="true"]'), [filter]);
   return (
     <>
       <div class="sound-side">
@@ -63,7 +65,6 @@ export function SoundList({ app, selected, start, builtIn = true, pick }: {
           ))}
           {!more && <button type="button" class="more" aria-label="More sounds" onClick={() => setMore(true)}>›</button>}
         </div>
-        {pager}
       </div>
       </div>
       <div class="sound-list paged" ref={ref}>
@@ -87,6 +88,7 @@ export function SoundList({ app, selected, start, builtIn = true, pick }: {
       </ul>
       {tones.length + sounds.length === 0 && <p>No sounds here.</p>}
       </div>
+      {pager}
     </>
   );
 }

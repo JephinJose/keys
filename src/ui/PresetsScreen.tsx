@@ -1,19 +1,17 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
 import { toneName } from '../protocol/tones';
-import { FAMILIES, FAMILY_NAMES, familyOf } from '../presets/family';
 import { BankNav, BankSlots } from './Banks';
 import { useChanges, useJob } from './hooks';
 import type { Notice } from './MainScreen';
 import { NoticeBar } from './NoticeBar';
 import { OrderList } from './OrderList';
-import { Pads } from './Pads';
+import { starters } from './NewPreset';
 
 /** The presets bank by bank, as on Home: ‹ › turns the bank, Edit beside each preset. */
-export function PresetsScreen({ app, edit, goNew, notice, setNotice }: {
+export function PresetsScreen({ app, edit, notice, setNotice }: {
   app: KeysApp;
   edit: (id: string, isNew?: boolean) => void;
-  goNew: () => void;
   notice: Notice | null;
   setNotice: (notice: Notice | null) => void;
 }) {
@@ -27,41 +25,31 @@ export function PresetsScreen({ app, edit, goNew, notice, setNotice }: {
   const first = library.setlists[0]?.id;
   useEffect(() => { if (!bank && first) stage.show(first); }, [bank, first, stage]);
   const entries = bank ? library.entries(bank) : [];
+  const create = (bankId: string, from: 'scratch' | 'piano') => run(async () => {
+    const values = from === 'piano' ? await recaller.capture() : starters[0].values;
+    if (!values) throw new Error('The piano did not answer. Nothing was saved. Try again.');
+    const name = from === 'piano' ? (values.tone ? toneName(values.tone) : 'From the piano') : starters[0].name;
+    const made = library.addToBank(name, values, null, bankId);
+    if (!made) throw new Error('Every bank is full.');
+    edit(made.id, true);
+  });
   return (
     <main class="presets">
       <div class="presets-top">
         <h1 class="sr-only">Presets</h1>
-        {library.presets.length > 0 && <BankNav app={app} />}
-        <span class="topbar-gap" />
-        {(bank ? entries.length : library.presets.length) > 1 && (
+        <BankNav app={app} />
+        {bank && entries.length > 1 && (
           <button type="button" class="small" aria-label={ordering ? 'Done' : 'Change the order'} aria-pressed={ordering} onClick={() => setOrdering(!ordering)}>{ordering ? 'Done' : 'Order'}</button>
         )}
-        <button type="button" class="small" disabled={!ready || busy} onClick={() => run(async () => {
-          const values = await recaller.capture();
-          if (!values) throw new Error('The piano did not answer. Nothing was saved. Try again.');
-          edit(library.addUnique(values.tone ? toneName(values.tone) : 'From the piano', values).id, true);
-        })}>From piano</button>
-        <button type="button" class="small" aria-label="New preset" onClick={goNew}>New</button>
       </div>
       {error && <p role="alert">{error}</p>}
       <NoticeBar notice={notice} setNotice={setNotice} />
-      {library.loaded && library.presets.length === 0 && <p>No presets yet. Tap New to make one.</p>}
-      {bank ? (
-        ordering
-          ? <OrderList items={entries.map(({ item, preset }) => ({ id: item.id, name: preset.name || 'Untitled', color: preset.color }))}
-              move={(id, to) => library.moveInSetlist(bank.id, id, to)} />
-          : <BankSlots app={app} bank={bank} edit={(id) => edit(id)} />
-      ) : ordering
-        ? FAMILIES.map((family) => {
-          const items = library.presets.filter((p) => familyOf(p) === family);
-          return items.length > 0 && (
-            <section key={family} class={`family f-${family}`} aria-label={FAMILY_NAMES[family]}>
-              <h2>{FAMILY_NAMES[family]}</h2>
-              <OrderList items={items.map((p) => ({ id: p.id, name: p.name || 'Untitled', color: p.color }))} move={(id, to) => library.movePreset(id, to)} />
-            </section>
-          );
-        })
-        : library.presets.length > 0 && <Pads app={app} edit={(id) => edit(id)} />}
+      {library.loaded && library.setlists.length === 0 && <p class="hint">Tap ＋ to make a bank, then ＋ in it to add presets.</p>}
+      {bank && (ordering
+        ? <OrderList items={entries.map(({ item, preset }) => ({ id: item.id, name: preset.name || 'Untitled', color: preset.color }))}
+            move={(id, to) => library.moveInSetlist(bank.id, id, to)} />
+        : <BankSlots app={app} bank={bank} edit={(id) => edit(id)} setNotice={setNotice}
+            adding={{ create, canCapture: ready && !busy }} />)}
     </main>
   );
 }

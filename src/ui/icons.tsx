@@ -26,3 +26,4 @@ export const PedalIcon = () => (
     <path d="M4.3 9.6h7.4l.6 10.6a2 2 0 0 1-2 2.1H5.7a2 2 0 0 1-2-2.1z" />
   </svg>
 );
+export const EditIcon = () => <Icon><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></Icon>;

@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { button, lit, nav, newSound, noSidewaysScroll, pad, startDemo, test, toMain, allSounds, nameField , closeSounds } from './helpers';
+import { button, lit, nav, newSound, noSidewaysScroll, pad, startDemo, test, toMain, allSounds, nameField, closeSounds, editChosen } from './helpers';
 
 const picker = (page: Page) => page.getByRole('dialog', { name: 'Choose a sound' });
 
@@ -20,7 +20,6 @@ test('build a split with layers, hear it, and find it again after a reload', asy
 
   await button(page, 'Split').click();
   await closeSounds(page); // a layout opens the sounds of the main one
-  await page.getByLabel('Right side starts at').selectOption('60');
   await page.getByRole('region', { name: 'Right side' }).getByRole('button', { name: 'Add a layer' }).click();
   await expect(picker(page)).toBeVisible();
   await page.screenshot({ path: info.outputPath('picker.png') });
@@ -28,9 +27,8 @@ test('build a split with layers, hear it, and find it again after a reload', asy
   await choose(page, 'slow strings', 'Slow Strings');
   await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(page.locator('.playing')).toHaveText(/^Wurly 200\+ Slow Strings\+ Ac\.Bass wRel$/);
-  await page.locator('#right-1-volume').fill('64');
-  await page.locator('.layer').nth(2).getByText('More', { exact: true }).click();
-  await expect(page.locator('.layer').nth(2).locator('output').first()).toHaveText('64');
+  await page.locator('.layer-strip').nth(2).getByRole('button', { name: 'Volume down' }).click();
+  await expect(page.locator('.layer-strip').nth(2).getByRole('group', { name: 'Volume' })).toContainText('92');
   await expect(page.getByText('✓ Playing')).toBeVisible();
   await page.screenshot({ path: info.outputPath('editor.png'), fullPage: true });
   await noSidewaysScroll(page);
@@ -43,8 +41,8 @@ test('build a split with layers, hear it, and find it again after a reload', asy
   await toMain(page);
   await expect(pad(page, 'Wurly and strings')).toContainText('Split: Ac.Bass wRel | Wurly 200 + Slow Strings');
   await pad(page, 'Wurly and strings').click();
-  await button(page, 'Edit').click();
-  await expect(page.locator('#right-1-volume')).toHaveValue('64');
+  await editChosen(page);
+  await expect(page.locator('.layer-strip').nth(2).getByRole('group', { name: 'Volume' })).toContainText('92');
 });
 
 test('a preset without sounds cannot silence the piano', async ({ page }) => {

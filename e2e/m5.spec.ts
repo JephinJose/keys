@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { button, nav, newSound, noSidewaysScroll, pad, startDemo, test, toMain } from './helpers';
+import { button, nav, newSound, noSidewaysScroll, pad, startDemo, test, toMain, editChosen, closeSounds } from './helpers';
 
 test('the intro shows once', async ({ page }, info) => {
   await page.goto('/');
@@ -16,7 +16,7 @@ test('the intro shows once', async ({ page }, info) => {
   // From now on the app opens with the presets.
   await page.reload();
   await expect(button(page, 'Add starter sounds')).toBeVisible();
-  await button(page, 'Connect piano').click();
+  await button(page, 'Piano connection').click();
   await expect(page.getByRole('heading', { name: 'Connect your FP-30' })).toBeVisible();
 });
 
@@ -38,17 +38,18 @@ test('help opens from the connect screen and from Settings', async ({ page }, in
 test('an effect with a speed, left out of one layer', async ({ page }, info) => {
   await startDemo(page);
   await newSound(page, 'Wurly 200', true);
-  await page.getByLabel('Effect', { exact: true }).selectOption('Rotary speaker');
-  await expect(page.getByLabel('Effect speed').locator('option')).toHaveText(['Slow', 'Fast']);
-  await page.getByLabel('Effect speed').selectOption('Fast');
-  await page.locator('.layer').getByText('More', { exact: true }).click();
-  await page.getByLabel('Uses the rotary speaker').uncheck();
+  await page.getByRole('group', { name: 'Effect', exact: true }).getByRole('button', { name: 'Rotary speaker' }).click();
+  await expect(page.getByRole('group', { name: 'Speed' }).getByRole('button')).toHaveText(['Slow', 'Fast']);
+  await page.getByRole('group', { name: 'Speed' }).getByRole('button', { name: 'Fast' }).click();
+  await page.locator('.layer').getByRole('button', { name: 'Rotary speaker' }).click();
+  await expect(page.locator('.layer').getByRole('button', { name: 'Rotary speaker' })).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByText('✓ Playing')).toBeVisible();
   await page.screenshot({ path: info.outputPath('effect.png'), fullPage: true });
   await noSidewaysScroll(page);
   await page.reload();
   await toMain(page);
   await pad(page, 'Wurly 200').click();
-  await button(page, 'Edit').click();
-  await expect(page.getByLabel('Effect speed')).toHaveValue('fast');
+  await editChosen(page);
+  await closeSounds(page);
+  await expect(page.getByRole('group', { name: 'Speed' }).getByRole('button', { name: 'Fast' })).toHaveAttribute('aria-pressed', 'true');
 });

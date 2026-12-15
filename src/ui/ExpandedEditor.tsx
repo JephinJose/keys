@@ -5,7 +5,7 @@ import type { KeysApp } from '../app';
 import { brighten, layerFor, pianoIdeas, toBuiltIn } from '../presets/convert';
 import {
   CURVES, DEFAULT_SOUND, LOWER_ORGAN, EFFECTS, EFFECT_NAMES, FLAT, MAX_GAIN, MAX_LAYERS, MAX_SHAPE, isFlat, soundName,
-  type Curve, type EffectName, type Eq, type Speed, type ExpandedSetup, type Layer, type ZoneName,
+  type Curve, type Eq, type Speed, type ExpandedSetup, type Layer, type ZoneName,
 } from '../presets/expanded';
 import type { Preset } from '../presets/preset';
 import { TEMPERAMENTS, TEMPERAMENT_NAMES, type Temperament, type TemperamentName } from '../presets/temperament';
@@ -13,7 +13,7 @@ import { CHORUS_TYPES, REVERB_TYPES } from '../protocol/gs';
 import { familyOfSound } from '../presets/family';
 import type { Save } from './Editor';
 import { KeyboardStrip } from './KeyboardStrip';
-import { DEFAULT_SPLIT, NOTE_NAMES, noteName, signed } from './labels';
+import { DEFAULT_SPLIT, NOTE_NAMES, signed } from './labels';
 import { LayoutPicker, type Layout } from './LayoutPicker';
 import { hiddenReady, linkType } from '../link';
 import { IdeasSheet, type Direction } from './PlayControls';
@@ -21,11 +21,10 @@ import type { SoundChoice } from './SoundList';
 import { SoundPicker } from './SoundPicker';
 import { Mini, SideTabs, Strip, type Side } from './ToneParts';
 
-const CURVE_NAMES: Record<Curve, string> = { linear: 'Normal', soft: 'Soft, easier to play loud', hard: 'Hard, more control when quiet', organ: 'Organ, always equally loud' };
+const CURVE_NAMES: Record<Curve, string> = { linear: 'Normal', soft: 'Light', hard: 'Heavy', organ: 'Even' };
 const BASS = '33/0/67';
 const STRINGS = '50/0/71';
 const REVERB_TIMES = [['Very short', 20], ['Short', 45], ['Medium', 64], ['Long', 90], ['Very long', 120]] as const;
-const range = (min: number, max: number) => Array.from({ length: max - min + 1 }, (_, i) => min + i);
 
 function LatencyHint({ app }: { app: KeysApp }) {
   const { roundTrip } = app.findings;
@@ -36,6 +35,20 @@ function LatencyHint({ app }: { app: KeysApp }) {
     : null;
 }
 
+/** One of a few, as chips: the way the app shows choices. */
+function Choice<T extends string | number>({ label, options, value, set }: {
+  label: string; options: readonly (readonly [T, string])[]; value: T; set: (value: T) => void;
+}) {
+  return (
+    <div class="choice" role="group" aria-label={label}>
+      <small>{label}</small>
+      <div class="chips wrap">
+        {options.map(([v, name]) => <button type="button" key={String(v)} aria-pressed={v === value} onClick={() => set(v)}>{name}</button>)}
+      </div>
+    </div>
+  );
+}
+
 /** Organs have an even touch and other sounds don't, unless the player chose otherwise. */
 function withSound(layer: Layer, sound: string): Partial<Layer> {
   const organ = familyOfSound(sound) === 'organ';
@@ -44,7 +57,7 @@ function withSound(layer: Layer, sound: string): Partial<Layer> {
 }
 
 /** A preset that plays hidden sounds through the app. */
-export function ExpandedEditor({ app, preset, setup, save, live, head, sound, foot, fresh = false }: {
+export function ExpandedEditor({ app, preset, setup, save, live, head, foot, fresh = false }: {
   app: KeysApp;
   fresh?: boolean;
   preset: Preset;
@@ -52,7 +65,6 @@ export function ExpandedEditor({ app, preset, setup, save, live, head, sound, fo
   save: Save;
   live: boolean;
   head: ComponentChildren;
-  sound: ComponentChildren;
   foot: ComponentChildren;
 }) {
   const { library } = app;
@@ -89,77 +101,38 @@ export function ExpandedEditor({ app, preset, setup, save, live, head, sound, fo
     save({ expanded: null, values: toBuiltIn(preset, setup, choice.tone) });
   };
 
-  const layerBox = (zone: ZoneName, layer: Layer, index: number) => {
-    const at = `${zone}-${index}`;
+  const step = (value: number, by: number, min: number, max: number, set: (v: number) => void) => ({
+    down: value > min ? () => set(Math.max(min, value - by)) : undefined,
+    up: value < max ? () => set(Math.min(max, value + by)) : undefined,
+  });
+  /** What the strips on the left do not show: the finer settings of one sound. */
+  const layerBox = (zone: ZoneName, layer: Layer) => {
     const set = (patch: Partial<Layer>) => changeLayer(zone, layer.id, patch);
-    const level = (field: 'volume' | 'reverb' | 'chorus', label: string) => (
-      <div class="field">
-        <label for={`${at}-${field}`}>{label}</label>
-        <div class="slider">
-          <input id={`${at}-${field}`} type="range" min={0} max={127} value={layer[field]}
-            onInput={(e) => set({ [field]: Number(e.currentTarget.value) })} />
-          <output>{layer[field]}</output>
-        </div>
-      </div>
-    );
-    const envelope = (field: 'attack' | 'release', label: string) => {
+    const level = (field: 'reverb' | 'chorus', label: string) =>
+      <Mini label={label} value={String(Math.round(layer[field] / 16))} {...step(layer[field], 16, 0, 127, (v) => set({ [field]: v }))} />;
+    const shape = (field: 'attack' | 'release', label: string) => {
       const value = layer[field] ?? 0;
-      return (
-        <div class="field">
-          <label for={`${at}-${field}`}>{label}</label>
-          <div class="slider">
-            <input id={`${at}-${field}`} type="range" min={-MAX_SHAPE} max={MAX_SHAPE} value={value}
-              onInput={(e) => set({ [field]: Number(e.currentTarget.value) || undefined })} />
-            <output>{signed(value)}</output>
-          </div>
-        </div>
-      );
+      return <Mini label={label} value={signed(value / 10)} {...step(value, 10, -MAX_SHAPE, MAX_SHAPE, (v) => set({ [field]: v || undefined }))} />;
     };
-    const shift = (field: 'octave' | 'transpose', label: string, max: number) => (
-      <div class="field">
-        <label for={`${at}-${field}`}>{label}</label>
-        <div>
-          <select id={`${at}-${field}`} value={String(layer[field])} onChange={(e) => set({ [field]: Number(e.currentTarget.value) })}>
-            {range(-max, max).map((n) => <option key={n} value={String(n)}>{signed(n)}</option>)}
-          </select>
-        </div>
-      </div>
-    );
     return (
-      <div class="box layer" key={layer.id}>
-        <button type="button" class={`sound-button ${split ? zone : ''}`} onClick={() => setPicking({ zone, layerId: layer.id })}>
-          <small>Change sound</small>{soundName(layer.sound)}
-        </button>
-        {level('volume', 'Volume')}
-        {shift('octave', 'Octave', 3)}
-        <details>
-          <summary>More</summary>
-          {shift('transpose', 'Transpose', 11)}
-          <div class="field">
-            <label for={`${at}-curve`}>Touch</label>
-            <div>
-              <select id={`${at}-curve`} value={layer.curve} onChange={(e) => set({ curve: e.currentTarget.value as Curve })}>
-                {CURVES.map((c) => <option key={c} value={c}>{CURVE_NAMES[c]}</option>)}
-              </select>
-            </div>
-          </div>
+      <div class={`box layer ${split ? zone : ''}`} key={layer.id}>
+        <div class="layer-head">
+          <strong>{soundName(layer.sound)}</strong>
+          <button type="button" class="small" aria-label={`Remove ${soundName(layer.sound)}`}
+            onClick={() => change((s) => ({ ...s, [zone]: s[zone].filter((l) => l.id !== layer.id) }))}>Remove</button>
+        </div>
+        <div class="minis">
+          <Mini label="Transpose" value={signed(layer.transpose)} {...step(layer.transpose, 1, -11, 11, (v) => set({ transpose: v }))} />
           {level('reverb', 'Reverb')}
           {level('chorus', 'Chorus')}
-          {envelope('attack', 'Attack, slower to the right')}
-          {envelope('release', 'Release, longer to the right')}
-          <label class="check">
-            <input type="checkbox" checked={layer.pedal} onChange={(e) => set({ pedal: e.currentTarget.checked })} />
-            Follows the pedals
-          </label>
-          {setup.effect && (
-            <label class="check">
-              <input type="checkbox" checked={layer.effect} onChange={(e) => set({ effect: e.currentTarget.checked })} />
-              Uses the {EFFECTS[setup.effect.type].name.toLowerCase()}
-            </label>
-          )}
-        </details>
-        <button type="button" class="plain" aria-label={`Remove ${soundName(layer.sound)}`}
-          onClick={() => change((s) => ({ ...s, [zone]: s[zone].filter((l) => l.id !== layer.id) }))}>Remove</button>
+          {shape('attack', 'Attack')}
+          {shape('release', 'Release')}
+        </div>
+        <Choice label="Touch" options={CURVES.map((c) => [c, CURVE_NAMES[c]] as const)} value={layer.curve} set={(curve) => set({ curve })} />
+        <div class="chips wrap">
+          <button type="button" aria-pressed={layer.pedal} onClick={() => set({ pedal: !layer.pedal })}>Pedals</button>
+          {setup.effect && <button type="button" aria-pressed={layer.effect} onClick={() => set({ effect: !layer.effect })}>{EFFECTS[setup.effect.type].name}</button>}
+        </div>
       </div>
     );
   };
@@ -168,7 +141,7 @@ export function ExpandedEditor({ app, preset, setup, save, live, head, sound, fo
     <section aria-label={title}>
       <h2>{title}</h2>
       {setup[zone].length === 0 && <p role="alert">No sound here yet, so these keys are silent.</p>}
-      {setup[zone].map((layer, i) => layerBox(zone, layer, i))}
+      {setup[zone].map((layer) => layerBox(zone, layer))}
       {setup[zone].length < MAX_LAYERS && (
         <button type="button" class="plain" onClick={() => {
           const layer = layerFor(setup[zone].length ? STRINGS : DEFAULT_SOUND);
@@ -178,36 +151,18 @@ export function ExpandedEditor({ app, preset, setup, save, live, head, sound, fo
       )}
     </section>
   );
-  const effect = (field: 'reverbType' | 'chorusType', label: string, names: readonly string[]) => (
-    <div class="field">
-      <label for={field}>{label}</label>
-      <div>
-        <select id={field} value={String(setup[field] ?? '')} onChange={(e) => {
-          const v = e.currentTarget.value;
-          change((s) => ({ ...s, [field]: v === '' ? null : Number(v) }));
-        }}>
-          <option value="">Leave as is</option>
-          {names.map((name, i) => <option key={name} value={String(i)}>{name}</option>)}
-        </select>
-      </div>
-    </div>
-  );
-
-  const slider = (field: string, label: string, value: number, limit: number, set: (value: number) => void, unit = '') => (
-    <div class="field">
-      <label for={field}>{label}</label>
-      <div class="slider">
-        <input id={field} type="range" min={-limit} max={limit} value={value} onInput={(e) => set(Number(e.currentTarget.value))} />
-        <output>{signed(value)}{unit}</output>
-      </div>
-    </div>
-  );
   const { brightness = 0, eq = FLAT, temperament, reverbTime } = setup;
-  const gain = (band: keyof Eq, label: string) => slider(`eq-${band}`, label, eq[band], MAX_GAIN, (db) => change(({ eq: old = FLAT, ...s }) => {
+  const gain = (band: keyof Eq, label: string) => <Mini label={label} value={signed(eq[band])} {...step(eq[band], 1, -MAX_GAIN, MAX_GAIN, (db) => change(({ eq: old = FLAT, ...s }) => {
     const next = { ...old, [band]: db };
     return isFlat(next) ? s : { ...s, eq: next };
-  }), ' dB');
+  }))} />;
   const tune = (next: Temperament) => change(({ temperament: _, ...s }) => (next.type === 'equal' ? s : { ...s, temperament: next }));
+  const brighter = (by: number) => {
+    const next = Math.max(-MAX_SHAPE, Math.min(MAX_SHAPE, brightness + by));
+    const direction = by > 0 ? 'brighter' : 'mellower';
+    if (next === brightness) { if (pianoIdeas(preset, direction).length) setIdeas(direction); return; }
+    change((s) => brighten(s, next - (s.brightness ?? 0)));
+  };
 
   const first = setup.right[0] ? { zone: 'right' as ZoneName, layerId: setup.right[0].id } : setup.left[0] ? { zone: 'left' as ZoneName, layerId: setup.left[0].id } : null;
   const aim = target && setup[target.zone].some((l) => l.id === target.layerId) ? target : first;
@@ -236,106 +191,45 @@ export function ExpandedEditor({ app, preset, setup, save, live, head, sound, fo
       {side === 'sounds' && picked && aim ? (
         <SoundPicker app={app} selected={{ sound: picked.sound }} live={live} builtIn={alone} pick={(choice) => pick(aim.zone, picked, choice)} />
       ) : (
-      <div class="editor-main paged" ref={ref}>{pager}
-        {split && (
-          <>
-            <div class="field">
-              <label for="split">Right side starts at</label>
-              <div>
-                <select id="split" value={String(setup.split)} onChange={(e) => splitAt(Number(e.currentTarget.value))}>
-                  {range(22, 108).map((n) => (
-                    <option key={n} value={String(n)}>{noteName(n)}{n === DEFAULT_SPLIT ? ' (usual)' : ''}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          </>
-        )}
-        {sound}
-      {split && zoneSection('left', 'Left side')}
-      {zoneSection('right', split ? 'Right side' : 'Sounds')}
+      <div class="editor-main paged tone-settings" ref={ref}>
       <section>
         <h2>Tone</h2>
-        {slider('brightness', 'Brightness', brightness, MAX_SHAPE, (v) => {
-          change((s) => brighten(s, v - (s.brightness ?? 0)));
-          const direction = v > 0 ? 'brighter' : 'mellower';
-          if (Math.abs(v) === MAX_SHAPE && pianoIdeas(preset, direction).length) setIdeas(direction);
-        })}
-        {gain('low', 'Low')}
-        {!setup.effect && gain('mid', 'Middle')}
-        {gain('high', 'High')}
-        {setup.effect && <p class="hint">With an effect on, the piano has no room for the middle band.</p>}
+        <div class="minis">
+          <Mini label="Brightness" value={signed(brightness / 10)} down={() => brighter(-10)} up={() => brighter(10)} />
+          {gain('low', 'Low')}
+          {!setup.effect && gain('mid', 'Middle')}
+          {gain('high', 'High')}
+        </div>
       </section>
       <section>
-        <h2>Effects</h2>
-        <div class="field">
-          <label for="effect">Effect</label>
-          <div>
-            <select id="effect" value={setup.effect?.type ?? ''} onChange={(e) => {
-              const type = e.currentTarget.value as EffectName | '';
-              change((s) => ({ ...s, effect: type === '' ? null : { type, speed: EFFECTS[type].speeds[0] } }));
-            }}>
-              <option value="">None</option>
-              {EFFECT_NAMES.map((name) => <option key={name} value={name}>{EFFECTS[name].name}</option>)}
-            </select>
-          </div>
-        </div>
+        <h2>Effect</h2>
+        <Choice label="Effect" options={[['', 'None'] as const, ...EFFECT_NAMES.map((n) => [n, EFFECTS[n].name] as const)]} value={setup.effect?.type ?? ''}
+          set={(type) => change((s) => ({ ...s, effect: type === '' ? null : { type, speed: EFFECTS[type].speeds[0] } }))} />
         {setup.effect && (
-          <>
-            <div class="field">
-              <label for="effect-speed">Effect speed</label>
-              <div>
-                <select id="effect-speed" value={setup.effect.speed} onChange={(e) => {
-                  const speed = e.currentTarget.value as Speed;
-                  change((s) => ({ ...s, effect: s.effect && { ...s.effect, speed } }));
-                }}>
-                  {EFFECTS[setup.effect.type].speeds.map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}
-                </select>
-              </div>
-            </div>
-            <p class="hint">The piano has one effect. To keep a sound out of it, open More on that sound.</p>
-          </>
+          <Choice label="Speed" options={EFFECTS[setup.effect.type].speeds.map((v) => [v, v[0].toUpperCase() + v.slice(1)] as const)} value={setup.effect.speed}
+            set={(speed: Speed) => change((s) => ({ ...s, effect: s.effect && { ...s.effect, speed } }))} />
         )}
-        {effect('reverbType', 'Reverb type', REVERB_TYPES)}
-        <div class="field">
-          <label for="reverbTime">Reverb length</label>
-          <div>
-            <select id="reverbTime" value={String(reverbTime ?? '')} onChange={(e) => {
-              const v = e.currentTarget.value;
-              change(({ reverbTime: _, ...s }) => (v === '' ? s : { ...s, reverbTime: Number(v) }));
-            }}>
-              <option value="">Leave as is</option>
-              {REVERB_TIMES.map(([label, v]) => <option key={v} value={String(v)}>{label}</option>)}
-            </select>
-          </div>
-        </div>
-        {effect('chorusType', 'Chorus type', CHORUS_TYPES)}
       </section>
-      <section>
-        <h2>Temperament</h2>
-        <div class="field">
-          <label for="temperament">Tuning</label>
-          <div>
-            <select id="temperament" value={temperament?.type ?? 'equal'} onChange={(e) =>
-              tune({ type: e.currentTarget.value as TemperamentName, key: temperament?.key ?? 0 })}>
-              {TEMPERAMENT_NAMES.map((name) => <option key={name} value={name}>{TEMPERAMENTS[name].name}</option>)}
-            </select>
-          </div>
-        </div>
+      {split && zoneSection('left', 'Left side')}
+      {zoneSection('right', split ? 'Right side' : 'Sounds')}
+      <details class="more">
+        <summary>Reverb, chorus and tuning</summary>
+        <Choice label="Reverb" options={[[-1, 'As is'] as const, ...REVERB_TYPES.map((n, i) => [i, n] as const)]} value={setup.reverbType ?? -1}
+          set={(v) => change((s) => ({ ...s, reverbType: v < 0 ? null : v }))} />
+        <Choice label="Reverb length" options={[[0, 'As is'] as const, ...REVERB_TIMES.map(([n, v]) => [v, n] as const)]} value={reverbTime ?? 0}
+          set={(v) => change(({ reverbTime: _, ...s }) => (v === 0 ? s : { ...s, reverbTime: v }))} />
+        <Choice label="Chorus" options={[[-1, 'As is'] as const, ...CHORUS_TYPES.map((n, i) => [i, n] as const)]} value={setup.chorusType ?? -1}
+          set={(v) => change((s) => ({ ...s, chorusType: v < 0 ? null : v }))} />
+        <Choice label="Tuning" options={TEMPERAMENT_NAMES.map((n) => [n, TEMPERAMENTS[n].name] as const)} value={temperament?.type ?? 'equal'}
+          set={(type: TemperamentName) => tune({ type, key: temperament?.key ?? 0 })} />
         {temperament && (
-          <div class="field">
-            <label for="temperament-key">In the key of</label>
-            <div>
-              <select id="temperament-key" value={String(temperament.key)} onChange={(e) => tune({ ...temperament, key: Number(e.currentTarget.value) })}>
-                {NOTE_NAMES.map((name, i) => <option key={name} value={String(i)}>{name}</option>)}
-              </select>
-            </div>
-          </div>
+          <Choice label="In the key of" options={NOTE_NAMES.map((n, i) => [i, n] as const)} value={temperament.key} set={(key) => tune({ ...temperament, key })} />
         )}
-      </section>
+      </details>
       {foot}
       </div>
       )}
+      {side === 'settings' && pager}
       {ideas && <IdeasSheet app={app} preset={preset} direction={ideas} choose={save} close={() => setIdeas(null)} />}
     </>
   );

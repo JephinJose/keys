@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { button, lit, nav, newSound, noSidewaysScroll, pad, startDemo, test, toMain } from './helpers';
+import { pads, button, lit, nav, newSound, noSidewaysScroll, pad, startDemo, test, toMain, editChosen, deletePreset, closeSounds } from './helpers';
 
 const transpose = (page: Page) => page.getByRole('group', { name: 'Transpose' }).locator('output');
 const toLab = async (page: Page) => {
@@ -51,12 +51,6 @@ test('transpose stays when the preset changes, unless a preset has its own', asy
   await pad(page, 'Jazz Organ 1').click();
   await lit(page, 'Jazz Organ 1');
   await expect(transpose(page)).toHaveText(shared);
-  // Always the keyboard's: a change in the editor holds for every preset.
-  await button(page, 'Edit').click();
-  await button(page, 'Transpose down').click();
-  await toMain(page);
-  await expect(transpose(page)).toHaveText('+1');
-  await button(page, 'Transpose up').click();
   await pad(page, 'Grand Piano 1').click();
   await lit(page, 'Grand Piano 1');
   await expect(transpose(page)).toHaveText(shared);
@@ -115,21 +109,24 @@ test('past the end of brilliance come brighter pianos', async ({ page }, info) =
 test('two sounds on the right with another on the left', async ({ page }, info) => {
   await starters(page);
   await pad(page, 'Grand Piano 1').click();
-  await button(page, 'Edit').click();
+  await editChosen(page);
   await button(page, 'Split Dual').click();
   await expect(page.getByText('✓ Playing')).toBeVisible();
   await expect(page.locator('.layer')).toHaveCount(3);
-  await page.getByLabel('Tuning', { exact: true }).selectOption('werckmeister');
-  await page.getByLabel('In the key of').selectOption({ label: 'D' });
-  await page.getByLabel('Low', { exact: true }).fill('4');
+  await closeSounds(page);
+  await page.getByText('Reverb, chorus and tuning').click();
+  await page.getByRole('group', { name: 'Tuning' }).getByRole('button', { name: 'Werckmeister III' }).click();
+  await page.getByRole('group', { name: 'In the key of' }).getByRole('button', { name: 'D', exact: true }).click();
+  for (let i = 0; i < 4; i++) await button(page, 'Low up').click();
   await page.screenshot({ path: info.outputPath('editor.png'), fullPage: true });
   await noSidewaysScroll(page);
   await page.reload();
   await toMain(page);
   await page.locator('.pad').first().click();
-  await button(page, 'Edit').click();
-  await expect(page.getByLabel('Tuning', { exact: true })).toHaveValue('werckmeister');
-  await expect(page.getByLabel('Low', { exact: true })).toHaveValue('4');
+  await editChosen(page);
+  await expect(page.getByRole('group', { name: 'Low' })).toContainText('+4');
+  await page.getByText('Reverb, chorus and tuning').click();
+  await expect(page.getByRole('group', { name: 'Tuning' }).getByRole('button', { name: 'Werckmeister III' })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('lying down, every control fits without scrolling', async ({ page }, info) => {
@@ -162,7 +159,7 @@ test('Home is on every screen, also on stage and while choosing a sound', async 
     await expect(home).toBeVisible();
   }
   await pad(page, 'Grand Piano 1').click();
-  await button(page, 'Edit').click();
+  await editChosen(page);
   await page.locator('.layer-name').first().click();
   await nav(page, 'Home');
   await expect(home).toBeVisible();
@@ -212,7 +209,7 @@ test('the Presets page: play, favourite, edit and come back', async ({ page }, i
   await page.screenshot({ path: info.outputPath('presets.png') });
   await noSidewaysScroll(page);
   await button(page, 'Edit Jazz Organ 1').click();
-  await button(page, 'Delete').click();
+  await deletePreset(page);
   await expect(pad(page, 'Jazz Organ 1')).toBeHidden();
   await button(page, 'Undo').click();
   await expect(pad(page, 'Jazz Organ 1')).toBeVisible();
@@ -225,16 +222,19 @@ test('a bank: name it, fill six slots, take one out, play from it', async ({ pag
   await page.goto('/');
   await toMain(page);
   await button(page, 'Add starter sounds').click();
+  await nav(page, 'Presets');
   await button(page, 'New bank').click();
   await page.getByLabel('Bank name').fill('Wedding');
   await button(page, 'Done').click();
-  await expect(button(page, 'Wedding')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.banknav .bank-name')).toHaveText('Wedding');
   await button(page, 'Add a preset to this bank').first().click();
+  // The presets of the other banks, bank by bank.
+  await expect(page.getByRole('dialog').getByRole('region', { name: 'Bank 1' })).toBeVisible();
   for (const name of ['Grand Piano 1', 'Grand Piano 2', 'E-Piano 1', 'E-Piano 2', 'Jazz Organ 1', 'Jazz Organ 2']) {
-    await page.getByRole('dialog').getByRole('button', { name }).click();
+    await page.getByRole('dialog').getByRole('region', { name: 'Bank 1' }).getByRole('button', { name }).click();
   }
   await expect(page.getByRole('dialog')).toHaveCount(0); // closes once the bank is full
-  await expect(page.locator('.bank-slots .pad:not(.add)')).toHaveCount(6);
+  await expect(pads(page)).toHaveCount(6);
   await pad(page, 'E-Piano 1').click();
   await expect(pad(page, 'E-Piano 1')).toHaveAttribute('aria-pressed', 'true');
   const box = (await pad(page, 'Jazz Organ 2').boundingBox())!;
@@ -242,7 +242,7 @@ test('a bank: name it, fill six slots, take one out, play from it', async ({ pag
   await page.mouse.down();
   await page.waitForTimeout(800);
   await page.mouse.up();
-  await expect(page.locator('.bank-slots .pad:not(.add)')).toHaveCount(5);
+  await expect(pads(page)).toHaveCount(5); // out of this bank; still in Bank 1
 });
 
 test('after 30 s without playing the screen goes black, and a touch only wakes it', async ({ page }) => {

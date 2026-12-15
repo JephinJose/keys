@@ -1,11 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
-import { button, lit, nav, newEmpty, newSound, noSidewaysScroll, openDemoLab, pad, pads, pill, test, toMain, closeSounds, allSounds, nameField } from './helpers';
+import { capturePreset, newPreset, button, lit, nav, newEmpty, newSound, noSidewaysScroll, openDemoLab, pad, pads, pill, test, toMain, closeSounds, allSounds, nameField, editChosen, deletePreset } from './helpers';
 
 async function capture(page: Page, name: string) {
   await toMain(page);
-  await nav(page, 'Presets');
-  await button(page, 'From piano').click();
+  await capturePreset(page);
   await closeSounds(page);
   await (await nameField(page)).fill(name);
   await toMain(page);
@@ -62,33 +61,29 @@ test('editor: every change is heard at once, and saved', async ({ page }, info) 
   await page.getByRole('dialog').getByRole('button', { name: 'Grand Piano 2 Built in' }).click();
   await page.screenshot({ path: info.outputPath('tones.png') });
   await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Settings', exact: true }).click();
-  await button(page, 'Split point down').click();
-  for (let i = 0; i < 3; i++) await button(page, 'Transpose down').click();
   await page.getByText('More settings').click();
   await page.getByLabel('Tempo', { exact: true }).fill('999');
   await expect(page.getByText(/^Use \d+ to \d+\. Still saved as leave as is\.$/)).toBeVisible();
   await page.getByLabel('Tuning', { exact: true }).fill('441,5');
-  await expect(page.getByText('✓ Playing')).toBeVisible();
+  await expect(page.getByText('✓ On piano')).toBeVisible();
   await page.getByText('Name, colour, key and notes').click();
   await button(page, 'blue').click();
   await page.getByLabel('Song key').fill('E♭');
   await noSidewaysScroll(page);
   await page.screenshot({ path: info.outputPath('editor.png'), fullPage: true });
   await page.waitForTimeout(900); // half-typed numbers are sent after a pause
-  await expect(page.getByText('✓ Playing')).toBeVisible();
+  await expect(page.getByText('✓ On piano')).toBeVisible();
 
   await toMain(page);
   await nav(page, 'Settings');
   await button(page, 'Open Lab').click();
   await button(page, 'Live state').click();
-  await expect(page.getByTestId('transpose')).toHaveText('-3');
 
   await page.reload();
   await toMain(page);
   await expect(pad(page, 'Split song')).toContainText('Split: Acoustic Bass | Grand Piano 2');
   await pad(page, 'Split song').click();
-  await button(page, 'Edit').click();
-  await expect(page.getByRole('group', { name: 'Split point' })).toContainText('F3');
+  await editChosen(page);
   await page.getByText('More settings').click();
   await expect(page.getByLabel('Tuning')).toHaveValue('441.5');
 });
@@ -96,7 +91,7 @@ test('editor: every change is heard at once, and saved', async ({ page }, info) 
 test('a preset keeps the name of its sound until you name it', async ({ page }) => {
   await page.goto('/');
   await toMain(page);
-  await button(page, 'Add piano').click();
+  await newPreset(page);
   await button(page, 'Grand Piano 1 Built in').click();
   await closeSounds(page);
   await expect(await nameField(page)).toHaveValue('Grand Piano 1');
@@ -120,11 +115,11 @@ test('the main screen: piano and organ pads, one tap each', async ({ page }, inf
   await openDemoLab(page);
   await toMain(page);
   await button(page, 'Add starter sounds').click();
-  await expect(page.getByRole('region', { name: 'Piano' }).locator('.pad:not(.add)')).toHaveCount(4);
-  await expect(page.getByRole('region', { name: 'Organ' }).locator('.pad:not(.add)')).toHaveCount(4);
-  await pad(page, 'Church Organ 1').click();
-  await lit(page, 'Church Organ 1');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Church Organ 1');
+  // Eight starters: a full bank and the rest in a second one.
+  await expect(pads(page)).toHaveCount(6);
+  await pad(page, 'Jazz Organ 1').click();
+  await lit(page, 'Jazz Organ 1');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Jazz Organ 1');
   await pad(page, 'E-Piano 1').click();
   await lit(page, 'E-Piano 1');
   await expect(page.locator('.pad[data-light="on"]')).toHaveCount(1);
@@ -146,13 +141,6 @@ test('the main screen: piano and organ pads, one tap each', async ({ page }, inf
   }
   const area = (await page.locator('.home-pads').boundingBox())!;
   expect(area.height, 'room for pads').toBeGreaterThan(260);
-
-  await nav(page, 'Presets');
-  await button(page, 'Change the order').click();
-  await button(page, 'Move Church Organ 1 up').click();
-  await toMain(page);
-  await expect(page.getByRole('region', { name: 'Organ' }).locator('.pad strong')).toHaveText(
-    ['Jazz Organ 1', 'Church Organ 1', 'Jazz Organ 2', 'Church Organ 2', 'Full Stops']);
 });
 
 test('a change made on the piano can be kept', async ({ page }) => {
@@ -173,17 +161,19 @@ test('duplicate, delete, undo and older versions', async ({ page }) => {
   await page.setViewportSize({ width: 1180, height: 820 });
   await page.goto('/');
   await newEmpty(page, 'Keep me');
-  await button(page, 'Duplicate').click();
+  await button(page, 'Ambience up').click();
+  await newEmpty(page, 'Keep me copy');
+  await toMain(page);
   await expect(pads(page)).toHaveCount(2);
   await pad(page, 'Keep me copy').click();
-  await button(page, 'Edit').click();
-  await button(page, 'Delete').click();
+  await editChosen(page);
+  await deletePreset(page);
   await expect(pads(page)).toHaveCount(1);
   await button(page, 'Undo').click();
   await expect(pads(page)).toHaveCount(2);
   await pad(page, 'Keep me copy').click();
-  await button(page, 'Edit').click();
-  await button(page, 'Delete').click();
+  await editChosen(page);
+  await deletePreset(page);
   await nav(page, 'Settings');
   await expect(page.getByText(/Before deleting Keep me copy/).first()).toBeVisible();
   await button(page, 'Restore').first().click();

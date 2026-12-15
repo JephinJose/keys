@@ -2,7 +2,6 @@ import { useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
 import { linkType } from '../link';
 import { useChanges } from './hooks';
-import { Connection } from './Connection';
 import { StatusPill } from './MainScreen';
 import { HoldButton } from './stage/HoldButton';
 import { SoundState } from './SoundState';
@@ -23,10 +22,10 @@ export function TopBar({ app, back, goConnect }: { app: KeysApp; back?: () => vo
       {guard.active && linkType(transport) !== 'USB' && (
         <button type="button" class="chip" onClick={() => { stage.letGo(); recaller.letGo(); }}>Back to piano</button>
       )}
-      {/* What the piano does with the preset that is up, in a word or two. */}
-      {stage.selected && stage.current && <SoundState status={stage.soundStatus()} hidden={stage.throughApp} />}
-      <Connection app={app} fallback={goConnect} />
-      <button type="button" class="link" onClick={goConnect}><StatusPill app={app} /></button>
+      {/* What the piano does with the preset, for screen readers only: the pads show it by their light. */}
+      {stage.selected && stage.current && <div class="sr-only"><SoundState status={stage.soundStatus()} hidden={stage.throughApp} /></div>}
+      {/* One word on the link to the piano. A tap opens the connection page. */}
+      <button type="button" class="link" aria-label="Piano connection" onClick={goConnect}><StatusPill app={app} /></button>
       <HoldButton ms={500} class="panic" onHold={() => { app.panic(); setPanicked(true); setTimeout(() => setPanicked(false), 2500); }}>
         {panicked ? 'All sound stopped' : 'Hold: Panic'}
       </HoldButton>

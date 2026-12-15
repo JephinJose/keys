@@ -46,8 +46,8 @@ export function Pads({ app, add, onPlay, edit }: { app: KeysApp; onPlay?: () => 
   useEffect(() => { if (!bank && first) stage.show(first); }, [bank, first, stage]);
   return (
     <div class="bankview">
-      {app.library.presets.length > 0 && !edit && <BankBar app={app} />}
-      {bank ? <BankSlots app={app} bank={bank} onPlay={onPlay} /> : (
+      <BankBar app={app} />
+      {bank ? <BankSlots app={app} bank={bank} onPlay={onPlay} edit={edit} /> : (
     <div class="families">
       {FAMILIES.map((family) => {
         const own = entries.filter((e) => familyOf(e.preset) === family);
@@ -95,12 +95,7 @@ function Family({ app, family, entries, onPlay, extra, edit }: { app: KeysApp; f
   const [followed, setFollowed] = useState(-1);
   if (chosen >= 0 && chosen !== followed) { setFollowed(chosen); setPage(Math.floor(chosen / size)); }
   const at = Math.min(page, pages - 1);
-  const items = [...entries.map((entry) => edit ? (
-    <div key={entry.id} class="slot">
-      <Pad entry={entry} app={app} onPlay={onPlay} />
-      <button type="button" class="edit" aria-label={`Edit ${entry.preset.name || 'Untitled'}`} onClick={() => edit(entry.preset.id)}>Edit</button>
-    </div>
-  ) : <Pad key={entry.id} entry={entry} app={app} onPlay={onPlay} />), extra].slice(at * size, at * size + size);
+  const items = [...entries.map((entry) => <Pad key={entry.id} entry={entry} app={app} onPlay={onPlay} onHold={edit && (() => edit(entry.preset.id))} />), extra].slice(at * size, at * size + size);
   return (
     <section class={`family f-${family}`} aria-label={FAMILY_NAMES[family]}>
       <div class="family-head">

@@ -34,10 +34,49 @@ export async function nameField(page: Page) {
   return field;
 }
 
+/** A new preset, from ＋ in a bank on the Presets page. A bank is made when none has room. */
+export async function newPreset(page: Page) {
+  await nav(page, 'Presets');
+  const slot = button(page, 'Add a preset to this bank').first();
+  if (!(await slot.isVisible())) {
+    await button(page, 'New bank').click();
+    await button(page, 'Done').click();
+  }
+  await slot.click();
+  await page.getByRole('dialog').getByRole('button', { name: 'New preset' }).click();
+}
+
+/** Hold the chosen pad: on Home that opens it for editing. */
+export async function editChosen(page: Page) {
+  const box = (await page.locator('.pad[aria-pressed="true"]').first().boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(800);
+  await page.mouse.up();
+  await expect(page.locator('.editor')).toBeVisible();
+}
+
+/** Delete, and yes in the question that follows. */
+export async function deletePreset(page: Page) {
+  await button(page, 'Delete').first().click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click();
+}
+
+/** What the piano has now, as a preset, from ＋ in a bank. */
+export async function capturePreset(page: Page) {
+  await nav(page, 'Presets');
+  const slot = button(page, 'Add a preset to this bank').first();
+  if (!(await slot.isVisible())) {
+    await button(page, 'New bank').click();
+    await button(page, 'Done').click();
+  }
+  await slot.click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Save what the piano has now' }).click();
+}
+
 /** A new preset from the list of all sounds. `hidden` takes the one behind the USB sign. */
 export async function newSound(page: Page, sound: string, hidden = false) {
-  await nav(page, 'Presets');
-  await button(page, 'New preset').click();
+  await newPreset(page);
   await allSounds(page);
   await page.locator('.sounds li').filter({ has: page.locator('span', { hasText: new RegExp(`^${sound}$`) }) })
     .filter(hidden ? { has: page.locator('.usb') } : { hasText: 'Built in' }).first().getByRole('button').first().click();
@@ -55,7 +94,7 @@ export async function toMain(page: Page) {
   await nav(page, 'Home');
   await expect(page.locator('.home')).toBeVisible();
 }
-export const pads = (page: Page) => page.locator('.pad:not(.add)');
+export const pads = (page: Page) => page.locator('.pad:not(.add):not(.empty)');
 export const pad = (page: Page, name: string) => pads(page).filter({ has: page.locator('strong', { hasText: new RegExp(`^(\\d+\\. )?${name}$`) }) });
 export const lit = (page: Page, name: string) => expect(pad(page, name)).toHaveAttribute('data-light', 'on');
 export async function startDemo(page: Page) {
@@ -66,8 +105,7 @@ export async function startDemo(page: Page) {
 /** A preset that changes only what you choose. */
 export async function newEmpty(page: Page, name: string) {
   await toMain(page);
-  await nav(page, 'Presets');
-  await button(page, 'New preset').click();
+  await newPreset(page);
   await closeSounds(page);
   await (await nameField(page)).fill(name);
 }

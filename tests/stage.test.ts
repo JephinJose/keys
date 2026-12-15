@@ -64,11 +64,11 @@ describe('stepping through a gig', () => {
     expect(stage.current!.name).toBe('Song 3');
   });
 
-  it('the same preset twice keeps its place', async () => {
-    const { stage, library, setlist } = await gig();
+  it('a preset is never twice in one bank', async () => {
+    const { library, setlist } = await gig();
+    const before = library.findSetlist(setlist.id)!.items.length;
     library.addToSetlist(setlist.id, library.presets[0].id);
-    stage.open(setlist.id, 4);
-    expect([stage.index, stage.current!.name, stage.upcoming]).toEqual([4, 'Song 1', null]);
+    expect(library.findSetlist(setlist.id)!.items).toHaveLength(before);
   });
 
   it('a favourite does not lose the place in the setlist', async () => {
@@ -255,9 +255,10 @@ describe('crash recovery', () => {
     stage.open(setlist.id, 2);
     library.moveInSetlist(setlist.id, setlist.items[2].id, 0);
     expect([stage.index, stage.current!.name]).toEqual([0, 'Song 3']);
+    // Its presets were in no other bank, so they go with it.
     library.removeSetlist(setlist.id);
     expect(stage.title).toBe('All presets');
-    expect(stage.current).not.toBeNull();
+    expect(library.presets).toHaveLength(0);
     const kv = memory();
     kv.set('keys.stage', '{"setlistId":5,"index":-3,"active":"yes"}');
     expect((await gig(kv)).stage.active).toBe(false);

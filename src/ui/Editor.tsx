@@ -7,10 +7,8 @@ import { toneName } from '../protocol/tones';
 import { ExpandedEditor } from './ExpandedEditor';
 import { useChanges, useJob } from './hooks';
 import { handsOf } from './labels';
-import { useFit } from './Pads';
 import type { Notice } from './MainScreen';
 import { PanelEditor, type Change } from './PanelEditor';
-import { TransposeDial, VolumeSlider } from './PlayControls';
 
 const TYPING_MS = 600;
 
@@ -43,15 +41,15 @@ function SaveSheet({ app, id, origin, open, close, setNotice }: {
   close: () => void;
   setNotice: (notice: Notice) => void;
 }) {
-  const { library } = app;
+  const { library, stage } = app;
   const now = library.find(id)!;
   const [name, setName] = useState(now.name);
-  const [ref, fit] = useFit();
-  const [page, setPage] = useState(0);
-  const others = library.presets;
-  const size = fit || others.length || 1;
-  const pages = Math.max(1, Math.ceil(others.length / size));
-  const at = Math.min(page, pages - 1);
+  // Where it goes: the bank it is in, else the one that is up.
+  const [bankId, setBankId] = useState(() =>
+    (library.banksOf(id)[0] ?? library.findSetlist(stage.position.setlistId) ?? library.setlists[0])?.id ?? null);
+  const bank = library.findSetlist(bankId);
+  const others = bank ? library.entries(bank).map((e) => e.preset) : [];
+  const room = bank ? library.hasRoom(bank) : library.setlists.length === 0;
   const restore = () => library.update(id, { values: origin.values, expanded: origin.expanded, name: origin.name });
   const asNew = () => {
     const same = library.findSame(now.values, now.expanded, id);
@@ -60,6 +58,11 @@ function SaveSheet({ app, id, origin, open, close, setNotice }: {
       return close();
     }
     const made = library.add(name.trim() || now.name, now.values, now.expanded);
+    if (!library.placeInBank(made.id, bankId)) {
+      library.remove(made.id);
+      setNotice({ text: 'Every bank is full. Nothing was saved.', undo: () => {} });
+      return close();
+    }
     restore();
     setNotice({ text: `Saved ${made.name}.`, undo: () => library.remove(made.id) });
     open(made.id);
@@ -79,22 +82,18 @@ function SaveSheet({ app, id, origin, open, close, setNotice }: {
     <div class="overlay save-sheet" role="dialog" aria-label="Save">
       <div class="overlay-head">
         <input class="name" aria-label="Name" value={name} maxLength={200} onInput={(e) => setName(e.currentTarget.value)}
-          onKeyDown={(e) => e.key === 'Enter' && asNew()} />
-        <button type="button" class="done" onClick={asNew}>Save as new</button>
+          onKeyDown={(e) => e.key === 'Enter' && room && asNew()} />
+        <button type="button" class="done" disabled={!room} onClick={asNew}>Save as new</button>
         <button type="button" class="small" onClick={close}>Cancel</button>
       </div>
-      <div class="overlay-head">
-        <p class="hint">Or tap one to save over it.</p>
-        {pages > 1 && (
-          <div class="bank">
-            <button type="button" aria-label="Previous page" disabled={at === 0} onClick={() => setPage(at - 1)}>‹</button>
-            <span>{at + 1}/{pages}</span>
-            <button type="button" aria-label="Next page" disabled={at === pages - 1} onClick={() => setPage(at + 1)}>›</button>
-          </div>
-        )}
+      <div class="chips save-banks" role="group" aria-label="Bank">
+        {library.setlists.map((b) => (
+          <button key={b.id} type="button" aria-pressed={b.id === bankId} onClick={() => setBankId(b.id)}>{b.name || 'Untitled'}</button>
+        ))}
       </div>
-      <div class="pads" ref={ref}>
-        {others.slice(at * size, at * size + size).map((p) => (
+      <p class="hint">{room ? 'Saves as new in this bank, or tap one to save over it.' : 'This bank is full: tap one to save over it.'}</p>
+      <div class="pads">
+        {others.map((p) => (
           <button key={p.id} type="button" class={`pad f-${familyOf(p)} c-${p.color}`} aria-pressed={p.id === id} onClick={() => over(p)}>
             <strong>{p.name || 'Untitled'}</strong>
           </button>
@@ -121,6 +120,7 @@ export function Editor({ app, id, fresh = false, close, home, open, setNotice }:
   useChanges(library.onChange, stage.onChange, session.onChange);
   const { busy, error, run } = useJob();
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   // As it was when opened: Save as new leaves it so.
   const [origin] = useState(() => library.find(id));
   const typing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -173,12 +173,6 @@ export function Editor({ app, id, fresh = false, close, home, open, setNotice }:
       {saving && origin && <SaveSheet app={app} id={id} origin={origin} open={open} close={() => setSaving(false)} setNotice={setNotice} />}
     </>
   );
-  const sound = (
-    <section aria-label="Transpose and volume" class="strip tall">
-      <TransposeDial app={app} />
-      <VolumeSlider app={app} />
-    </section>
-  );
   const foot = (
     <>
       {error && <p role="alert">{error}</p>}
@@ -208,19 +202,24 @@ export function Editor({ app, id, fresh = false, close, home, open, setNotice }:
           if (!captured) throw new Error('The piano did not answer. Nothing was changed. Try again.');
           save({ values: captured });
         })}>Copy from piano</button>}
-        <button type="button" onClick={() => {
-          const copy = library.duplicate(id);
-          if (copy) setNotice({ text: `Made ${copy.name}.`, undo: () => library.remove(copy.id) });
-          close();
-        }}>Duplicate</button>
-        <button type="button" class="danger" onClick={() => {
-          setNotice({ text: `Deleted ${preset.name || 'Untitled'}.`, undo: library.remove(id) });
-          close();
-        }}>Delete</button>
+        <button type="button" class="danger" onClick={() => setDeleting(true)}>Delete</button>
       </div>
+      {deleting && (
+        <div class="overlay confirm" role="alertdialog" aria-label="Delete preset">
+          <h2>Delete {preset.name || 'Untitled'}?</h2>
+          <p class="hint">It leaves every bank it is in.</p>
+          <div class="row">
+            <button type="button" class="danger" onClick={() => {
+              setNotice({ text: `Deleted ${preset.name || 'Untitled'}.`, undo: library.remove(id) });
+              close();
+            }}>Delete</button>
+            <button type="button" onClick={() => setDeleting(false)}>Cancel</button>
+          </div>
+        </div>
+      )}
     </>
   );
-  const parts = { app, preset, save, live, head, sound, foot, home, fresh };
+  const parts = { app, preset, save, live, head, foot, home, fresh };
   return (
     <main class={`editor f-${familyOf(preset)}`}>
       {expanded ? <ExpandedEditor {...parts} setup={expanded} /> : <PanelEditor {...parts} change={change} />}

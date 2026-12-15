@@ -65,7 +65,8 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
   /** A new preset, already sounding, with the sounds open beside it. */
   const fresh = (family: Family = 'piano') => {
     const { name, values } = starters[family === 'organ' ? 4 : 0];
-    edit(app.library.add(name, values).id, true, 'new');
+    const made = app.library.addToBank(name, values, null, stage.position.setlistId);
+    if (made) edit(made.id, true, 'new');
   };
   /** Tone: the last preset played, sounding and ready to change. Only with no presets at all is a new one made. */
   const tone = () => {
@@ -110,7 +111,7 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
         </main>
       )}>
         {screen.name === 'main' && (
-          <MainScreen app={app} edit={edit} addPreset={fresh}
+          <MainScreen app={app} edit={edit}
             goNew={() => fresh()}
             notice={notice} setNotice={setNotice} />
         )}
@@ -119,7 +120,7 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
           <Editor app={app} key={screen.id} id={screen.id} fresh={screen.fresh} open={(next) => { stage.play(next); setScreen({ name: 'editor', id: next, from: screen.from }); }} close={() => setScreen({ name: screen.from === 'new' ? 'main' : screen.from })} home={() => go({ name: 'main' })} setNotice={setNotice} />
         )}
         {screen.name === 'presets' && (
-          <PresetsScreen app={app} edit={edit} goNew={() => fresh()} notice={notice} setNotice={setNotice} />
+          <PresetsScreen app={app} edit={edit} notice={notice} setNotice={setNotice} />
         )}
         {screen.name === 'settings' && (
           <Settings app={app} openLab={() => go({ name: 'lab' })} openHelp={() => go({ name: 'help', from: 'settings' })}

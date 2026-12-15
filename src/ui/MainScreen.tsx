@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { PedalIcon } from './icons';
 import { KeyGuess, chordName } from './chord';
 import type { KeysApp } from '../app';
-import { FAMILY_NAMES, type Family } from '../presets/family';
 import { toneName } from '../protocol/tones';
 import { exportBackup } from './Backup';
 import { useChanges, useJob } from './hooks';
@@ -109,7 +108,9 @@ function Display({ app, edit, setNotice }: {
   const capture = () => run(async () => {
     const values = await recaller.capture();
     if (!values) throw new Error('The piano did not answer. Nothing was saved. Try again.');
-    edit(library.addUnique(values.tone ? toneName(values.tone) : 'New preset', values).id, true);
+    const made = library.addToBank(values.tone ? toneName(values.tone) : 'New preset', values, null, stage.position.setlistId);
+    if (!made) throw new Error('Every bank is full. Make room on the Presets page first.');
+    edit(made.id, true);
   });
   const keepChange = () => run(async () => {
     const before = library.find(preset!.id)!.values;
@@ -136,7 +137,6 @@ function Display({ app, edit, setNotice }: {
             <button type="button" class="keep" onClick={() => setNotice({ text: `Saved in ${preset!.name}.`, undo: stage.keep() })}>Save</button>
           </>
         )}
-        {preset && <button type="button" class="edit" onClick={() => edit(preset.id)}>Edit</button>}
         {!preset && ready && !guard.active && <button type="button" disabled={busy} onClick={capture}>Save as preset</button>}
       </div>
       {error && <p role="alert">{error}</p>}
@@ -144,10 +144,9 @@ function Display({ app, edit, setNotice }: {
   );
 }
 
-export function MainScreen({ app, edit, addPreset, goNew, notice, setNotice }: {
+export function MainScreen({ app, edit, goNew, notice, setNotice }: {
   app: KeysApp;
   edit: (id: string, isNew?: boolean) => void;
-  addPreset: (family: Family) => void;
   goNew: () => void;
   notice: Notice | null;
   setNotice: (notice: Notice | null) => void;
@@ -183,14 +182,13 @@ export function MainScreen({ app, edit, addPreset, goNew, notice, setNotice }: {
           <div class="starter">
             <p>Start with four pianos and four organs from the FP-30 itself, or pick from every sound it has.</p>
             <div class="row">
-              <button type="button" onClick={() => starters.forEach((s) => library.add(s.name, s.values))}>Add starter sounds</button>
+              <button type="button" onClick={() => starters.forEach((s) => library.addToBank(s.name, s.values))}>Add starter sounds</button>
               <button type="button" onClick={goNew}>All sounds</button>
             </div>
           </div>
         )}
-        <Pads app={app} add={(family) => family !== 'other' && (
-          <button type="button" class="pad add" aria-label={`Add ${FAMILY_NAMES[family].toLowerCase()}`} onClick={() => addPreset(family)}>＋</button>
-        )} />
+        {/* Hold a pad to edit it. Presets and banks are added on the Presets page. */}
+        <Pads app={app} edit={(id) => edit(id)} />
       </div>
     </main>
   );
