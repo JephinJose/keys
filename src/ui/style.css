@@ -1007,3 +1007,44 @@ img, svg { -webkit-user-drag: none; }
 }
 .dialog-keys button { background: var(--fill); color: var(--ink); }
 .dialog-keys button.danger { background: var(--danger-fill); color: var(--danger); }
+.display .actions { max-width: none; flex-wrap: nowrap; align-items: center; }
+.display .actions .grand-key { min-height: 40px; padding: 0 14px; font-weight: 700; }
+.display .actions .grand-key[aria-pressed='true'] { background: var(--ink); color: #000; }
+.display .actions .tray > button { width: 46px; min-height: 40px; padding: 0; }
+.display .tray .sheet.metronome { position: absolute; top: calc(100% + 6px); right: 0; z-index: 20; width: 400px; margin: 0; }
+/* Colours are gone from presets: no dot. */
+.pad::before { display: none; }
+@media (orientation: landscape) and (max-height: 500px) { .pad { padding-left: 8px; } }
+
+/* Tone: taller layout keys; there are at most three strips below the keyboard. */
+.editor-side .layouts button { min-height: 64px; gap: 6px; font-size: 15px; }
+.editor-side .layouts svg:not(.icon) { width: 40px; height: 19px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .editor-side .layouts button { min-height: 52px; gap: 4px; }
+  .editor-side .layouts svg:not(.icon), .editor-side .layouts .icon { display: block; }
+}
+
+/* Settings for the one sound chosen on the left. */
+.tone-settings .layer-settings.left { border-left-color: var(--left); }
+.tone-settings .layer-settings.right, .tone-settings .layer-settings { border-left-color: var(--right); }
+.tone-settings .layer-settings h2 { color: var(--ink); font-size: 13px; text-transform: none; letter-spacing: 0; }
+.tone-settings .touch-row { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.tone-settings .touch-row .choice { margin-top: 4px; }
+
+/* Sliding along the keys to split: the note, large, over the right side. */
+.split-overlay { position: fixed; z-index: 40; top: 50%; right: 3%; width: 44%; transform: translateY(-50%); display: grid; justify-items: center; gap: 4px;
+  padding: 18px 12px; border-radius: 24px; background: rgb(28 28 30 / 94%); box-shadow: 0 0 60px #000; pointer-events: none; animation: split-in 140ms ease-out; }
+.split-overlay small { font: 700 13px var(--panel-text); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.split-overlay strong { font-size: 84px; line-height: 1; font-weight: 800; color: var(--ink); animation: split-pop 160ms ease-out; }
+.split-overlay span { font-size: 15px; color: var(--muted); }
+.split-overlay .left { color: var(--left); } .split-overlay .right { color: var(--right); }
+@keyframes split-in { from { opacity: 0; transform: translateY(-50%) scale(0.94); } }
+@keyframes split-pop { from { transform: scale(1.18); opacity: 0.5; } }
+/* One page: three settings to a row, long names shrink to fit. */
+.tone-settings .minis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 8px; }
+.tone-settings .mini { grid-template-columns: 30px minmax(0, 1fr) 30px; width: 100%; }
+.tone-settings .mini button { width: 30px; }
+.tone-settings .mini output { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: 14px; font-weight: 700; }
+.tone-settings .layer-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 2px; }
+.tone-settings .layer-head h2 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tone-settings .layer-head .chips button { min-height: 26px; height: 26px; padding: 0 9px; font-size: 12px; }

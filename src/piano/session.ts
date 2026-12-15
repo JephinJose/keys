@@ -104,7 +104,8 @@ export class PianoSession {
     this.queue = new SendQueue((bytes) => transport.send(bytes), {
       gapMs: this.options.sendGapMs,
       onSent: (bytes) => this.traffic.emit({ direction: 'out', bytes, time: performance.now() }),
-      onError: (error) => console.warn('Send failed', error),
+      // A lost link shows in the status; only other failures are worth a warning.
+      onError: (error) => { if (!(error instanceof TransportError)) console.warn('Send failed', error); },
     });
     transport.onMessage((bytes) => this.receive(bytes));
     transport.onStateChange((state) => {

@@ -38,11 +38,12 @@ test('help opens from the connect screen and from Settings', async ({ page }, in
 test('an effect with a speed, left out of one layer', async ({ page }, info) => {
   await startDemo(page);
   await newSound(page, 'Wurly 200', true);
-  await page.getByRole('group', { name: 'Effect', exact: true }).getByRole('button', { name: 'Rotary speaker' }).click();
-  await expect(page.getByRole('group', { name: 'Speed' }).getByRole('button')).toHaveText(['Slow', 'Fast']);
-  await page.getByRole('group', { name: 'Speed' }).getByRole('button', { name: 'Fast' }).click();
-  await page.locator('.layer').getByRole('button', { name: 'Rotary speaker' }).click();
-  await expect(page.locator('.layer').getByRole('button', { name: 'Rotary speaker' })).toHaveAttribute('aria-pressed', 'false');
+  await button(page, 'Effect up').click();
+  await expect(page.getByRole('group', { name: 'Effect', exact: true })).toContainText('Rotary speaker');
+  await expect(page.getByRole('group', { name: 'Speed' })).toContainText('Slow');
+  await button(page, 'Speed up').click();
+  await page.locator('.layer-settings').getByRole('button', { name: 'Effect', exact: true }).click();
+  await expect(page.locator('.layer-settings').getByRole('button', { name: 'Effect', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByText('✓ Playing')).toBeVisible();
   await page.screenshot({ path: info.outputPath('effect.png'), fullPage: true });
   await noSidewaysScroll(page);
@@ -51,5 +52,5 @@ test('an effect with a speed, left out of one layer', async ({ page }, info) => 
   await pad(page, 'Wurly 200').click();
   await editChosen(page);
   await closeSounds(page);
-  await expect(page.getByRole('group', { name: 'Speed' }).getByRole('button', { name: 'Fast' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('group', { name: 'Speed' })).toContainText('Fast');
 });

@@ -4,6 +4,10 @@ import { PedalIcon } from './icons';
 import { KeyGuess, chordName } from './chord';
 import type { KeysApp } from '../app';
 import { toneName } from '../protocol/tones';
+import { GRAND, GRAND_ID, type PresetValues } from '../presets/preset';
+
+/** Every bank has the Grand Piano already. */
+const sameSound = (a: PresetValues, b: PresetValues) => a.keyboardMode === b.keyboardMode && a.tone?.category === b.tone?.category && a.tone?.index === b.tone?.index;
 import { exportBackup } from './Backup';
 import { useChanges, useJob } from './hooks';
 import { KeyboardStrip, splitShare } from './KeyboardStrip';
@@ -93,6 +97,19 @@ function Chord({ app }: { app: KeysApp }) {
   );
 }
 
+/** One tap to the Grand Piano, and one more back to what was playing before. */
+function GrandKey({ app }: { app: KeysApp }) {
+  const { stage } = app;
+  const before = useRef<string | null>(null);
+  const up = stage.selected && stage.current?.id === GRAND_ID;
+  if (!up && stage.selected && stage.current) before.current = stage.current.id;
+  const back = before.current && app.library.find(before.current) ? before.current : null;
+  return (
+    <button type="button" class="grand-key" aria-pressed={up} disabled={up && !back}
+      onClick={() => stage.play(up ? back! : GRAND_ID)}>{up && back ? 'Back' : 'Grand Piano'}</button>
+  );
+}
+
 /** What the piano is set to, at a glance. */
 function Display({ app, edit, setNotice }: {
   app: KeysApp;
@@ -130,6 +147,8 @@ function Display({ app, edit, setNotice }: {
         <h1>{preset ? preset.name || 'Untitled' : "The piano's own sound"}</h1>
       </div>
       <div class="actions">
+        <GrandKey app={app} />
+        <MetronomeTray app={app} />
         {again && <button type="button" onClick={() => stage.apply()}>{status.kind === 'released' ? 'Play again' : 'Send again'}</button>}
         {again && status.kind === 'differs' && !preset.expanded && <button type="button" class="change" disabled={busy} onClick={keepChange}>Save the change</button>}
         {stage.tweaked && status.kind !== 'differs' && (
@@ -183,12 +202,11 @@ export function MainScreen({ app, edit, goNew, notice, setNotice }: {
           <div class="starter">
             <p>Start with four pianos and four organs from the FP-30 itself, or pick from every sound it has.</p>
             <div class="row">
-              <button type="button" onClick={() => starters.forEach((s) => library.addToBank(s.name, s.values))}>Add starter sounds</button>
+              <button type="button" onClick={() => starters.filter((s) => !sameSound(s.values, GRAND.values)).forEach((s) => library.addToBank(s.name, s.values))}>Add starter sounds</button>
               <button type="button" onClick={goNew}>All sounds</button>
             </div>
           </div>
         )}
-        <MetronomeTray app={app} />
         {/* Hold a pad to edit it. Presets and banks are added on the Presets page. */}
         <Pads app={app} edit={(id) => edit(id)} />
       </div>

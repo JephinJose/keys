@@ -43,7 +43,7 @@ test('the keys that are down light up, in the colour of their side', async ({ pa
 
 test('transpose stays when the preset changes, unless a preset has its own', async ({ page }) => {
   await starters(page);
-  await pad(page, 'Grand Piano 1').click();
+  await pad(page, 'E-Piano 1').click();
   await button(page, 'Transpose up').click();
   await button(page, 'Transpose up').click();
   const shared = '+2';
@@ -51,14 +51,14 @@ test('transpose stays when the preset changes, unless a preset has its own', asy
   await pad(page, 'Jazz Organ 1').click();
   await lit(page, 'Jazz Organ 1');
   await expect(transpose(page)).toHaveText(shared);
-  await pad(page, 'Grand Piano 1').click();
-  await lit(page, 'Grand Piano 1');
+  await pad(page, 'E-Piano 1').click();
+  await lit(page, 'E-Piano 1');
   await expect(transpose(page)).toHaveText(shared);
 });
 
 test('volume and transpose are on the playing screens', async ({ page }) => {
   await starters(page);
-  await pad(page, 'Grand Piano 1').click();
+  await pad(page, 'E-Piano 1').click();
   await page.getByLabel('Volume', { exact: true }).fill('35');
   await nav(page, 'Stage');
   await expect(page.getByLabel('Volume', { exact: true })).toHaveValue('35');
@@ -83,8 +83,8 @@ test('effects at a tap, then kept or dropped', async ({ page }, info) => {
   await expect(page.getByText('✓ On piano')).toBeVisible();
   await effects.getByRole('button', { name: 'Phaser', exact: true }).click();
   await button(page, 'Save').click();
-  await pad(page, 'Grand Piano 1').click();
-  await lit(page, 'Grand Piano 1');
+  await pad(page, 'E-Piano 1').click();
+  await lit(page, 'E-Piano 1');
   await pad(page, 'Jazz Organ 1').click();
   await expect(effects.getByRole('button', { name: 'Phaser', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await nav(page, 'Stage');
@@ -108,25 +108,21 @@ test('past the end of brilliance come brighter pianos', async ({ page }, info) =
 
 test('two sounds on the right with another on the left', async ({ page }, info) => {
   await starters(page);
-  await pad(page, 'Grand Piano 1').click();
+  await pad(page, 'E-Piano 1').click();
   await editChosen(page);
   await button(page, 'Split Dual').click();
   await expect(page.getByText('✓ Playing')).toBeVisible();
-  await expect(page.locator('.layer')).toHaveCount(3);
+  await expect(page.locator('.layer-strip')).toHaveCount(3);
   await closeSounds(page);
-  await page.getByText('Reverb, chorus and tuning').click();
-  await page.getByRole('group', { name: 'Tuning' }).getByRole('button', { name: 'Werckmeister III' }).click();
-  await page.getByRole('group', { name: 'In the key of' }).getByRole('button', { name: 'D', exact: true }).click();
   for (let i = 0; i < 4; i++) await button(page, 'Low up').click();
   await page.screenshot({ path: info.outputPath('editor.png'), fullPage: true });
   await noSidewaysScroll(page);
   await page.reload();
   await toMain(page);
-  await page.locator('.pad').first().click();
+  await page.locator('.pad').nth(2).click(); // renamed after its new sound
   await editChosen(page);
+  await closeSounds(page);
   await expect(page.getByRole('group', { name: 'Low' })).toContainText('+4');
-  await page.getByText('Reverb, chorus and tuning').click();
-  await expect(page.getByRole('group', { name: 'Tuning' }).getByRole('button', { name: 'Werckmeister III' })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('lying down, every control fits without scrolling', async ({ page }, info) => {
@@ -158,7 +154,7 @@ test('Home is on every screen, also on stage and while choosing a sound', async 
     await nav(page, 'Home');
     await expect(home).toBeVisible();
   }
-  await pad(page, 'Grand Piano 1').click();
+  await pad(page, 'E-Piano 1').click();
   await editChosen(page);
   await page.locator('.layer-name').first().click();
   await nav(page, 'Home');
@@ -180,7 +176,7 @@ test('Home is on every screen, also on stage and while choosing a sound', async 
 
 test('favourites on the Now page: add, switch and remove at a tap', async ({ page }, info) => {
   await starters(page);
-  await pad(page, 'Grand Piano 1').click();
+  await pad(page, 'E-Piano 1').click();
   await nav(page, 'Stage');
   const favorites = page.getByRole('group', { name: 'Favourites' });
   const title = page.getByRole('heading', { level: 1 });
@@ -188,17 +184,17 @@ test('favourites on the Now page: add, switch and remove at a tap', async ({ pag
   await star.click();
   await expect(star).toHaveAttribute('aria-pressed', 'true');
   await button(page, 'Next').click();
-  await expect(title).toHaveText('Grand Piano 2');
+  await expect(title).toHaveText('E-Piano 2');
   await star.click();
-  await favorites.getByRole('button', { name: 'Grand Piano 1' }).click();
-  await expect(title).toHaveText('Grand Piano 1');
+  await favorites.getByRole('button', { name: 'E-Piano 1' }).click();
+  await expect(title).toHaveText('E-Piano 1');
   await expect(page.getByText('✓ On piano')).toBeVisible();
-  await expect(favorites.getByRole('button', { name: 'Grand Piano 1' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(favorites.getByRole('button', { name: 'E-Piano 1' })).toHaveAttribute('aria-pressed', 'true');
   await page.screenshot({ path: info.outputPath('favourites.png') });
 
   await star.click();
-  await expect(favorites.getByRole('button', { name: 'Grand Piano 1' })).toBeHidden();
-  await expect(favorites.getByRole('button', { name: 'Grand Piano 2' })).toBeVisible();
+  await expect(favorites.getByRole('button', { name: 'E-Piano 1' })).toBeHidden();
+  await expect(favorites.getByRole('button', { name: 'E-Piano 2' })).toBeVisible();
 });
 
 test('the Presets page: play, favourite, edit and come back', async ({ page }, info) => {
@@ -213,7 +209,7 @@ test('the Presets page: play, favourite, edit and come back', async ({ page }, i
   await expect(pad(page, 'Jazz Organ 1')).toBeHidden();
   await button(page, 'Undo').click();
   await expect(pad(page, 'Jazz Organ 1')).toBeVisible();
-  await button(page, 'Edit Grand Piano 1').click();
+  await button(page, 'Edit Grand Piano 2').click();
   await nav(page, 'Presets');
   await expect(page.locator('.presets')).toBeVisible();
 });
@@ -230,11 +226,11 @@ test('a bank: name it, fill six slots, take one out, play from it', async ({ pag
   await button(page, 'Add a preset to this bank').first().click();
   // The presets of the other banks, bank by bank.
   await expect(page.getByRole('dialog').getByRole('region', { name: 'Bank 1' })).toBeVisible();
-  for (const name of ['Grand Piano 1', 'Grand Piano 2', 'E-Piano 1', 'E-Piano 2', 'Jazz Organ 1', 'Jazz Organ 2']) {
+  for (const name of ['Grand Piano 2', 'E-Piano 1', 'E-Piano 2', 'Jazz Organ 1', 'Jazz Organ 2']) {
     await page.getByRole('dialog').getByRole('region', { name: 'Bank 1' }).getByRole('button', { name }).click();
   }
   await expect(page.getByRole('dialog')).toHaveCount(0); // closes once the bank is full
-  await expect(pads(page)).toHaveCount(6);
+  await expect(pads(page)).toHaveCount(5); // and the Grand Piano, always first
   await pad(page, 'E-Piano 1').click();
   await expect(pad(page, 'E-Piano 1')).toHaveAttribute('aria-pressed', 'true');
   const box = (await pad(page, 'Jazz Organ 2').boundingBox())!;
@@ -242,7 +238,7 @@ test('a bank: name it, fill six slots, take one out, play from it', async ({ pag
   await page.mouse.down();
   await page.waitForTimeout(800);
   await page.mouse.up();
-  await expect(pads(page)).toHaveCount(5); // out of this bank; still in Bank 1
+  await expect(pads(page)).toHaveCount(4); // out of this bank; still in Bank 1
 });
 
 test('after 30 s without playing the screen goes black, and a touch only wakes it', async ({ page }) => {

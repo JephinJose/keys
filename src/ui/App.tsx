@@ -13,6 +13,7 @@ import { NavBar, type Place } from './NavBar';
 import { starters } from './NewPreset';
 import { PresetsScreen } from './PresetsScreen';
 import type { Family } from '../presets/family';
+import { GRAND_ID } from '../presets/preset';
 import { Settings } from './Settings';
 import { EmergencyStage, StageView } from './stage/StageView';
 import { Sleep } from './Sleep';
@@ -32,10 +33,15 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
   const { session, guard } = app.rig;
   useChanges(app.onRigChange, session.onChange, guard.onChange, stage.onChange);
 
-  // Once connected, the connect screen has done its job.
-  useEffect(() => session.onChange((s) => {
-    if (s.status === 'ready') setScreen((now) => (now.name === 'connect' ? { name: 'main' } : now));
-  }), [session]);
+  // Once connected, the connect screen has done its job, and with nothing chosen the Grand Piano plays.
+  useEffect(() => {
+    const ready = () => { if (session.snapshot.status === 'ready' && !stage.selected) stage.play(GRAND_ID); };
+    ready();
+    return session.onChange((s) => {
+      if (s.status === 'ready') setScreen((now) => (now.name === 'connect' ? { name: 'main' } : now));
+      ready();
+    });
+  }, [session, stage]);
 
   // Presets are played on these screens. Elsewhere the piano is just a piano.
   useEffect(() => {
@@ -57,6 +63,7 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
   };
   /** A new preset is played at once, so every change can be heard. */
   const edit = (id: string, isNew = false, from: 'main' | 'presets' | 'new' = screen.name === 'presets' ? 'presets' : 'main') => {
+    if (id === GRAND_ID) return; // fixed: never edited
     if (isNew) stage.play(id);
     // Changes made while playing come along: in the editor, everything is saved.
     else if (stage.tweaked && stage.current?.id === id) stage.keep();
@@ -70,7 +77,7 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
   };
   /** Tone: the last preset played, sounding and ready to change. Only with no presets at all is a new one made. */
   const tone = () => {
-    const last = stage.current ?? app.library.presets[0];
+    const last = (stage.current?.id === GRAND_ID ? null : stage.current) ?? app.library.presets[0];
     if (last && app.library.find(last.id)) edit(last.id, true, 'new');
     else fresh();
   };

@@ -22,6 +22,7 @@ export const nav = (page: Page, name: 'Home' | 'Tone' | 'Presets' | 'Stage' | 'S
   page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true }).click();
 /** Every sound in one list: the chip behind ›. */
 export async function allSounds(page: Page) {
+  await openSounds(page);
   const more = page.getByRole('button', { name: 'More sounds', exact: true });
   if (await more.isVisible()) await more.click();
   await button(page, 'All').click();
@@ -54,7 +55,9 @@ export async function newPreset(page: Page) {
 
 /** Hold the chosen pad: on Home that opens it for editing. */
 export async function editChosen(page: Page) {
-  const box = (await page.locator('.pad[aria-pressed="true"]').first().boundingBox())!;
+  const chosen = page.locator('.pad:not(.fixed)[aria-pressed="true"]').first();
+  await chosen.waitFor();
+  const box = (await chosen.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.waitForTimeout(800);
@@ -95,12 +98,18 @@ export async function closeSounds(page: Page) {
   await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Settings', exact: true }).click();
 }
 
+/** Choosing a sound on the left keeps the tab: the list is behind Sounds. */
+export async function openSounds(page: Page) {
+  const tab = page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Sounds', exact: true });
+  if (await tab.isVisible()) await tab.click();
+}
+
 /** From any screen to the presets. */
 export async function toMain(page: Page) {
   await nav(page, 'Home');
   await expect(page.locator('.home')).toBeVisible();
 }
-export const pads = (page: Page) => page.locator('.pad:not(.add):not(.empty)');
+export const pads = (page: Page) => page.locator('.pad:not(.add):not(.empty):not(.fixed)');
 export const pad = (page: Page, name: string) => pads(page).filter({ has: page.locator('strong', { hasText: new RegExp(`^(\\d+\\. )?${name}$`) }) });
 export const lit = (page: Page, name: string) => expect(pad(page, name)).toHaveAttribute('data-light', 'on');
 export async function startDemo(page: Page) {

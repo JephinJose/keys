@@ -117,8 +117,8 @@ export function PanelEditor({ app, preset, change, save, live, head, foot, fresh
 
   const [ref, pager] = usePager<HTMLDivElement>();
   const strip = (field: ToneField, label: string, where: '' | 'left' | 'right', ...fields: NumberField[]) => (
-    <Strip side={where} label={label} name={values[field] ? toneName(values[field]) : 'As is'} on={side === 'sounds' && target === field}
-      choose={() => { setTarget(field); setSide('sounds'); }}>
+    <Strip side={where} label={label} name={values[field] ? toneName(values[field]) : 'As is'} on={target === field}
+      choose={() => setTarget(field)}>
       {fields.filter((f) => isRelevant(f, mode)).map((f) => (
         <Stepper key={f} field={f} value={values[f]} change={change} label={f.endsWith('Shift') ? 'Octave' : 'Balance'} />
       ))}
@@ -150,8 +150,7 @@ export function PanelEditor({ app, preset, change, save, live, head, foot, fresh
       </div>
       <SideTabs side={side} choose={setSide} />
       {side === 'sounds' ? (
-        <SoundPicker key={`${layout}-${aim}`} app={app} selected={values[aim] ? { tone: values[aim]! } : null} live={live} pick={(choice) => pick(aim, choice)}
-          leave={aim === 'tone' ? undefined : () => change({ [aim]: undefined })} />
+        <SoundPicker key={`${layout}-${aim}`} app={app} selected={values[aim] ? { tone: values[aim]! } : null} live={live} pick={(choice) => pick(aim, choice)} />
       ) : (
       <div class="editor-main paged tone-settings" ref={ref}>
       <section aria-label="Tone">

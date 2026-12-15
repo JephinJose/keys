@@ -1,6 +1,6 @@
 import type { ExpandedSetup } from '../presets/expanded';
 import { familyOf } from '../presets/family';
-import { createPreset, newId, type Preset, type PresetValues } from '../presets/preset';
+import { GRAND, GRAND_ID, createPreset, newId, type Preset, type PresetValues } from '../presets/preset';
 import { Listeners } from '../util/listeners';
 import { localStore, type KeyValueStore } from '../util/storage';
 import { delay } from '../util/time';
@@ -45,8 +45,9 @@ export class LibraryStore {
     return this.changedSince !== null && this.presets.length > 0 && Date.now() - this.changedSince > REMIND_AFTER_MS;
   }
 
+  /** Also the Grand Piano, which every bank has but none stores. */
   find(id: string): Preset | undefined {
-    return this.presets.find((p) => p.id === id);
+    return id === GRAND_ID ? GRAND : this.presets.find((p) => p.id === id);
   }
 
   async load(): Promise<void> {
@@ -200,7 +201,7 @@ export class LibraryStore {
   /** Never twice in one bank. */
   addToSetlist(id: string, presetId: string): void {
     const setlist = this.findSetlist(id);
-    if (setlist && !setlist.items.some((i) => i.presetId === presetId)) {
+    if (setlist && presetId !== GRAND_ID && !setlist.items.some((i) => i.presetId === presetId)) {
       this.updateSetlist(id, { items: [...setlist.items, { id: newId(), presetId }] });
     }
   }
@@ -210,8 +211,9 @@ export class LibraryStore {
     return this.setlists.filter((s) => s.items.some((i) => i.presetId === presetId));
   }
 
+  /** The first slot is always the Grand Piano. */
   hasRoom(setlist: Setlist): boolean {
-    return this.entries(setlist).length < BANK_SIZE;
+    return this.entries(setlist).length < BANK_SIZE - 1;
   }
 
   /**
@@ -250,6 +252,16 @@ export class LibraryStore {
       return items.length === s.items.length ? s : { ...s, items };
     });
     if (setlists.some((s, i) => s !== this.setlists[i])) this.commit({ setlists });
+    // The Grand Piano takes the first slot: a sixth preset moves to a bank with room.
+    for (const { id } of [...this.setlists]) {
+      const bank = this.findSetlist(id)!;
+      const extra = this.entries(bank).slice(BANK_SIZE - 1);
+      if (extra.length === 0) continue;
+      this.updateSetlist(id, { items: bank.items.filter((i) => !extra.some((e) => e.item.id === i.id)) });
+      for (const { preset } of extra) {
+        if (this.banksOf(preset.id).length === 0 && !this.placeInBank(preset.id)) this.remove(preset.id);
+      }
+    }
     const banked = new Set(this.setlists.flatMap((s) => s.items.map((i) => i.presetId)));
     const stray = this.presets.filter((p) => !banked.has(p.id));
     if (stray.length === 0) return;

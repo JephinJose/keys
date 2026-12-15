@@ -1,3 +1,4 @@
+import { GRAND_ID } from '../presets/preset';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
@@ -19,7 +20,7 @@ export function Pad({ entry, app, onPlay, onHold }: { entry: StageEntry; app: Ke
   const light = status === 'applied' ? 'on' : chosen ? 'waiting' : 'off';
   const summary = summarize(preset);
   return (
-    <button type="button" {...hold} class={`pad f-${familyOf(preset)} c-${preset.color}${onHold ? ' hold' : ''}`} data-light={light} aria-pressed={chosen}
+    <button type="button" {...hold} class={`pad f-${familyOf(preset)} c-${preset.color}${onHold ? ' hold' : ''}${preset.id === GRAND_ID ? ' fixed' : ''}`} data-light={light} aria-pressed={chosen}
       data-cable={preset.expanded !== null && !hiddenReady(app) ? 'missing' : undefined}
       onClick={() => {
         const index = stage.entries.findIndex((e) => e.id === entry.id);
@@ -28,7 +29,7 @@ export function Pad({ entry, app, onPlay, onHold }: { entry: StageEntry; app: Ke
         onPlay?.();
       }}>
       <strong>{preset.name || 'Untitled'}</strong>
-      {summary !== preset.name && <small>{summary}</small>}
+      {summary !== preset.name && preset.id !== GRAND_ID && <small>{summary}</small>}
       {preset.expanded && <UsbIcon />}
     </button>
   );

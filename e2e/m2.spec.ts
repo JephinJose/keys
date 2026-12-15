@@ -109,8 +109,8 @@ test('the main screen: piano and organ pads, one tap each', async ({ page }, inf
   await openDemoLab(page);
   await toMain(page);
   await button(page, 'Add starter sounds').click();
-  // Eight starters: a full bank and the rest in a second one.
-  await expect(pads(page)).toHaveCount(6);
+  // Seven starters (the Grand Piano is in every bank already): a full bank and the rest in a second one.
+  await expect(pads(page)).toHaveCount(5);
   await pad(page, 'Jazz Organ 1').click();
   await lit(page, 'Jazz Organ 1');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Jazz Organ 1');

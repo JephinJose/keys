@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { button, lit, nav, newSound, noSidewaysScroll, pad, startDemo, test, toMain, allSounds, closeSounds, editChosen, setName } from './helpers';
+import { button, lit, nav, newSound, noSidewaysScroll, pad, startDemo, test, toMain, allSounds, editChosen, setName } from './helpers';
 
 const picker = (page: Page) => page.getByRole('dialog', { name: 'Choose a sound' });
 
@@ -18,9 +18,8 @@ test('build a split with layers, hear it, and find it again after a reload', asy
   await expect(page.getByText('✓ Playing')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Back to piano' })).toBeVisible();
 
-  await button(page, 'Split').click();
-  await closeSounds(page); // a layout opens the sounds of the main one
-  await page.getByRole('region', { name: 'Right side' }).getByRole('button', { name: 'Add a layer' }).click();
+  await button(page, 'Split Dual').click();
+  await page.locator('.layer-strip').nth(2).locator('.layer-name').click(); // the second sound on the right
   await expect(picker(page)).toBeVisible();
   await page.screenshot({ path: info.outputPath('picker.png') });
   await noSidewaysScroll(page);
@@ -43,16 +42,6 @@ test('build a split with layers, hear it, and find it again after a reload', asy
   await pad(page, 'Wurly and strings').click();
   await editChosen(page);
   await expect(page.locator('.layer-strip').nth(2).getByRole('group', { name: 'Volume' })).toContainText('92');
-});
-
-test('a preset without sounds cannot silence the piano', async ({ page }) => {
-  await startDemo(page);
-  await newHidden(page, 'Empty');
-  await expect(page.getByRole('button', { name: 'Back to piano' })).toBeVisible();
-  await button(page, 'Remove Wurly 200').click();
-  await expect(page.getByRole('button', { name: 'Back to piano' })).toBeHidden();
-  await expect(button(page, 'Hear it')).toBeDisabled();
-  await expect(page.getByText('No sound here yet, so these keys are silent.')).toBeVisible();
 });
 
 test('on stage: switching apps gives the keys back, returning resumes', async ({ page }, info) => {

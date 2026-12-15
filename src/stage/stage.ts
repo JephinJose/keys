@@ -3,7 +3,7 @@ import { EFFECTS, type ExpandedSetup } from '../presets/expanded';
 import { byFamily } from '../presets/family';
 import { toHidden } from '../presets/convert';
 import { hiddenReady } from '../link';
-import { PRESET_FIELDS, captureValues, createPreset, valuesToSend, type Outgoing, type Preset, type PresetField, type PresetValues } from '../presets/preset';
+import { PRESET_FIELDS, captureValues, createPreset, valuesToSend, type Outgoing, type Preset, type PresetField, type PresetValues, GRAND_ID } from '../presets/preset';
 import { sameValue } from '../piano/recall';
 import type { SettingsStore, StepAction } from '../settings';
 import type { KeyValueStore } from '../util/storage';
@@ -293,6 +293,8 @@ export class Stage {
     const index = current && selected ? this.entries.findIndex((e) => e.preset.id === current.id) : -1;
     if (index >= 0) this.position = { setlistId, itemId: this.entries[index].id, index };
     this.selected = index >= 0;
+    // The Grand Piano is in every bank: it stays up.
+    if (selected && current?.id === GRAND_ID) { this.guest = GRAND_ID; this.selected = true; }
     this.save();
     this.changes.emit();
   }

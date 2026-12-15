@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { KeyTracker } from '../piano/keyTracker';
 import { noteName } from './labels';
 
@@ -48,6 +48,8 @@ export function KeyboardStrip({ split, keys, onSplit, min = LOW + 1, max = HIGH 
     };
   }, [keys]);
 
+  // While a finger slides along the keys, the split point shows large on the right.
+  const [sliding, setSliding] = useState(false);
   const side = (note: number) => (split !== null && note < split ? 'left' : 'right');
   const pick = (e: PointerEvent & { currentTarget: SVGSVGElement }) => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -56,13 +58,23 @@ export function KeyboardStrip({ split, keys, onSplit, min = LOW + 1, max = HIGH 
     if (note !== split) onSplit?.(note);
   };
   return (
+    <>
     <svg ref={svg} class={`keyboard ${onSplit ? 'touchable' : ''}`} viewBox={`0 0 ${WHITES.length * W} 60`} preserveAspectRatio="none"
       role="img" aria-label={split === null ? 'One sound on all keys' : `Split at ${noteName(split)}`}
-      onPointerDown={onSplit && ((e) => { e.currentTarget.setPointerCapture(e.pointerId); pick(e); })}
-      onPointerMove={onSplit && ((e) => { if (e.buttons) pick(e); })}>
+      onPointerDown={onSplit && ((e) => { e.currentTarget.setPointerCapture(e.pointerId); setSliding(true); pick(e); })}
+      onPointerMove={onSplit && ((e) => { if (e.buttons) pick(e); })}
+      onPointerUp={onSplit && (() => setSliding(false))} onPointerCancel={onSplit && (() => setSliding(false))}>
       {WHITES.map((n) => <rect key={n} data-note={n} class={`white ${side(n)}`} x={x(n) + 0.4} y={0} width={W - 0.8} height={60} rx={1.2} />)}
       {split !== null && <rect class="split-mark" x={x(isBlack(split) ? split + 1 : split) - 0.9} y={0} width={1.8} height={60} />}
       {BLACKS.map((n) => <rect key={n} data-note={n} class={`black ${side(n)}`} x={x(n)} y={0} width={6} height={37} rx={0.8} />)}
     </svg>
+    {sliding && split !== null && (
+      <div class="split-overlay" aria-live="polite">
+        <small>Split at</small>
+        <strong key={split}>{noteName(split)}</strong>
+        <span><b class="left">Left</b> up to {noteName(split - 1)} · <b class="right">Right</b> from {noteName(split)}</span>
+      </div>
+    )}
+    </>
   );
 }

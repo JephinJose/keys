@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
-import { soundName, zonesOf } from '../presets/expanded';
+import { soundName } from '../presets/expanded';
 import { familyOf } from '../presets/family';
 import { type Preset, type PresetValues } from '../presets/preset';
 import { toneName } from '../protocol/tones';
@@ -137,10 +137,8 @@ export function Editor({ app, id, fresh = false, close, home, open, setNotice }:
   const preset = library.find(id);
   if (!preset) return <main><h1>This preset is gone</h1><button type="button" onClick={close}>Done</button></main>;
   const { expanded } = preset;
-  const silent = expanded !== null && zonesOf(expanded).every((z) => z.layers.length === 0);
   const ready = session.snapshot.status === 'ready';
   const chosen = stage.selected && stage.current?.id === id;
-  const status = chosen ? stage.soundStatus() : null;
 
   const write: Save = (patch) => {
     const before = library.find(id);
@@ -168,9 +166,6 @@ export function Editor({ app, id, fresh = false, close, home, open, setNotice }:
     <>
       <div class="name-row">
         <Playing preset={preset} />
-        {status?.kind !== 'applied' && status?.kind !== 'sending' && (
-          <button type="button" class="small" disabled={!ready || silent} onClick={() => stage.play(id)}>Hear it</button>
-        )}
         <button type="button" class="small save" onClick={() => setSaving(true)}>Save</button>
       </div>
       {saving && origin && <SaveSheet app={app} id={id} origin={origin} open={open} close={() => setSaving(false)} setNotice={setNotice} />}

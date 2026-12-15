@@ -100,3 +100,13 @@ export function createPreset(
     id: newId(), name, color: 'gray', songKey: '', notes: '', values, expanded, createdAt: now, updatedAt: now, lastUsedAt: null,
   };
 }
+
+/**
+ * The piano's first grand, always at hand: the first pad of every bank and the sound
+ * when nothing else is chosen. Not stored, so it cannot be changed, deleted or moved.
+ */
+export const GRAND_ID = 'grand-piano';
+export const GRAND: Preset = {
+  id: GRAND_ID, name: 'Grand Piano', color: 'gray', songKey: '', notes: '',
+  values: { keyboardMode: MODE.single, tone: { category: 0, index: 0 } }, expanded: null, createdAt: 0, updatedAt: 0, lastUsedAt: null,
+};

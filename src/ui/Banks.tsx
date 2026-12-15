@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
 import { familyOf } from '../presets/family';
 import { BANK_SIZE, MAX_BANKS, type Setlist } from '../store/library';
+import { GRAND, GRAND_ID } from '../presets/preset';
 import { useHold } from './hooks';
 import { Pad } from './Pads';
 import type { StageEntry } from '../stage/stage';
@@ -18,6 +19,9 @@ export function BankBar({ app }: { app: KeysApp }) {
   if (at < 0) return null;
   return (
     <div class="bankbar" role="group" aria-label="Banks">
+      {banks.length > 1 && (
+        <button type="button" class="next" aria-label="Previous bank" onClick={() => stage.show(banks[(at + banks.length - 1) % banks.length].id)}>‹</button>
+      )}
       <span class="bank-now">{banks[at].name || 'Untitled'}</span>
       {banks.length > 1 && (
         <button type="button" class="next" aria-label="Next bank" onClick={() => stage.show(banks[(at + 1) % banks.length].id)}>›</button>
@@ -37,7 +41,7 @@ function BankSheet({ app, bank, close }: { app: KeysApp; bank: Setlist; close: (
           onKeyDown={(e) => e.key === 'Enter' && close()} />
         <button type="button" class="done" onClick={close}>Done</button>
       </div>
-      <p class="hint">A bank holds up to {BANK_SIZE} presets. Deleting it also deletes the presets that are in no other bank.</p>
+      <p class="hint">A bank holds the Grand Piano and up to {BANK_SIZE - 1} presets of yours. Deleting it also deletes the presets that are in no other bank.</p>
       <HoldButton ms={800} class="panic" onHold={() => { library.removeSetlist(bank.id); stage.show(library.setlists[0]?.id ?? null); close(); }}>
         Hold: Delete bank
       </HoldButton>
@@ -91,8 +95,8 @@ export function BankSlots({ app, bank, onPlay, edit, adding, setNotice }: {
   const { stage, library } = app;
   const [picking, setPicking] = useState(false);
   const [asking, setAsking] = useState<StageEntry | null>(null);
-  const entries = stage.entries.slice(0, BANK_SIZE);
-  const empty = BANK_SIZE - entries.length;
+  const entries = stage.entries.slice(0, BANK_SIZE - 1);
+  const empty = BANK_SIZE - 1 - entries.length;
   /** Out of the bank. A preset in no other bank is deleted, with Undo. */
   const takeOut = (entry: StageEntry) => {
     const items = bank.items;
@@ -106,6 +110,8 @@ export function BankSlots({ app, bank, onPlay, edit, adding, setNotice }: {
   };
   return (
     <div class={`bank-slots${adding ? ' manage' : ''}`} role="group" aria-label={bank.name}>
+      {/* Always first, and fixed: nothing to edit, move or take out. */}
+      <Pad key="grand" entry={{ id: GRAND_ID, preset: GRAND }} app={app} onPlay={onPlay} />
       {entries.map((entry) => adding ? (
         <div key={entry.id} class="slot">
           {/* In no other bank, taking it out deletes it: that is asked first. */}
@@ -156,7 +162,7 @@ function AddSheet({ app, bank, adding, close }: { app: KeysApp; bank: Setlist; a
               {presets.map((p) => (
                 <button key={p.id} type="button" class={`pad f-${familyOf(p)} c-${p.color}`} onClick={() => {
                   library.addToSetlist(bank.id, p.id);
-                  if (bank.items.length + 1 >= BANK_SIZE) close();
+                  if (bank.items.length + 1 >= BANK_SIZE - 1) close();
                 }}><strong>{p.name || 'Untitled'}</strong></button>
               ))}
             </div>
