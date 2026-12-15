@@ -155,6 +155,11 @@ export class LibraryStore {
     };
   }
 
+  /** A preset that was never kept, gone without a trace: no older version, no undo. */
+  discard(id: string): void {
+    if (this.find(id)) this.commit({ presets: this.presets.filter((p) => p.id !== id) });
+  }
+
   /** Move a preset among its own family: `to` is its new place there. */
   movePreset(id: string, to: number): void {
     const preset = this.find(id);

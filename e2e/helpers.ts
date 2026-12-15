@@ -104,8 +104,20 @@ export async function openSounds(page: Page) {
   if (await tab.isVisible()) await tab.click();
 }
 
+/** In the editor, changes last only once saved: Save, then the preset itself. */
+export async function keep(page: Page) {
+  const save = page.locator('.name-row .save');
+  if (!(await save.isVisible())) return;
+  await save.click();
+  const self = page.getByRole('dialog', { name: 'Save' }).locator('.pad[aria-pressed="true"]');
+  if (await self.count()) await self.click();
+  else await page.getByRole('dialog', { name: 'Save' }).getByRole('button', { name: 'Save as new' }).click();
+  await expect(page.getByRole('dialog', { name: 'Save' })).toBeHidden();
+}
+
 /** From any screen to the presets. */
 export async function toMain(page: Page) {
+  await keep(page);
   await nav(page, 'Home');
   await expect(page.locator('.home')).toBeVisible();
 }

@@ -1,3 +1,4 @@
+import { GRAND_ID } from '../presets/preset';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
 import { soundName } from '../presets/expanded';
@@ -14,7 +15,7 @@ import { PanelEditor, type Change } from './PanelEditor';
 
 const TYPING_MS = 600;
 
-const mainSound = ({ values, expanded }: Pick<Preset, 'values' | 'expanded'>): string | null =>
+export const mainSound = ({ values, expanded }: Pick<Preset, 'values' | 'expanded'>): string | null =>
   expanded ? (expanded.right[0] ? soundName(expanded.right[0].sound) : null) : values.tone ? toneName(values.tone) : null;
 
 export type Save = (patch: Partial<Pick<Preset, 'values' | 'expanded'>>) => void;
@@ -35,7 +36,8 @@ function Playing({ preset }: { preset: Pick<Preset, 'values' | 'expanded'> }) {
  * Save: as a new preset, or over one that exists. The preset opened here is put back as it
  * was, unless it is the one saved over: the changes go only where the player said.
  */
-function SaveSheet({ app, id, origin, open, close, setNotice }: {
+function SaveSheet({ app, id, origin, open, close, setNotice, keep }: {
+  keep: () => void;
   app: KeysApp;
   id: string;
   origin: Preset;
@@ -77,6 +79,7 @@ function SaveSheet({ app, id, origin, open, close, setNotice }: {
       setNotice({ text: `Saved over ${target.name || 'Untitled'}.`, undo: () => library.update(target.id, before) });
       return open(target.id);
     }
+    keep();
     setNotice({ text: `Saved ${target.name || 'Untitled'}.`, undo: () => {} });
     close();
   };
@@ -106,7 +109,9 @@ function SaveSheet({ app, id, origin, open, close, setNotice }: {
 }
 
 /** Every change is saved and heard straight away, as on a keyboard. */
-export function Editor({ app, id, fresh = false, close, home, open, setNotice }: {
+export function Editor({ app, id, fresh = false, draft = false, close, home, open, setNotice }: {
+  /** Made for this visit only: gone on leaving unless saved as new. */
+  draft?: boolean;
   /** Goes on with another preset, after a save. */
   open: (id: string) => void;
   app: KeysApp;
@@ -126,6 +131,23 @@ export function Editor({ app, id, fresh = false, close, home, open, setNotice }:
   const [renaming, setRenaming] = useState(false);
   // As it was when opened: Save as new leaves it so.
   const [origin] = useState(() => library.find(id));
+  // What is saved. Changes are heard at once, but only Save keeps them: leaving puts this back.
+  const kept = useRef(origin);
+  const renamed = useRef(false);
+  useEffect(() => () => {
+    const sounding = stage.current?.id === id;
+    if (draft) {
+      library.discard(id);
+      if (sounding) stage.play(GRAND_ID);
+      return;
+    }
+    const before = kept.current;
+    const now = library.find(id);
+    if (!before || !now) return;
+    if (JSON.stringify([now.values, now.expanded]) === JSON.stringify([before.values, before.expanded]) && (renamed.current || now.name === before.name)) return;
+    library.update(id, { values: before.values, expanded: before.expanded, ...(!renamed.current && { name: before.name }) });
+    if (sounding) stage.refresh();
+  }, [id]);
   const typing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const refresh = () => {
     clearTimeout(typing.current);
@@ -168,7 +190,8 @@ export function Editor({ app, id, fresh = false, close, home, open, setNotice }:
         <Playing preset={preset} />
         <button type="button" class="small save" onClick={() => setSaving(true)}>Save</button>
       </div>
-      {saving && origin && <SaveSheet app={app} id={id} origin={origin} open={open} close={() => setSaving(false)} setNotice={setNotice} />}
+      {saving && origin && <SaveSheet app={app} id={id} origin={origin} open={open} close={() => setSaving(false)} setNotice={setNotice}
+        keep={() => { kept.current = library.find(id); }} />}
     </>
   );
   const foot = (
@@ -182,7 +205,7 @@ export function Editor({ app, id, fresh = false, close, home, open, setNotice }:
           <h2>Rename</h2>
           <input class="name" aria-label="Name" value={preset.name} maxLength={200} autocomplete="off"
             ref={(el) => { if (el && !el.dataset.seen) { el.dataset.seen = '1'; el.focus(); el.select(); } }}
-            onInput={(e) => library.update(id, { name: e.currentTarget.value })} onKeyDown={(e) => e.key === 'Enter' && setRenaming(false)} />
+            onInput={(e) => { renamed.current = true; library.update(id, { name: e.currentTarget.value }); }} onKeyDown={(e) => e.key === 'Enter' && setRenaming(false)} />
           <div class="row"><button type="button" class="done" onClick={() => setRenaming(false)}>Done</button></div>
         </div>
       )}

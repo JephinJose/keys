@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
 import type { ScreenAwake } from '../stage/wakeLock';
 import { ConnectScreen } from './ConnectScreen';
-import { Editor } from './Editor';
+import { Editor, mainSound } from './Editor';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Help } from './Help';
 import { useChanges } from './hooks';
@@ -13,7 +13,7 @@ import { NavBar, type Place } from './NavBar';
 import { starters } from './NewPreset';
 import { PresetsScreen } from './PresetsScreen';
 import type { Family } from '../presets/family';
-import { GRAND_ID } from '../presets/preset';
+import { GRAND, GRAND_ID } from '../presets/preset';
 import { Settings } from './Settings';
 import { EmergencyStage, StageView } from './stage/StageView';
 import { Sleep } from './Sleep';
@@ -21,7 +21,7 @@ import { Sleep } from './Sleep';
 type Screen =
   | { name: 'main' | 'connect' | 'presets' | 'settings' | 'lab' }
   | { name: 'help'; from: 'connect' | 'settings' }
-  | { name: 'editor'; id: string; from: 'main' | 'presets' | 'new'; fresh?: boolean };
+  | { name: 'editor'; id: string; from: 'main' | 'presets' | 'new'; fresh?: boolean; draft?: boolean };
 
 export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
   // The very first time, connecting comes first. After that, the presets are the app.
@@ -65,8 +65,6 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
   const edit = (id: string, isNew = false, from: 'main' | 'presets' | 'new' = screen.name === 'presets' ? 'presets' : 'main') => {
     if (id === GRAND_ID) return; // fixed: never edited
     if (isNew) stage.play(id);
-    // Changes made while playing come along: in the editor, everything is saved.
-    else if (stage.tweaked && stage.current?.id === id) stage.keep();
     go({ name: 'editor', id, from, fresh: isNew });
   };
   /** A new preset, already sounding, with the sounds open beside it. */
@@ -77,9 +75,12 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
   };
   /** Tone: the last preset played, sounding and ready to change. Only with no presets at all is a new one made. */
   const tone = () => {
-    const last = (stage.current?.id === GRAND_ID ? null : stage.current) ?? app.library.presets[0];
-    if (last && app.library.find(last.id)) edit(last.id, true, 'new');
-    else fresh();
+    const last = stage.selected ? stage.current : null;
+    if (last && last.id !== GRAND_ID && app.library.find(last.id)) return edit(last.id, true, 'new');
+    // The Grand Piano, or nothing chosen: a copy of the Grand Piano to play with, kept only if saved.
+    const draft = app.library.add(mainSound(GRAND) ?? GRAND.name, GRAND.values);
+    stage.play(draft.id);
+    go({ name: 'editor', id: draft.id, from: 'new', fresh: true, draft: true });
   };
 
 
@@ -124,7 +125,7 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
         )}
         {screen.name === 'connect' && <ConnectScreen app={app} openHelp={() => go({ name: 'help', from: 'connect' })} />}
         {screen.name === 'editor' && (
-          <Editor app={app} key={screen.id} id={screen.id} fresh={screen.fresh} open={(next) => { stage.play(next); setScreen({ name: 'editor', id: next, from: screen.from }); }} close={() => setScreen({ name: screen.from === 'new' ? 'main' : screen.from })} home={() => go({ name: 'main' })} setNotice={setNotice} />
+          <Editor app={app} key={screen.id} id={screen.id} fresh={screen.fresh} draft={screen.draft} open={(next) => { stage.play(next); setScreen({ name: 'editor', id: next, from: screen.from }); }} close={() => setScreen({ name: screen.from === 'new' ? 'main' : screen.from })} home={() => go({ name: 'main' })} setNotice={setNotice} />
         )}
         {screen.name === 'presets' && (
           <PresetsScreen app={app} edit={edit} notice={notice} setNotice={setNotice} />

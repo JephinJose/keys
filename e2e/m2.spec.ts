@@ -213,3 +213,22 @@ test('presets can be used offline', async ({ page, context }) => {
   await lit(page, 'Basement venue');
   await expect(pill(page)).toHaveText('demo');
 });
+
+test('the Tone page changes nothing until Save', async ({ page }) => {
+  await page.goto('/');
+  await openDemoLab(page);
+  await toMain(page);
+  await button(page, 'Add starter sounds').click();
+  await pad(page, 'E-Piano 1').click();
+  await nav(page, 'Tone');
+  await button(page, 'Dual').click();
+  await nav(page, 'Home');
+  await expect(pad(page, 'E-Piano 1')).not.toContainText('Dual');
+  // With the Grand Piano up, Tone plays with a copy of it: nothing new appears unless saved.
+  await page.locator('.pad.fixed').click();
+  await nav(page, 'Tone');
+  await button(page, 'Dual').click();
+  await nav(page, 'Home');
+  await expect(pads(page)).toHaveCount(5);
+  await expect(page.locator('.pad.fixed')).toHaveAttribute('aria-pressed', 'true');
+});

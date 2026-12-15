@@ -1,8 +1,9 @@
 import { expect, type Page } from '@playwright/test';
-import { pads, button, lit, nav, newSound, noSidewaysScroll, pad, startDemo, test, toMain, editChosen, deletePreset, closeSounds } from './helpers';
+import { pads, button, lit, nav, newSound, noSidewaysScroll, pad, startDemo, test, toMain, editChosen, deletePreset, closeSounds, keep } from './helpers';
 
 const transpose = (page: Page) => page.getByRole('group', { name: 'Transpose' }).locator('output');
 const toLab = async (page: Page) => {
+  await keep(page);
   await nav(page, 'Settings');
   await button(page, 'Open Lab').click();
 };

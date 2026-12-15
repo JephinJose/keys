@@ -24,8 +24,10 @@ export function TopBar({ app, back, goConnect }: { app: KeysApp; back?: () => vo
       )}
       {/* What the piano does with the preset, for screen readers only: the pads show it by their light. */}
       {stage.selected && stage.current && <div class="sr-only"><SoundState status={stage.soundStatus()} hidden={stage.throughApp} /></div>}
-      {/* One word on the link to the piano. A tap opens the connection page. */}
-      <button type="button" class="link" aria-label="Piano connection" onClick={goConnect}><StatusPill app={app} /></button>
+      {/* One word on the link to the piano. Only while it is not connected does a tap open the connection page. */}
+      {app.rig.session.snapshot.status === 'ready'
+        ? <div class="link" role="status" aria-label="Piano connection"><StatusPill app={app} /></div>
+        : <button type="button" class="link" aria-label="Piano connection" onClick={goConnect}><StatusPill app={app} /></button>}
       <HoldButton ms={500} class="panic" onHold={() => { app.panic(); setPanicked(true); setTimeout(() => setPanicked(false), 2500); }}>
         {panicked ? 'All sound stopped' : 'Hold: Panic'}
       </HoldButton>
