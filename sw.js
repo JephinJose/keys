@@ -1,7 +1,7 @@
 // Offline cache. A new version waits until every open page of the old one is gone:
 // skipWaiting() may only run after the user taps "Update", so nothing changes during a gig.
-const CACHE = 'keys-1084176c127a';
-const FILES = ["./","icon.svg","manifest.webmanifest","assets/index-CvvPnS5h.js","assets/index-N325-3XW.css"];
+const CACHE = 'keys-4b35b5f8e812';
+const FILES = ["./","icon.svg","manifest.webmanifest","assets/index-ecJukiD7.js","assets/index-Ktaojytz.css"];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
