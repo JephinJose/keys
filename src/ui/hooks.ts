@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState } from 'preact/hooks';
+import { useEffect, useReducer, useRef, useState } from 'preact/hooks';
 
 /** Re-render whenever any of the sources fires. Bursts are merged into one frame. */
 export function useChanges(...sources: ((fn: () => void) => () => void)[]): void {
@@ -33,4 +33,30 @@ export function useJob(): { busy: boolean; error: string | null; run: (job: () =
       .finally(() => setBusy(false));
   };
   return { busy, error, run };
+}
+
+/**
+ * Tap does the button's own job; holding for `ms` does `onHold` instead, and the tap is dropped.
+ * Spread the result on a button (with the `hold` class for the fill that shows the hold).
+ */
+export function useHold(ms: number, onHold?: () => void) {
+  const [holding, setHolding] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const fired = useRef(false);
+  const stop = () => { clearTimeout(timer.current); timer.current = undefined; setHolding(false); };
+  useEffect(() => stop, []);
+  if (!onHold) return {};
+  return {
+    'data-holding': holding,
+    style: { '--hold': `${ms}ms` },
+    onPointerDown: (e: PointerEvent) => {
+      if (e.button !== 0) return;
+      fired.current = false;
+      setHolding(true);
+      timer.current = setTimeout(() => { stop(); fired.current = true; onHold(); }, ms);
+    },
+    onPointerUp: stop, onPointerCancel: stop, onPointerLeave: stop,
+    onContextMenu: (e: Event) => e.preventDefault(),
+    onClickCapture: (e: Event) => { if (fired.current) { fired.current = false; e.stopPropagation(); e.preventDefault(); } },
+  };
 }

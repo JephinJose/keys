@@ -11,7 +11,7 @@ export function NavBar({ place, go, stage }: { place: Place | 'stage' | null; go
   return (
     <nav class="nav" aria-label="Main">
       {item('main', 'Home', <HomeIcon />)}
-      {item('new', 'New', <NewIcon />)}
+      {item('new', 'Tone', <NewIcon />)}
       {item('presets', 'Presets', <ListIcon />)}
       <button type="button" aria-current={place === 'stage' ? 'page' : undefined} onClick={stage}><StageIcon /><span>Stage</span></button>
       {item('settings', 'Settings', <SettingsIcon />)}

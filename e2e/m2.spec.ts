@@ -4,7 +4,7 @@ import { button, lit, nav, newEmpty, newSound, noSidewaysScroll, openDemoLab, pa
 
 async function capture(page: Page, name: string) {
   await toMain(page);
-  await nav(page, 'New');
+  await nav(page, 'Tone');
   await button(page, /^Save what's on the piano now/).click();
   await page.getByLabel('Name', { exact: true }).fill(name);
   await toMain(page);
@@ -115,6 +115,8 @@ test('a preset keeps the name of its sound until you name it', async ({ page }) 
 });
 
 test('the main screen: piano and organ pads, one tap each', async ({ page }, info) => {
+  // Every pad in one bank: this is about the presets, not the paging.
+  await page.setViewportSize({ width: 1180, height: 820 });
   await page.goto('/');
   await openDemoLab(page);
   await toMain(page);
@@ -168,6 +170,8 @@ test('a change made on the piano can be kept', async ({ page }) => {
 });
 
 test('duplicate, delete, undo and older versions', async ({ page }) => {
+  // Every pad in one bank: this is about the presets, not the paging.
+  await page.setViewportSize({ width: 1180, height: 820 });
   await page.goto('/');
   await newEmpty(page, 'Keep me');
   await button(page, 'Duplicate').click();

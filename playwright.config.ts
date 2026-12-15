@@ -8,6 +8,5 @@ export default defineConfig({
     { name: 'iphone-landscape', use: { viewport: { width: 844, height: 390 } } },
     { name: 'ipad-landscape', use: { viewport: { width: 1180, height: 820 } } },
     // Upright is not how Keys is used, but a turned device must not leave you stuck.
-    { name: 'iphone-portrait', testMatch: /m[36]\.spec/, use: { viewport: { width: 390, height: 844 } } },
   ],
 });

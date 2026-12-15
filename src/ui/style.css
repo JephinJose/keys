@@ -269,7 +269,9 @@ input.name { width: 100%; font-size: 24px; font-weight: 800; }
 .home-bar { grid-area: bar; display: flex; justify-content: space-between; align-items: center; }
 .home-bar .panic { width: auto; min-height: 48px; margin: 0; padding: 4px 18px; font-size: 16px; }
 button.panic, .home-bar .panic { background: var(--danger-fill); color: var(--danger); font-weight: 600; }
-.home-pads { grid-area: pads; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 12px; }
+.home-pads { grid-area: pads; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.home-pads > .bankview, .stage-center > .bankview { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.bankview > .families { flex: 1; min-height: 0; }
 
 .display {
   grid-area: display; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center;
@@ -545,3 +547,49 @@ label.volume:not(.button) { display: grid; grid-template-columns: 1fr auto; alig
 .preset-rows .star[aria-pressed='true'] { background: var(--tint-fill); color: var(--right); }
 @media (orientation: landscape) { .preset-groups { grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); } }
 @media (orientation: landscape) and (max-height: 500px) { .presets-top h1 { font-size: 24px; } .presets-top { margin: 0 0 4px; } .preset-rows .pad { min-height: 60px; } }
+
+/* Landscape only, like a car's dashboard. A phone held upright gets a card, not a squeezed layout. */
+.rotate { display: none; }
+@media (orientation: portrait) and (max-width: 1100px) {
+  #app { display: none; }
+  .rotate { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #000; color: var(--muted); font: 700 22px var(--panel-text); text-transform: uppercase; letter-spacing: 0.06em; }
+  .rotate::before { content: '⟳'; display: block; margin-bottom: 8px; font-size: 64px; color: var(--right); text-align: center; }
+}
+/* The panel sections sit side by side and fill the height; ‹ › turns the bank instead of scrolling. */
+.families { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; gap: 0 12px; }
+.family.f-other { grid-column: auto; }
+.home .family, .stage .family { display: flex; flex-direction: column; min-height: 0; }
+.home .pads, .stage .pads { flex: 1; min-height: 0; overflow: hidden; margin: 0; grid-auto-rows: 96px; align-content: start; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.family-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 44px; }
+.family-head h2 { margin: 0 !important; }
+.bank { display: flex; align-items: center; gap: 4px; font: 700 15px var(--panel-text); color: var(--muted); }
+.bank button { width: 52px; min-height: 44px; margin: 0; padding: 0; font-size: 28px; line-height: 1; background: var(--fill); color: var(--ink); }
+.bank button:disabled { opacity: 0.3; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .home .pads, .stage .pads { grid-auto-rows: 58px; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+  .family-head { min-height: 36px; } .bank button { width: 44px; min-height: 36px; font-size: 22px; }
+}
+
+/* Banks: a row of tabs, then six slots that fill the space. */
+.bankbar { display: flex; gap: 6px; min-width: 0; }
+.bankbar button { flex: 1 1 0; min-width: 0; width: auto; min-height: 48px; margin: 0; padding: 4px 8px; font-size: 16px; background: var(--fill); color: var(--ink); white-space: nowrap; }
+.bankbar button span { display: block; overflow: hidden; text-overflow: ellipsis; }
+.bankbar button[aria-pressed='true'] { background: var(--right); color: #000; }
+.bankbar button.add { flex: 0 0 52px; color: var(--right); font-size: 24px; }
+.bank-slots { flex: 1; min-height: 0; display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr)); gap: 8px; }
+.bank-slots .pad { min-height: 0; height: 100%; margin: 0; }
+.bank-slots .pad strong { font-size: 20px; }
+.overlay { position: fixed; z-index: 5; inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) calc(var(--rail) + env(safe-area-inset-left));
+  display: flex; flex-direction: column; gap: 10px; padding: 12px 16px; background: var(--bg); }
+.overlay-head { display: flex; align-items: center; gap: 10px; }
+.overlay-head h2 { flex: 1; margin: 0; }
+.overlay-head input.name { flex: 1; min-width: 0; min-height: 56px; padding: 0 14px; border: 0; border-radius: 14px; background: var(--fill); color: var(--ink); font: inherit; font-size: 24px; }
+.overlay button.done { flex: none; width: auto; min-height: 56px; margin: 0; padding: 0 24px; }
+.overlay .panic { flex: none; width: auto; min-height: 56px; align-self: flex-start; margin: 0; padding: 4px 24px; }
+.overlay .pads { flex: 1; min-height: 0; overflow: hidden; margin: 0; grid-auto-rows: 80px; align-content: start; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+@media (orientation: landscape) and (max-height: 500px) {
+  .bankbar { gap: 4px; } .bankbar button { min-height: 40px; padding: 2px 6px; font-size: 14px; } .bankbar button.add { flex-basis: 44px; }
+  .bank-slots { gap: 5px; } .bank-slots .pad strong { font-size: 17px; }
+  .overlay { gap: 6px; padding: 6px 10px; } .overlay-head input.name, .overlay button.done { min-height: 44px; } .overlay .hint { margin: 0; font-size: 15px; }
+  .overlay .pads { grid-auto-rows: 56px; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+}

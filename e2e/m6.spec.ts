@@ -13,14 +13,14 @@ async function starters(page: Page) {
 
 test('every sound in one list, and the USB ones are grey without a cable', async ({ page }) => {
   await page.goto('/');
-  await nav(page, 'New');
+  await nav(page, 'Tone');
   await button(page, 'Organ').click();
   await expect(button(page, 'Jazz Organ 1 Built in')).toBeEnabled();
   await expect(button(page, /^Full Stops/)).toBeDisabled();
   await button(page, 'Jazz Organ 1 Built in').click();
   await expect(button(page, /^Split, two on the right/)).toBeDisabled();
   await startDemo(page);
-  await nav(page, 'New');
+  await nav(page, 'Tone');
   await button(page, 'Organ').click();
   await expect(button(page, /^Full Stops/)).toBeEnabled();
 });
@@ -156,7 +156,7 @@ test('lying down, every control fits without scrolling', async ({ page }, info) 
 test('Home is on every screen, also on stage and while choosing a sound', async ({ page }) => {
   await starters(page);
   const home = page.locator('.home');
-  for (const place of ['New', 'Presets', 'Settings'] as const) {
+  for (const place of ['Tone', 'Presets', 'Settings'] as const) {
     await nav(page, place);
     await nav(page, 'Home');
     await expect(home).toBeVisible();
@@ -167,7 +167,7 @@ test('Home is on every screen, also on stage and while choosing a sound', async 
   await page.getByRole('dialog').getByRole('button', { name: 'Home', exact: true }).click();
   await expect(home).toBeVisible();
 
-  for (const place of ['Home', 'New', 'Presets', 'Settings'] as const) {
+  for (const place of ['Home', 'Tone', 'Presets', 'Settings'] as const) {
     await nav(page, 'Stage');
     await expect(page.locator('.stage')).toBeVisible();
     await nav(page, place);
@@ -222,4 +222,31 @@ test('the Presets page: play, favourite, edit and come back', async ({ page }, i
   await button(page, 'Edit Grand Piano 1').click();
   await button(page, 'Done').click();
   await expect(page.getByRole('heading', { name: 'Presets', level: 1 })).toBeVisible();
+});
+
+test('a bank: name it, fill six slots, take one out, play from it', async ({ page }) => {
+  await page.goto('/');
+  await toMain(page);
+  await button(page, 'Add starter sounds').click();
+  await button(page, 'New bank').click();
+  await page.getByLabel('Bank name').fill('Wedding');
+  await button(page, 'Done').click();
+  await expect(button(page, 'Wedding')).toHaveAttribute('aria-pressed', 'true');
+  await button(page, 'Add a preset to this bank').first().click();
+  for (const name of ['Grand Piano 1', 'Grand Piano 2', 'E-Piano 1', 'E-Piano 2', 'Jazz Organ 1', 'Jazz Organ 2']) {
+    await page.getByRole('dialog').getByRole('button', { name }).click();
+  }
+  await expect(page.getByRole('dialog')).toHaveCount(0); // closes once the bank is full
+  await expect(page.locator('.bank-slots .pad:not(.add)')).toHaveCount(6);
+  await pad(page, 'E-Piano 1').click();
+  await expect(pad(page, 'E-Piano 1')).toHaveAttribute('aria-pressed', 'true');
+  const box = (await pad(page, 'Jazz Organ 2').boundingBox())!;
+  await page.mouse.move(box.x + 20, box.y + 20);
+  await page.mouse.down();
+  await page.waitForTimeout(800);
+  await page.mouse.up();
+  await expect(page.locator('.bank-slots .pad:not(.add)')).toHaveCount(5);
+  await button(page, 'All').click();
+  await expect(button(page, 'All')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.bank-slots')).toHaveCount(0);
 });

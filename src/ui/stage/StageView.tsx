@@ -93,7 +93,7 @@ export function StageView({ app, awake, editPreset }: {
       </div>
       <div class="stage-center">
         {!library.loaded && <p class="sound">Loading</p>}
-        {library.loaded && entries.length === 0 && <p class="sound">Nothing here yet. Tap New to add a preset.</p>}
+        {library.loaded && entries.length === 0 && <p class="sound">Nothing here yet. Tap Tone to add a preset.</p>}
         {!current && tab === 'song' && upcoming && <p class="sound">Tap Next to start with {upcoming.name || 'Untitled'}.</p>}
         {current && tab === 'song' && song(current)}
         {tab === 'list' && (

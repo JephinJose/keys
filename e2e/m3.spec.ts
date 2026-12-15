@@ -151,7 +151,7 @@ test('presets saved by the previous version are still there', async ({ page }) =
   await expect(pad(page, 'From version 1')).toBeVisible();
 });
 
-test('someone who was in a setlist goes on with all presets, on the same one', async ({ page }) => {
+test('a setlist from before comes back as a bank, on the same preset', async ({ page }) => {
   await prepare(page);
   await start(page);
   await page.waitForTimeout(500); // everything is saved
@@ -177,7 +177,8 @@ test('someone who was in a setlist goes on with all presets, on the same one', a
   await page.reload();
   await expect(title(page)).toHaveText('Encore');
   await nav(page, 'Home');
-  await expect(pad(page, 'Opening')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Friday' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(pad(page, 'Encore')).toBeVisible();
 });
 
 test('if Stage view crashes, the basics keep working', async ({ page }) => {
@@ -185,8 +186,7 @@ test('if Stage view crashes, the basics keep working', async ({ page }) => {
   await start(page);
   // Break something only the full Stage view uses.
   await page.evaluate(() => {
-    const describe = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView')!;
-    Object.defineProperty(Element.prototype, 'scrollIntoView', { ...describe, value() { throw new Error('boom'); } });
+    window.ResizeObserver = class { constructor() { throw new Error('boom'); } } as unknown as typeof ResizeObserver;
   });
   await page.locator('.stage-tabs button').last().click();
   await expect(button(page, 'Show the full Stage view')).toBeVisible();

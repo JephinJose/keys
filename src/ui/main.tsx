@@ -28,9 +28,11 @@ window.addEventListener('unhandledrejection', (e) => app.logError(e.reason));
 // iOS shows a button as pressed only if the page listens to touches.
 document.addEventListener('touchstart', () => {}, { passive: true });
 
+// Landscape only. Browsers that can lock do; the rest get a turn-the-device card (style.css).
+void (screen.orientation as unknown as { lock?: (o: string) => Promise<void> })?.lock?.('landscape')?.catch(() => {});
+
 render(<App app={app} awake={new ScreenAwake()} />, document.getElementById('app')!);
-// Setlists are gone from the app. Anyone who was in one goes on in the list of all presets, on the same sound.
-void app.library.load().then(() => { if (app.stage.position.setlistId !== null) app.stage.show(null); });
+void app.library.load();
 // Ask the browser not to clear presets when space runs low. It may say no; backups cover that.
 void navigator.storage?.persist?.().catch(() => {});
 const supported: TransportKind[] = [];

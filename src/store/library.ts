@@ -3,6 +3,9 @@ import { COLORS, newId, sanitizeValues, type Preset, type PresetColor } from '..
 
 export const SCHEMA = 4;
 export const MAX_FAVORITES = 12;
+/** Banks are setlists with a size: six of six, so a bank fits a phone without scrolling. */
+export const MAX_BANKS = 6;
+export const BANK_SIZE = 6;
 
 export interface SetlistItem {
   /** Own id, because a preset can appear more than once. */
