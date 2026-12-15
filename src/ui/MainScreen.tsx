@@ -1,5 +1,6 @@
 import { CC } from '../protocol/channel';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { PedalIcon } from './icons';
 import { KeyGuess, chordName } from './chord';
 import type { KeysApp } from '../app';
 import { FAMILY_NAMES, type Family } from '../presets/family';
@@ -39,6 +40,7 @@ export function Keybed({ app, chord = false }: { app: KeysApp; chord?: boolean }
   );
   return (
     <div class={`keybed${chord ? ' chorded' : ''}`}>
+      {chord && <Sustain app={app} />}
       <div class="keymain">
       {(preset || session.snapshot.status === 'ready') && (
         <div class="hands" style={split === null ? {} : { gridTemplateColumns: `${share}fr ${1 - share}fr` }}>
@@ -47,21 +49,20 @@ export function Keybed({ app, chord = false }: { app: KeysApp; chord?: boolean }
         </div>
       )}
       <KeyboardStrip split={split} keys={keys} />
-      <PedalLights app={app} />
       </div>
       {chord && <Chord app={app} />}
     </div>
   );
 }
 
-/** Like the lights on a dashboard: a pedal shows only while it is down. */
-function PedalLights({ app }: { app: KeysApp }) {
+/** The sustain pedal, like a telltale on a dashboard: grey when up, lit when down. */
+function Sustain({ app }: { app: KeysApp }) {
   const { keys } = app.rig;
   useChanges(keys.onChange);
-  const pedals = ([[CC.soft, 'Soft'], [CC.sostenuto, 'Sost'], [CC.sustain, 'Damper']] as const).filter(([cc]) => keys.pedalDown(cc));
+  const down = keys.pedalDown(CC.sustain);
   return (
-    <div class="pedals" role="status" aria-label="Pedals">
-      {pedals.map(([cc, name]) => <span key={cc}>{name}</span>)}
+    <div class="sustain" role="status" aria-label={down ? 'Sustain pedal down' : 'Sustain pedal up'} data-down={down}>
+      <PedalIcon />
     </div>
   );
 }
@@ -89,7 +90,7 @@ function Chord({ app }: { app: KeysApp }) {
     <div class="chord" role="status" aria-label="Chord" data-held={now !== null}>
       <small>Chord</small>
       <output>{now ?? last.current ?? '–'}</output>
-      <span class="key" aria-label="Key">{key ? <><small>Key</small> {key}</> : ''}</span>
+      <div class="key" aria-label="Key"><small>Key</small><span>{key ?? '–'}</span></div>
     </div>
   );
 }

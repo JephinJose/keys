@@ -632,15 +632,20 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 /* In the sound picker the top row is its own: the pages turn from the bottom corner. */
 .picker .pager { top: auto; bottom: calc(env(safe-area-inset-bottom) + 8px); left: auto; right: calc(env(safe-area-inset-right) + 12px); transform: none; z-index: 11; }
 .picker .sound-list { padding-bottom: 56px; }
-.chord .key { min-height: 1.2em; font-size: 16px; font-weight: 700; color: var(--ink); white-space: nowrap; }
-.chord .key small { margin-right: 2px; }
-@media (orientation: landscape) and (max-height: 500px) {
-  .chord { width: 112px; gap: 6px; } .chord .key { min-height: 0; font-size: 13px; color: var(--muted); } .chord .key small { display: none; }
-}
 /* Asleep: pure black, which an OLED shows by switching its pixels off. */
 .sleep { position: fixed; inset: 0; z-index: 100; background: #000; cursor: none; }
-/* Pedal lights sit on the lowest keys, which are rarely played. */
-.keymain { position: relative; }
-.pedals { position: absolute; left: 4px; bottom: 4px; display: flex; gap: 4px; pointer-events: none; }
-.pedals span { padding: 2px 8px; border-radius: 8px; background: var(--right); color: #000; font: 700 12px var(--panel-text); text-transform: uppercase; letter-spacing: 0.05em; box-shadow: 0 0 0 2px #000; }
-@media (orientation: landscape) and (max-height: 500px) { .pedals { bottom: 2px; left: 2px; } .pedals span { padding: 0 5px; font-size: 10px; } }
+/* Sustain: a box like the chord box, on the other side of the keys. */
+.sustain { flex: none; display: grid; place-items: center; width: 34px; height: 150px; border-radius: 10px; background: var(--panel); color: var(--edge); }
+.sustain .icon { width: 20px; height: 32px; }
+.sustain[data-down='true'] { background: var(--tint-fill); color: var(--right); }
+/* The key has its own strip under the chord, so the two never read as one name. */
+.chord { justify-content: space-between; padding: 10px 0 0; overflow: hidden; }
+.chord output { flex: 1; display: grid; place-items: center; }
+.chord .key { display: flex; align-items: baseline; justify-content: center; gap: 6px; width: 100%; min-height: 0; padding: 5px 0 6px; border-top: 1px solid var(--line); font-size: 16px; color: var(--ink); }
+.chord .key small { margin: 0; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .sustain { width: 26px; height: 40px; border-radius: 8px; } .sustain .icon { width: 16px; height: 26px; }
+  .chord { width: 84px; flex-direction: column; gap: 0; padding: 0; border-radius: 10px; } .chord small { display: none; }
+  .chord output { font-size: 17px; line-height: 1; }
+  .chord .key { padding: 1px 0 2px; font-size: 11px; color: var(--muted); } .chord .key small { display: inline; font-size: 9px; }
+}

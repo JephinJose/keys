@@ -18,3 +18,11 @@ export const NewIcon = () => <Icon><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3
 export const ListIcon = () => <Icon><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" /></Icon>;
 export const StageIcon = () => <Icon><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></Icon>;
 export const SettingsIcon = () => <Icon><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.5" /><circle cx="8" cy="17" r="2.5" /></Icon>;
+/** A sustain pedal from above, standing up: the base plate, the hinge block at the top, and the foot paddle. */
+export const PedalIcon = () => (
+  <svg class="icon pedal" viewBox="0 0 16 26" fill="currentColor" aria-hidden="true">
+    <rect x="1" y="1" width="14" height="24" rx="3" fill="none" stroke="currentColor" stroke-width="1.5" />
+    <rect x="3.5" y="3.3" width="9" height="4.7" rx="1" />
+    <path d="M4.3 9.6h7.4l.6 10.6a2 2 0 0 1-2 2.1H5.7a2 2 0 0 1-2-2.1z" />
+  </svg>
+);
