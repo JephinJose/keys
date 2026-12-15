@@ -1008,8 +1008,6 @@ img, svg { -webkit-user-drag: none; }
 .dialog-keys button { background: var(--fill); color: var(--ink); }
 .dialog-keys button.danger { background: var(--danger-fill); color: var(--danger); }
 .display .actions { max-width: none; flex-wrap: nowrap; align-items: center; }
-.display .actions .grand-key { min-height: 40px; padding: 0 14px; font-weight: 700; }
-.display .actions .grand-key[aria-pressed='true'] { background: var(--ink); color: #000; }
 .display .actions .tray > button { width: 46px; min-height: 40px; padding: 0; }
 .display .tray .sheet.metronome { position: absolute; top: calc(100% + 6px); right: 0; z-index: 20; width: 400px; margin: 0; }
 /* Colours are gone from presets: no dot. */

@@ -4,7 +4,7 @@ import { PedalIcon } from './icons';
 import { KeyGuess, chordName } from './chord';
 import type { KeysApp } from '../app';
 import { toneName } from '../protocol/tones';
-import { GRAND, GRAND_ID, type PresetValues } from '../presets/preset';
+import { GRAND, type PresetValues } from '../presets/preset';
 
 /** Every bank has the Grand Piano already. */
 const sameSound = (a: PresetValues, b: PresetValues) => a.keyboardMode === b.keyboardMode && a.tone?.category === b.tone?.category && a.tone?.index === b.tone?.index;
@@ -97,19 +97,6 @@ function Chord({ app }: { app: KeysApp }) {
   );
 }
 
-/** One tap to the Grand Piano, and one more back to what was playing before. */
-function GrandKey({ app }: { app: KeysApp }) {
-  const { stage } = app;
-  const before = useRef<string | null>(null);
-  const up = stage.selected && stage.current?.id === GRAND_ID;
-  if (!up && stage.selected && stage.current) before.current = stage.current.id;
-  const back = before.current && app.library.find(before.current) ? before.current : null;
-  return (
-    <button type="button" class="grand-key" aria-pressed={up} disabled={up && !back}
-      onClick={() => stage.play(up ? back! : GRAND_ID)}>{up && back ? 'Back' : 'Grand Piano'}</button>
-  );
-}
-
 /** What the piano is set to, at a glance. */
 function Display({ app, edit, setNotice }: {
   app: KeysApp;
@@ -147,7 +134,6 @@ function Display({ app, edit, setNotice }: {
         <h1>{preset ? preset.name || 'Untitled' : "The piano's own sound"}</h1>
       </div>
       <div class="actions">
-        <GrandKey app={app} />
         <MetronomeTray app={app} />
         {again && <button type="button" onClick={() => stage.apply()}>{status.kind === 'released' ? 'Play again' : 'Send again'}</button>}
         {again && status.kind === 'differs' && !preset.expanded && <button type="button" class="change" disabled={busy} onClick={keepChange}>Save the change</button>}
