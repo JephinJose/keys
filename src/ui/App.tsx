@@ -20,7 +20,7 @@ type Screen =
   | { name: 'main' | 'connect' | 'presets' | 'settings' | 'lab' }
   | { name: 'new'; family?: Family }
   | { name: 'help'; from: 'connect' | 'settings' }
-  | { name: 'editor'; id: string; from: 'main' | 'presets' };
+  | { name: 'editor'; id: string; from: 'main' | 'presets'; fresh?: boolean };
 
 export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
   // The very first time, connecting comes first. After that, the presets are the app.
@@ -60,7 +60,7 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
     if (isNew) stage.play(id);
     // Changes made while playing come along: in the editor, everything is saved.
     else if (stage.tweaked && stage.current?.id === id) stage.keep();
-    go({ name: 'editor', id, from: screen.name === 'presets' ? 'presets' : 'main' });
+    go({ name: 'editor', id, from: screen.name === 'presets' ? 'presets' : 'main', fresh: isNew });
   };
 
   if (stage.active) {
@@ -90,8 +90,8 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
       {screen.name !== 'main' && (
         <header>
           {/* Home is in the bar, so only a screen behind another one needs a way back. */}
-          {editing ? <button type="button" class="back" onClick={back}>Done</button>
-            : parent !== 'main' && <button type="button" class="back" aria-label="Back" onClick={back}>‹ Back</button>}
+          {/* The editor saves as it goes: the lit place in the bar is the way back. */}
+          {!editing && parent !== 'main' && <button type="button" class="back" aria-label="Back" onClick={back}>‹ Back</button>}
           <StatusPill app={app} />
         </header>
       )}
@@ -117,7 +117,7 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
         {screen.name === 'connect' && <ConnectScreen app={app} openHelp={() => go({ name: 'help', from: 'connect' })} />}
         {screen.name === 'new' && <NewPreset app={app} key={screen.family} family={screen.family} edit={edit} done={() => go({ name: 'main' })} />}
         {screen.name === 'editor' && (
-          <Editor app={app} key={screen.id} id={screen.id} close={() => setScreen({ name: screen.from })} home={() => go({ name: 'main' })} setNotice={setNotice} />
+          <Editor app={app} key={screen.id} id={screen.id} fresh={screen.fresh} close={() => setScreen({ name: screen.from })} home={() => go({ name: 'main' })} setNotice={setNotice} />
         )}
         {screen.name === 'presets' && (
           <PresetsScreen app={app} edit={edit} goNew={() => go({ name: 'new' })} notice={notice} setNotice={setNotice} />

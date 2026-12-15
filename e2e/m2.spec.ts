@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
-import { button, lit, nav, newEmpty, newSound, noSidewaysScroll, openDemoLab, pad, pads, pill, test, toMain } from './helpers';
+import { button, lit, nav, newEmpty, newSound, noSidewaysScroll, openDemoLab, pad, pads, pill, test, toMain, closeSounds } from './helpers';
 
 async function capture(page: Page, name: string) {
   await toMain(page);
@@ -57,10 +57,10 @@ test('editor: every change is heard at once, and saved', async ({ page }, info) 
   await button(page, 'Split').click();
   await expect(button(page, /^Second sound/)).toBeHidden();
   await button(page, /^Right hand/).click();
-  await expect(page.getByText('Tap a sound and play the piano.')).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Which sound' }).getByRole('button', { name: 'Right hand' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('dialog').getByRole('button', { name: 'Grand Piano 2 Built in' }).click();
   await page.screenshot({ path: info.outputPath('tones.png') });
-  await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Settings', exact: true }).click();
   await button(page, 'Split point down').click();
   for (let i = 0; i < 3; i++) await button(page, 'Transpose down').click();
   await page.getByText('More settings').click();
@@ -99,13 +99,14 @@ test('a preset keeps the name of its sound until you name it', async ({ page }) 
   await toMain(page);
   await button(page, 'Add piano').click();
   await button(page, 'Grand Piano 1 Built in').click();
+  await closeSounds(page);
   const name = page.getByLabel('Name', { exact: true });
   await expect(name).toHaveValue('Grand Piano 1');
   const choose = async (tone: string) => {
     await button(page, /^Sound/).click();
     await page.getByLabel('Search sounds').fill(tone);
     await button(page, `${tone} Built in`).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Settings', exact: true }).click();
   };
   await choose('E-Piano 2');
   await expect(name).toHaveValue('E-Piano 2');

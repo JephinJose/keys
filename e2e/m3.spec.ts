@@ -13,7 +13,7 @@ async function prepare(page: Page) {
 }
 const title = (page: Page) => page.getByRole('heading', { level: 1 });
 async function start(page: Page) {
-  await button(page, 'Done').click();
+  await nav(page, 'Home');
   await pad(page, 'Opening').click();
   await nav(page, 'Stage');
   await expect(page.locator('.stage')).toBeVisible();

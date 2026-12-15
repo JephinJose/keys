@@ -27,6 +27,14 @@ export async function newSound(page: Page, sound: string, hidden = false) {
   await page.locator('.sounds li').filter({ has: page.locator('span', { hasText: new RegExp(`^${sound}$`) }) })
     .filter(hidden ? { has: page.locator('.usb') } : { hasText: 'Built in' }).first().getByRole('button').first().click();
   await expect(page.locator('.editor')).toBeVisible();
+  await closeSounds(page);
+}
+
+/** A new preset opens with its sounds beside the layouts; Settings shows the rest. */
+export async function closeSounds(page: Page) {
+  const done = page.getByRole('dialog', { name: 'Choose a sound' }).getByRole('button', { name: 'Settings', exact: true });
+  await expect(done).toBeVisible();
+  await done.click();
 }
 
 /** From any screen to the presets. */
@@ -47,6 +55,7 @@ export async function newEmpty(page: Page, name: string) {
   await toMain(page);
   await nav(page, 'Tone');
   await button(page, /^Empty/).click();
+  await closeSounds(page);
   await page.getByLabel('Name', { exact: true }).fill(name);
 }
 

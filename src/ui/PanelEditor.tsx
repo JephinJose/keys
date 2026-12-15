@@ -91,8 +91,9 @@ function NumberInput({ field, value, change }: { field: NumberField; value: numb
 const MORE: NumberField[] = ['masterTuning', 'masterVolume', 'metronomeTempo', 'metronomeBeat', 'keyTouch'];
 
 /** A preset made of the FP-30's own sounds and settings. */
-export function PanelEditor({ app, preset, change, save, live, head, sound: shared, foot, home }: {
+export function PanelEditor({ app, preset, change, save, live, head, sound: shared, foot, fresh = false }: {
   app: KeysApp;
+  fresh?: boolean;
   preset: Preset;
   change: Change;
   save: Save;
@@ -101,10 +102,9 @@ export function PanelEditor({ app, preset, change, save, live, head, sound: shar
   head: ComponentChildren;
   sound: ComponentChildren;
   foot: ComponentChildren;
-  home: () => void;
 }) {
   const { values } = preset;
-  const [picking, setPicking] = useState<ToneField | null>(null);
+  const [picking, setPicking] = useState<ToneField | null>(fresh ? 'tone' : null);
   const mode = values.keyboardMode;
   const usb = hiddenReady(app);
   const choose = (layout: Layout) => {
@@ -216,7 +216,11 @@ export function PanelEditor({ app, preset, change, save, live, head, sound: shar
       </div>
       {picking && (
         <SoundPicker app={app} selected={picked ? { tone: picked } : null} live={live} pick={(choice) => pick(picking, choice)}
-          leave={() => change({ [picking]: undefined })} close={() => setPicking(null)} home={home} />
+          leave={picking === 'tone' ? undefined : () => change({ [picking]: undefined })} close={() => setPicking(null)}
+          slots={(mode === MODE.split ? [['splitLeftTone', 'Left hand'], ['tone', 'Right hand']] as const
+            : mode === MODE.dual ? [['tone', 'Main sound'], ['dualTone2', 'Second sound']] as const : []).map(([field, label]) => ({
+            label, on: picking === field, choose: () => setPicking(field),
+          }))} />
       )}
     </>
   );

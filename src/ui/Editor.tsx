@@ -42,9 +42,11 @@ function Transpose({ app, values, change }: { app: KeysApp; values: PresetValues
 }
 
 /** Every change is saved and heard straight away, as on a keyboard. */
-export function Editor({ app, id, close, home, setNotice }: {
+export function Editor({ app, id, fresh = false, close, home, setNotice }: {
   app: KeysApp;
   id: string;
+  /** Just made from a sound: the sounds stay open, so choosing goes on where it started. */
+  fresh?: boolean;
   close: () => void;
   home: () => void;
   setNotice: (notice: Notice) => void;
@@ -158,7 +160,7 @@ export function Editor({ app, id, close, home, setNotice }: {
       </div>
     </>
   );
-  const parts = { app, preset, save, live, head, sound, foot, home };
+  const parts = { app, preset, save, live, head, sound, foot, home, fresh };
   return (
     <main class={`editor f-${familyOf(preset)}`}>
       {expanded ? <ExpandedEditor {...parts} setup={expanded} /> : <PanelEditor {...parts} change={change} />}

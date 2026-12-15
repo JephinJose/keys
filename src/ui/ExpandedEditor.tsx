@@ -43,8 +43,9 @@ function withSound(layer: Layer, sound: string): Partial<Layer> {
 }
 
 /** A preset that plays hidden sounds through the app. */
-export function ExpandedEditor({ app, preset, setup, save, live, head, sound, foot, home }: {
+export function ExpandedEditor({ app, preset, setup, save, live, head, sound, foot, fresh = false }: {
   app: KeysApp;
+  fresh?: boolean;
   preset: Preset;
   setup: ExpandedSetup;
   save: Save;
@@ -52,10 +53,10 @@ export function ExpandedEditor({ app, preset, setup, save, live, head, sound, fo
   head: ComponentChildren;
   sound: ComponentChildren;
   foot: ComponentChildren;
-  home: () => void;
 }) {
   const { library } = app;
-  const [picking, setPicking] = useState<{ zone: ZoneName; layerId: string } | null>(null);
+  const [picking, setPicking] = useState<{ zone: ZoneName; layerId: string } | null>(
+    fresh && setup.right[0] ? { zone: 'right', layerId: setup.right[0].id } : null);
   const usb = hiddenReady(app);
 
   const change = (edit: (now: ExpandedSetup) => ExpandedSetup) => {
@@ -317,7 +318,7 @@ export function ExpandedEditor({ app, preset, setup, save, live, head, sound, fo
       </div>
       {picking && picked && (
         <SoundPicker app={app} selected={{ sound: picked.sound }} live={live} builtIn={alone}
-          pick={(choice) => pick(picking.zone, picked, choice)} close={() => setPicking(null)} home={home} />
+          pick={(choice) => pick(picking.zone, picked, choice)} close={() => setPicking(null)} />
       )}
     </>
   );

@@ -164,7 +164,7 @@ test('Home is on every screen, also on stage and while choosing a sound', async 
   await pad(page, 'Grand Piano 1').click();
   await button(page, 'Edit').click();
   await button(page, /^Sound/).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Home', exact: true }).click();
+  await nav(page, 'Home');
   await expect(home).toBeVisible();
 
   for (const place of ['Home', 'Tone', 'Presets', 'Settings'] as const) {
@@ -220,7 +220,7 @@ test('the Presets page: play, favourite, edit and come back', async ({ page }, i
   await button(page, 'Undo').click();
   await expect(star).toBeVisible();
   await button(page, 'Edit Grand Piano 1').click();
-  await button(page, 'Done').click();
+  await nav(page, 'Presets');
   await expect(page.getByRole('heading', { name: 'Presets', level: 1 })).toBeVisible();
 });
 
