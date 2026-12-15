@@ -3,6 +3,7 @@ import type { KeysApp } from '../app';
 import { linkType } from '../link';
 import { useChanges } from './hooks';
 import { StatusPill } from './MainScreen';
+import { RecordIcon } from './icons';
 import { HoldButton } from './stage/HoldButton';
 import { SoundState } from './SoundState';
 
@@ -16,7 +17,9 @@ export function TopBar({ app, back, goConnect }: { app: KeysApp; back?: () => vo
   const [panicked, setPanicked] = useState(false);
   return (
     <header class="topbar">
-      {app.recorder.startedAt !== null && <span class="rec" role="status" aria-label="Recording"><span class="rec-dot" />REC</span>}
+      {app.recorder.set
+        ? <span class="rec" role="status" aria-label="Recording a set"><RecordIcon /></span>
+        : app.recorder.startedAt !== null && <span class="rec" role="status" aria-label="Recording"><span class="rec-dot" />REC</span>}
       {back && <button type="button" class="back" aria-label="Back" onClick={back}>‹ Back</button>}
       <span class="topbar-gap" />
       {/* Over a cable this is how hidden sounds always play, so it is not news. */}

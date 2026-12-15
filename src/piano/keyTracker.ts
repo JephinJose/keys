@@ -55,11 +55,15 @@ export class KeyTracker {
     this.changes.emit();
   }
 
-  private track(msg: Bytes): void {
+  /** Also fed what the app plays to the piano, so the keyboard on screen shows it. */
+  track(msg: Bytes): void {
     const kind = msg[0] & 0xf0;
     if (kind === 0x90 && msg[2] > 0) this.held.add(msg[1]);
     else if (kind === 0x80 || kind === 0x90) this.held.delete(msg[1]);
-    else if (kind === 0xb0) {
+    else if (kind === 0xb0 && msg[1] === 123) {
+      this.held.clear();
+      this.changes.emit();
+    } else if (kind === 0xb0) {
       const was = this.pedalDown(msg[1]);
       this.pedals.set(msg[1], msg[2]);
       if (was !== this.pedalDown(msg[1])) this.changes.emit();

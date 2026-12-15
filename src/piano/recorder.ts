@@ -5,57 +5,116 @@ import type { PianoSession } from './session';
 
 /** One event: ms from the start, then the MIDI bytes. */
 type Event = [number, ...number[]];
-export interface Recording { id: string; at: number; ms: number; events: Event[] }
+/** `folder` is set for the takes of a set. */
+export interface Recording { id: string; name?: string; folder?: string; at: number; ms: number; events: Event[] }
 
 const KEY = 'keys.recordings';
+/** In a set, this long without a key ends the take. */
+export const SET_PAUSE_MS = 30_000;
+
+const isKey = (b: Bytes) => (b[0] & 0xf0) === 0x80 || (b[0] & 0xf0) === 0x90;
+const clock = (at: number) => new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
 
 /** Records what is played on the piano, and plays it back to the piano. */
 export class Recorder {
   private readonly changes = new Listeners<void>();
   readonly onChange = this.changes.add;
   recordings: Recording[] = [];
-  /** When the recording in progress started, or null. */
+  /** When the take in progress started, or null. */
   startedAt: number | null = null;
+  /** The folder of the set being recorded, or null. Between takes it stays set and waits for the keys. */
+  set: string | null = null;
   playing: string | null = null;
   error = '';
   private events: Event[] = [];
+  private lastKey = 0;
+  private pause: ReturnType<typeof setTimeout> | undefined;
   private timers: ReturnType<typeof setTimeout>[] = [];
   private channels = new Set<number>();
 
-  constructor(private readonly session: () => PianoSession) {
+  constructor(private readonly session: () => PianoSession, private readonly shown: (bytes: Bytes) => void) {
     try { this.recordings = JSON.parse(localStorage.getItem(KEY) ?? '[]') as Recording[]; } catch { /* none yet */ }
+  }
+
+  get busy(): boolean {
+    return this.startedAt !== null || this.set !== null;
+  }
+
+  get folders(): string[] {
+    return [...new Set(this.recordings.flatMap((r) => (r.folder ? [r.folder] : [])))];
   }
 
   /** Every message from the piano passes here. Only notes, pedals and the like are kept. */
   take(bytes: Bytes): void {
-    if (this.startedAt === null || bytes[0] < 0x80 || bytes[0] >= 0xf0) return;
-    this.events.push([Date.now() - this.startedAt, ...bytes]);
+    if (bytes[0] < 0x80 || bytes[0] >= 0xf0) return;
+    if (this.set && this.startedAt === null && (bytes[0] & 0xf0) === 0x90 && bytes[2] > 0) this.begin();
+    if (this.startedAt === null) return;
+    const t = Date.now() - this.startedAt;
+    this.events.push([t, ...bytes]);
+    if (this.set && isKey(bytes)) {
+      this.lastKey = t;
+      clearTimeout(this.pause);
+      this.pause = setTimeout(() => this.end(), SET_PAUSE_MS);
+    }
   }
 
   start(): void {
     this.stopPlaying();
-    this.events = [];
-    this.startedAt = Date.now();
+    this.begin();
+  }
+
+  /** A set: a folder named for today, a take each time the piano is played. */
+  startSet(): void {
+    this.stopPlaying();
+    const day = new Date().toLocaleDateString(undefined, { dateStyle: 'medium' });
+    let name = day;
+    for (let n = 2; this.folders.includes(name); n++) name = `${day} (${n})`;
+    this.set = name;
     this.changes.emit();
   }
 
   stop(): void {
-    if (this.startedAt === null) return;
-    const ms = Date.now() - this.startedAt;
-    this.startedAt = null;
-    if (this.events.length) this.save([{ id: crypto.randomUUID(), at: Date.now(), ms, events: this.events }, ...this.recordings]);
+    this.end();
+    this.set = null;
+    this.changes.emit();
+  }
+
+  private begin(): void {
     this.events = [];
+    this.lastKey = 0;
+    this.startedAt = Date.now();
+    this.changes.emit();
+  }
+
+  /** Saves the take in progress. A take of a set ends shortly after its last key, not 30 s later. */
+  private end(): void {
+    clearTimeout(this.pause);
+    if (this.startedAt === null) return;
+    const at = this.startedAt;
+    const events = this.set ? this.events.filter(([t]) => t <= this.lastKey + 1000) : this.events;
+    const ms = this.set ? this.lastKey + 1000 : Date.now() - at;
+    this.startedAt = null;
+    this.events = [];
+    if (events.length) {
+      const folder = this.set ?? undefined;
+      const name = folder ? `Take ${this.recordings.filter((r) => r.folder === folder).length + 1} · ${clock(at)}` : undefined;
+      this.save([{ id: crypto.randomUUID(), name, folder, at, ms, events }, ...this.recordings]);
+    }
     this.changes.emit();
   }
 
   play(rec: Recording): boolean {
     const { queue, transport } = this.session();
-    if (transport.state !== 'connected' || this.startedAt !== null) return false;
+    if (transport.state !== 'connected' || this.busy) return false;
     this.stopPlaying();
     this.playing = rec.id;
     for (const [t, ...bytes] of rec.events) {
       this.channels.add((bytes[0] & 0x0f) + 1);
-      this.timers.push(setTimeout(() => void queue.send(Uint8Array.from(bytes)), t));
+      this.timers.push(setTimeout(() => {
+        const msg = Uint8Array.from(bytes);
+        void queue.send(msg);
+        this.shown(msg);
+      }, t));
     }
     this.timers.push(setTimeout(() => this.stopPlaying(), rec.ms + 50));
     this.changes.emit();
@@ -68,10 +127,10 @@ export class Recorder {
     this.timers.forEach(clearTimeout);
     this.timers = [];
     const { queue, transport } = this.session();
-    if (transport.state === 'connected') {
-      for (const ch of this.channels) {
-        void queue.send(controlChange(ch, CC.sustain, 0));
-        void queue.send(controlChange(ch, CC.allNotesOff, 0));
+    for (const ch of this.channels) {
+      for (const msg of [controlChange(ch, CC.sustain, 0), controlChange(ch, CC.allNotesOff, 0)]) {
+        if (transport.state === 'connected') void queue.send(msg);
+        this.shown(msg);
       }
     }
     this.channels.clear();
@@ -79,9 +138,18 @@ export class Recorder {
     this.changes.emit();
   }
 
+  rename(id: string, name: string): void {
+    this.save(this.recordings.map((r) => (r.id === id ? { ...r, name: name.trim() || undefined } : r)));
+  }
+
   remove(id: string): void {
     if (this.playing === id) this.stopPlaying();
     this.save(this.recordings.filter((r) => r.id !== id));
+  }
+
+  removeFolder(folder: string): void {
+    if (this.recordings.some((r) => r.folder === folder && r.id === this.playing)) this.stopPlaying();
+    this.save(this.recordings.filter((r) => r.folder !== folder));
   }
 
   private save(list: Recording[]): void {

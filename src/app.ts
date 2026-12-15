@@ -55,7 +55,7 @@ export class KeysApp {
   readonly onRigChange = this.changes.add;
   rig: Rig;
   readonly settings: SettingsStore;
-  readonly recorder = new Recorder(() => this.rig.session);
+  readonly recorder = new Recorder(() => this.rig.session, (bytes) => this.rig.keys.track(bytes));
   readonly stage: Stage;
   readonly globals: Globals;
   /** Unexpected errors, newest last, for the Lab report. */
