@@ -41,6 +41,7 @@ export function Settings({ app, openLab, openHelp, openConnect }: {
       <section>
         <h2>Connection tests</h2>
         <button type="button" class="plain" onClick={openLab}>Open Lab</button>
+        <button type="button" class="plain" onClick={() => app.playTestScale()}>Play test scale</button>
       </section>
       <section>
         <h2>About</h2>

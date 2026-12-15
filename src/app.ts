@@ -4,7 +4,7 @@ import { Audition } from './piano/audition';
 import { ExpandedPlayer } from './piano/expandedPlayer';
 import { KeysGuard } from './piano/keysGuard';
 import { KeyTracker } from './piano/keyTracker';
-import { panicMessages } from './protocol/channel';
+import { noteOff, noteOn, panicMessages } from './protocol/channel';
 import { PianoSession } from './piano/session';
 import type { Preset } from './presets/preset';
 import { Recaller, type Recall } from './presets/recaller';
@@ -128,6 +128,17 @@ export class KeysApp {
     if (!result) return;
     this.findings.recalls = [{ ...result, name: preset.name, link: kind }, ...this.findings.recalls].slice(0, 20);
     if (result.status !== 'failed') this.library.markUsed(preset.id);
+  }
+
+  /** Test: play C5 D E F G A B on channel 1, one every 400 ms. False if no piano can hear it. */
+  playTestScale(): boolean {
+    const { session } = this.rig;
+    if (session.transport.state !== 'connected') return false;
+    [72, 74, 76, 77, 79, 81, 83].forEach((note, i) => {
+      setTimeout(() => void session.queue.send(noteOn(1, note, 90)), i * 400);
+      setTimeout(() => void session.queue.send(noteOff(1, note)), i * 400 + 350);
+    });
+    return true;
   }
 
   /** Silence everything and hand the keys back. False if no piano can hear it. */
