@@ -632,3 +632,8 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 /* In the sound picker the top row is its own: the pages turn from the bottom corner. */
 .picker .pager { top: auto; bottom: calc(env(safe-area-inset-bottom) + 8px); left: auto; right: calc(env(safe-area-inset-right) + 12px); transform: none; z-index: 11; }
 .picker .sound-list { padding-bottom: 56px; }
+.chord .key { min-height: 1.2em; font-size: 16px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+.chord .key small { margin-right: 2px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .chord { width: 112px; gap: 6px; } .chord .key { min-height: 0; font-size: 13px; color: var(--muted); } .chord .key small { display: none; }
+}

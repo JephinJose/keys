@@ -1,5 +1,5 @@
-import { useRef, useState } from 'preact/hooks';
-import { chordName } from './chord';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { KeyGuess, chordName } from './chord';
 import type { KeysApp } from '../app';
 import { FAMILY_NAMES, type Family } from '../presets/family';
 import { toneName } from '../protocol/tones';
@@ -55,14 +55,27 @@ export function Keybed({ app, chord = false }: { app: KeysApp; chord?: boolean }
 /** What the hands are playing, named. Kept after the keys come up, dimmed, so it can be read. */
 function Chord({ app }: { app: KeysApp }) {
   const { keys } = app.rig;
-  useChanges(keys.onChange);
-  const now = chordName(keys.held);
+  const { globals } = app;
+  const guess = useRef(new KeyGuess());
+  // Named as they sound: a key played with transpose +2 counts as two semitones higher.
+  // Every key that goes down counts towards the key, also between frames.
+  useEffect(() => {
+    let before = new Set(keys.held);
+    return keys.onChange(() => {
+      for (const n of keys.held) if (!before.has(n)) guess.current.add(n + globals.transpose);
+      before = new Set(keys.held);
+    });
+  }, [keys, globals]);
+  useChanges(keys.onChange, globals.onChange);
+  const now = chordName([...keys.held].map((n) => n + globals.transpose));
   const last = useRef<string | null>(null);
   if (now) last.current = now;
+  const key = guess.current.name;
   return (
     <div class="chord" role="status" aria-label="Chord" data-held={now !== null}>
       <small>Chord</small>
       <output>{now ?? last.current ?? '–'}</output>
+      <span class="key" aria-label="Key">{key ? <><small>Key</small> {key}</> : ''}</span>
     </div>
   );
 }
