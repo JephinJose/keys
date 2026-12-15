@@ -14,7 +14,7 @@ import { familyOfSound } from '../presets/family';
 import type { Save } from './Editor';
 import { KeyboardStrip } from './KeyboardStrip';
 import { DEFAULT_SPLIT, NOTE_NAMES, signed } from './labels';
-import { LayoutPicker, type Layout } from './LayoutPicker';
+import { LayoutPicker, type Layout, type SwitchLayout } from './LayoutPicker';
 import { hiddenReady, linkType } from '../link';
 import { IdeasSheet, type Direction } from './PlayControls';
 import type { SoundChoice } from './SoundList';
@@ -57,7 +57,8 @@ function withSound(layer: Layer, sound: string): Partial<Layer> {
 }
 
 /** A preset that plays hidden sounds through the app. */
-export function ExpandedEditor({ app, preset, setup, save, live, head, foot, fresh = false }: {
+export function ExpandedEditor({ app, preset, setup, save, live, head, foot, fresh = false, switchLayout }: {
+  switchLayout: SwitchLayout;
   app: KeysApp;
   fresh?: boolean;
   preset: Preset;
@@ -84,7 +85,7 @@ export function ExpandedEditor({ app, preset, setup, save, live, head, foot, fre
   const split = setup.split !== null;
   const layout: Layout = setup.right.length > 1 ? (split ? 'split2' : 'two') : split ? 'split' : 'one';
   const splitAt = (at: number) => change((s) => ({ ...s, split: at }));
-  const choose = (next: Layout) => { setTarget(null); setSide('sounds'); change((s) => {
+  const choose = (next: Layout) => { setTarget(null); setSide('sounds'); switchLayout(next, () => change((s) => {
     const two = next === 'two' || next === 'split2';
     const lower = familyOfSound(s.right[0]?.sound ?? '') === 'organ' ? LOWER_ORGAN : BASS;
     return {
@@ -93,7 +94,7 @@ export function ExpandedEditor({ app, preset, setup, save, live, head, foot, fre
       left: next !== 'one' && next !== 'two' && s.left.length === 0 ? [layerFor(lower)] : s.left,
       right: !two ? s.right.slice(0, 1) : s.right.length < 2 ? [...s.right, layerFor(STRINGS)] : s.right,
     };
-  }); };
+  })); };
   /** Alone on the keyboard, so it may also be one of the piano's own sounds. */
   const alone = layout === 'one' && setup.right.length === 1;
   const pick = (zone: ZoneName, layer: Layer, choice: SoundChoice) => {
@@ -189,7 +190,7 @@ export function ExpandedEditor({ app, preset, setup, save, live, head, foot, fre
       </div>
       <SideTabs side={side} choose={setSide} />
       {side === 'sounds' && picked && aim ? (
-        <SoundPicker app={app} selected={{ sound: picked.sound }} live={live} builtIn={alone} pick={(choice) => pick(aim.zone, picked, choice)} />
+        <SoundPicker key={`${layout}-${aim.layerId}`} app={app} selected={{ sound: picked.sound }} live={live} builtIn={alone} pick={(choice) => pick(aim.zone, picked, choice)} />
       ) : (
       <div class="editor-main paged tone-settings" ref={ref}>
       <section>
@@ -202,7 +203,7 @@ export function ExpandedEditor({ app, preset, setup, save, live, head, foot, fre
         </div>
       </section>
       <section>
-        <h2>Effect</h2>
+        <h2>Effects</h2>
         <Choice label="Effect" options={[['', 'None'] as const, ...EFFECT_NAMES.map((n) => [n, EFFECTS[n].name] as const)]} value={setup.effect?.type ?? ''}
           set={(type) => change((s) => ({ ...s, effect: type === '' ? null : { type, speed: EFFECTS[type].speeds[0] } }))} />
         {setup.effect && (

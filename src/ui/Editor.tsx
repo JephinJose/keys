@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
 import { soundName, zonesOf } from '../presets/expanded';
 import { familyOf } from '../presets/family';
-import { COLORS, type Preset, type PresetValues } from '../presets/preset';
+import { type Preset, type PresetValues } from '../presets/preset';
 import { toneName } from '../protocol/tones';
 import { ExpandedEditor } from './ExpandedEditor';
-import { useChanges, useJob } from './hooks';
+import { layoutOf, type Layout, type SwitchLayout } from './LayoutPicker';
+import { useChanges } from './hooks';
 import { handsOf } from './labels';
 import type { Notice } from './MainScreen';
 import { PanelEditor, type Change } from './PanelEditor';
@@ -116,11 +117,12 @@ export function Editor({ app, id, fresh = false, close, home, open, setNotice }:
   setNotice: (notice: Notice) => void;
 }) {
   const { library, stage } = app;
-  const { session, recaller } = app.rig;
+  const { session } = app.rig;
   useChanges(library.onChange, stage.onChange, session.onChange);
-  const { busy, error, run } = useJob();
   const [saving, setSaving] = useState(false);
+  const memory = useRef(new Map<Layout, Pick<Preset, 'values' | 'expanded'>>());
   const [deleting, setDeleting] = useState(false);
+  const [renaming, setRenaming] = useState(false);
   // As it was when opened: Save as new leaves it so.
   const [origin] = useState(() => library.find(id));
   const typing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -133,7 +135,7 @@ export function Editor({ app, id, fresh = false, close, home, open, setNotice }:
 
   const preset = library.find(id);
   if (!preset) return <main><h1>This preset is gone</h1><button type="button" onClick={close}>Done</button></main>;
-  const { values, expanded } = preset;
+  const { expanded } = preset;
   const silent = expanded !== null && zonesOf(expanded).every((z) => z.layers.length === 0);
   const ready = session.snapshot.status === 'ready';
   const chosen = stage.selected && stage.current?.id === id;
@@ -175,35 +177,19 @@ export function Editor({ app, id, fresh = false, close, home, open, setNotice }:
   );
   const foot = (
     <>
-      {error && <p role="alert">{error}</p>}
-      <details class="more">
-        <summary>Name, colour, key and notes</summary>
-        <label for="name">Name</label>
-        <input id="name" value={preset.name} maxLength={200} autocomplete="off"
-          onInput={(e) => library.update(id, { name: e.currentTarget.value })} />
-        <fieldset class="colors">
-          <legend>Colour</legend>
-          {COLORS.map((c) => (
-            <button type="button" key={c} class={`swatch c-${c}`} aria-label={c} aria-pressed={preset.color === c}
-              onClick={() => library.update(id, { color: c })} />
-          ))}
-        </fieldset>
-        <label for="songKey">Song key</label>
-        <input id="songKey" value={preset.songKey} maxLength={40} autocomplete="off"
-          onInput={(e) => library.update(id, { songKey: e.currentTarget.value })} />
-        <label for="notes">Notes</label>
-        <textarea id="notes" rows={3} maxLength={5000} value={preset.notes}
-          onInput={(e) => library.update(id, { notes: e.currentTarget.value })} />
-      </details>
-
       <div class="row editor-end">
-        {!expanded && <button type="button" disabled={!ready || busy} onClick={() => run(async () => {
-          const captured = await recaller.capture(values);
-          if (!captured) throw new Error('The piano did not answer. Nothing was changed. Try again.');
-          save({ values: captured });
-        })}>Copy from piano</button>}
+        <button type="button" onClick={() => setRenaming(true)}>Rename</button>
         <button type="button" class="danger" onClick={() => setDeleting(true)}>Delete</button>
       </div>
+      {renaming && (
+        <div class="overlay confirm" role="dialog" aria-label="Rename">
+          <h2>Rename</h2>
+          <input class="name" aria-label="Name" value={preset.name} maxLength={200} autocomplete="off"
+            ref={(el) => { if (el && !el.dataset.seen) { el.dataset.seen = '1'; el.focus(); el.select(); } }}
+            onInput={(e) => library.update(id, { name: e.currentTarget.value })} onKeyDown={(e) => e.key === 'Enter' && setRenaming(false)} />
+          <div class="row"><button type="button" class="done" onClick={() => setRenaming(false)}>Done</button></div>
+        </div>
+      )}
       {deleting && (
         <div class="overlay confirm" role="alertdialog" aria-label="Delete preset">
           <h2>Delete {preset.name || 'Untitled'}?</h2>
@@ -219,7 +205,17 @@ export function Editor({ app, id, fresh = false, close, home, open, setNotice }:
       )}
     </>
   );
-  const parts = { app, preset, save, live, head, foot, home, fresh };
+  const switchLayout: SwitchLayout = (to, make) => {
+    const now = library.find(id);
+    if (!now) return;
+    const from = layoutOf(now);
+    if (from === to) return;
+    if (from) memory.current.set(from, { values: now.values, expanded: now.expanded });
+    const kept = memory.current.get(to);
+    if (kept) save(kept);
+    else make();
+  };
+  const parts = { app, preset, save, live, head, foot, home, fresh, switchLayout };
   return (
     <main class={`editor f-${familyOf(preset)}`}>
       {expanded ? <ExpandedEditor {...parts} setup={expanded} /> : <PanelEditor {...parts} change={change} />}

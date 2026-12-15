@@ -7,7 +7,7 @@ const { min: LOW, max: HIGH } = PARAMS.transpose;
 /** Pause after the last change before asking the piano what it made of it. */
 const CHECK_MS = 400;
 
-type Global = 'masterVolume' | 'transposeWrite' | 'brilliance' | 'ambience';
+type Global = 'masterVolume' | 'transposeWrite' | 'brilliance' | 'ambience' | 'metronomeTempoWrite' | 'metronomeBeat';
 
 /**
  * Settings of the whole keyboard, whichever preset is up: transpose and volume.
@@ -74,6 +74,24 @@ export class Globals {
     if (name !== 'masterVolume' && !this.app.stage.selected && this.app.rig.player.playing) this.app.stage.refresh();
   }
 
+  /** The metronome is the keyboard's, like transpose: tempo and beats per bar. */
+  get tempo(): number | undefined {
+    return this.wanted.get('metronomeTempoWrite') ?? this.app.rig.session.state.values.metronomeTempo;
+  }
+
+  get beat(): number | undefined {
+    return this.wanted.get('metronomeBeat') ?? this.app.rig.session.state.values.metronomeBeat;
+  }
+
+  setTempo(value: number): void {
+    const { min, max } = PARAMS.metronomeTempoWrite;
+    this.write('metronomeTempoWrite', Math.max(min, Math.min(max, value)));
+  }
+
+  setBeat(value: number): void {
+    this.write('metronomeBeat', value);
+  }
+
   /** The player took the keys back, and the piano has no transpose of its own to offer. */
   forget(): void {
     this.shared = 0;
@@ -105,7 +123,7 @@ export class Globals {
   /** The piano has the last word. */
   private async check(name: Global): Promise<void> {
     const before = this.wanted.get(name);
-    const read: ParamName = name === 'transposeWrite' ? 'transpose' : name;
+    const read: ParamName = name === 'transposeWrite' ? 'transpose' : name === 'metronomeTempoWrite' ? 'metronomeTempo' : name;
     await this.app.rig.session.readParam(read);
     if (this.wanted.get(name) !== before) return; // moved again meanwhile
     this.wanted.delete(name);

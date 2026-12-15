@@ -184,9 +184,9 @@ export class Stage {
     return { ...out, expanded: toHidden({ ...this.panel, ...out.values }), twin: true };
   }
 
-  /** Transpose and volume belong to the keyboard, never to a preset, also one saved before that was so. */
+  /** Transpose, volume, tuning, touch and the metronome belong to the keyboard, never to a preset, also one saved before that was so. */
   private asPanel(preset: Preset): Preset {
-    const { masterVolume: _, ...values } = preset.values;
+    const { masterVolume: _v, masterTuning: _t, metronomeTempo: _m, metronomeBeat: _b, keyTouch: _k, ...values } = preset.values;
     return { ...preset, values: { ...values, transpose: this.app.globals.sharedTranspose } };
   }
 

@@ -27,3 +27,6 @@ export const PedalIcon = () => (
   </svg>
 );
 export const EditIcon = () => <Icon><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></Icon>;
+export const MetronomeIcon = () => <Icon><path d="M8.5 4h7L19 20H5L8.5 4zM6.5 15h11M12 15l5-8" /></Icon>;
+export const PlayIcon = () => <Icon><path d="M8 5v14l11-7z" /></Icon>;
+export const StopIcon = () => <Icon><path d="M7 7h10v10H7z" /></Icon>;

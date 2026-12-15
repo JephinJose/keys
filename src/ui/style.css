@@ -949,3 +949,48 @@ img, svg { -webkit-user-drag: none; }
   .tone-settings section { margin-bottom: 8px; } .tone-settings h2 { margin-bottom: 2px; }
   .box.layer { padding: 4px 8px; margin: 0 0 6px; } .layer-head { margin-bottom: 2px; } .layer-head .small { min-height: 28px; }
 }
+
+/* Tone, Settings: the same panels, labels and keys as the strips on the left. */
+.tone-settings section, .tone-settings .box.layer, .tone-settings details.more {
+  margin: 0 0 6px; padding: 6px 8px; border: 0; border-left: 4px solid var(--edge); border-radius: 14px; background: var(--panel); }
+.tone-settings .box.layer.left { border-left-color: var(--left); } .tone-settings .box.layer.right { border-left-color: var(--right); }
+.tone-settings section > .box.layer { margin: 6px 0 0; padding: 4px 0 0; border-left: 0; border-top: 1px solid var(--line); border-radius: 0; }
+.tone-settings h2, .tone-settings summary, .tone-settings .choice small {
+  margin: 0 0 4px; font: 700 11px var(--panel-text); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.tone-settings summary { margin: 0; min-height: 30px; display: flex; align-items: center; cursor: pointer; }
+.tone-settings .layer-head strong { font-size: 15px; font-weight: 700; }
+.tone-settings .choice { margin: 6px 0 0; }
+.tone-settings .chips { gap: 4px; }
+.tone-settings .chips button, .tone-settings .layer .chips button, .tone-settings .choice .chips button {
+  min-height: 30px; height: 30px; padding: 0 10px; border-radius: 9px; background: var(--fill); color: var(--ink); font-size: 13px; font-weight: 600; }
+.tone-settings .chips button[aria-pressed='true'] { background: var(--ink); color: #000; }
+.tone-settings .plain { min-height: 34px; margin: 4px 0 0; font-size: 14px; }
+.tone-settings .editor-end { display: flex; gap: 6px; margin: 6px 0 0; }
+.tone-settings .editor-end button { flex: 1; min-height: 38px; margin: 0; padding: 0 10px; font-size: 14px; border-radius: 12px; }
+.tone-settings .layer-head .small { min-height: 30px; height: 30px; border-radius: 9px; font-size: 13px; }
+.overlay.confirm input.name { width: 100%; min-height: 48px; margin: 0; padding: 0 12px; border: 0; border-radius: 12px; background: var(--fill); color: var(--ink); font: inherit; font-size: 20px; font-weight: 700; }
+.overlay.confirm .done { background: var(--right); color: #000; }
+
+/* Home: the metronome tray, right-aligned above the bank. */
+.tray { position: relative; display: flex; justify-content: flex-end; gap: 6px; }
+.tray > button { width: 52px; min-height: 40px; margin: 0; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 12px; background: var(--fill); color: var(--ink); }
+.tray > button[aria-pressed='true'] { background: var(--right); color: #000; }
+.sheet.metronome { display: grid; gap: 10px; }
+.sheet.metronome .choice small { display: block; margin-bottom: 4px; font: 700 11px var(--panel-text); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.sheet.metronome .chips button { flex: 1; min-height: 44px; }
+
+/* The bank in yellow, the preset that is up in white. */
+.bankbar .bank-now { background: var(--right); color: #000; }
+.pad[aria-pressed='true'] { background: var(--ink); color: #000; }
+.pad[aria-pressed='true'] small { color: #48484a; }
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .tray > button { width: 46px; min-height: 34px; }
+  .tray .icon { width: 20px; height: 20px; }
+  .sheet.metronome { gap: 6px; } .sheet.metronome .chips button { min-height: 38px; }
+}
+
+/* Sounds: the groups share the whole width. */
+.picker .sound-side, .picker .sound-filters, .picker .sound-filters .chips { width: 100%; align-self: stretch; }
+.picker .sound-filters .chips button, .editor > .picker .sound-filters .chips button { flex: 1 1 0; min-width: 0; }
+.picker .sound-filters .chips button.more, .editor > .picker .sound-filters .chips button.more { flex: 0 0 44px; }

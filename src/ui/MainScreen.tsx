@@ -12,6 +12,7 @@ import { linkType } from '../link';
 import { starters } from './NewPreset';
 import { NoticeBar } from './NoticeBar';
 import { Pads } from './Pads';
+import { MetronomeTray } from './Metronome';
 import { EffectKeys, ToneDials, TransposeDial, VolumeSlider } from './PlayControls';
 import { canResend } from './SoundState';
 
@@ -187,6 +188,7 @@ export function MainScreen({ app, edit, goNew, notice, setNotice }: {
             </div>
           </div>
         )}
+        <MetronomeTray app={app} />
         {/* Hold a pad to edit it. Presets and banks are added on the Presets page. */}
         <Pads app={app} edit={(id) => edit(id)} />
       </div>

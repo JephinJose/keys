@@ -1,4 +1,6 @@
 import { UsbIcon } from './icons';
+import type { Preset } from '../presets/preset';
+import { MODE } from '../presets/preset';
 
 export const LAYOUTS = ['one', 'two', 'split', 'split2'] as const;
 export type Layout = (typeof LAYOUTS)[number];
@@ -31,3 +33,16 @@ export function LayoutPicker({ value, usb, choose }: { value: Layout | undefined
     </div>
   );
 }
+
+/** The layout a preset plays: none for one that leaves the keyboard as it is. */
+export function layoutOf({ values, expanded }: Pick<Preset, 'values' | 'expanded'>): Layout | undefined {
+  if (expanded) {
+    const split = expanded.split !== null;
+    return expanded.right.length > 1 ? (split ? 'split2' : 'two') : split ? 'split' : 'one';
+  }
+  const mode = values.keyboardMode;
+  return mode === MODE.split ? 'split' : mode === MODE.dual ? 'two' : mode === MODE.single ? 'one' : undefined;
+}
+
+/** Each layout keeps what was set in it while the editor is open: going back finds it again. */
+export type SwitchLayout = (to: Layout, make: () => void) => void;

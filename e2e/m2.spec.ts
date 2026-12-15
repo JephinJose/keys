@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
-import { capturePreset, newPreset, button, lit, nav, newEmpty, newSound, noSidewaysScroll, openDemoLab, pad, pads, pill, test, toMain, closeSounds, allSounds, nameField, editChosen, deletePreset } from './helpers';
+import { capturePreset, newPreset, button, lit, nav, newEmpty, newSound, noSidewaysScroll, openDemoLab, pad, pads, pill, test, toMain, closeSounds, allSounds, editChosen, deletePreset, setName, expectName } from './helpers';
 
 async function capture(page: Page, name: string) {
   await toMain(page);
   await capturePreset(page);
   await closeSounds(page);
-  await (await nameField(page)).fill(name);
+  await setName(page, name);
   await toMain(page);
   await lit(page, name);
 }
@@ -61,14 +61,8 @@ test('editor: every change is heard at once, and saved', async ({ page }, info) 
   await page.getByRole('dialog').getByRole('button', { name: 'Grand Piano 2 Built in' }).click();
   await page.screenshot({ path: info.outputPath('tones.png') });
   await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByText('More settings').click();
-  await page.getByLabel('Tempo', { exact: true }).fill('999');
-  await expect(page.getByText(/^Use \d+ to \d+\. Still saved as leave as is\.$/)).toBeVisible();
-  await page.getByLabel('Tuning', { exact: true }).fill('441,5');
+  await button(page, 'Ambience up').click();
   await expect(page.getByText('✓ On piano')).toBeVisible();
-  await page.getByText('Name, colour, key and notes').click();
-  await button(page, 'blue').click();
-  await page.getByLabel('Song key').fill('E♭');
   await noSidewaysScroll(page);
   await page.screenshot({ path: info.outputPath('editor.png'), fullPage: true });
   await page.waitForTimeout(900); // half-typed numbers are sent after a pause
@@ -84,8 +78,8 @@ test('editor: every change is heard at once, and saved', async ({ page }, info) 
   await expect(pad(page, 'Split song')).toContainText('Split: Acoustic Bass | Grand Piano 2');
   await pad(page, 'Split song').click();
   await editChosen(page);
-  await page.getByText('More settings').click();
-  await expect(page.getByLabel('Tuning')).toHaveValue('441.5');
+  await closeSounds(page);
+  await expect(page.getByRole('group', { name: 'Ambience' })).toContainText('2');
 });
 
 test('a preset keeps the name of its sound until you name it', async ({ page }) => {
@@ -94,7 +88,7 @@ test('a preset keeps the name of its sound until you name it', async ({ page }) 
   await newPreset(page);
   await button(page, 'Grand Piano 1 Built in').click();
   await closeSounds(page);
-  await expect(await nameField(page)).toHaveValue('Grand Piano 1');
+  await expectName(page, 'Grand Piano 1');
   const choose = async (tone: string) => {
     await page.locator('.layer-name').first().click();
     await allSounds(page);
@@ -102,10 +96,10 @@ test('a preset keeps the name of its sound until you name it', async ({ page }) 
     await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Settings', exact: true }).click();
   };
   await choose('E-Piano 2');
-  await expect(await nameField(page)).toHaveValue('E-Piano 2');
-  await (await nameField(page)).fill('My tune');
+  await expectName(page, 'E-Piano 2');
+  await setName(page, 'My tune');
   await choose('Grand Piano 3');
-  await expect(await nameField(page)).toHaveValue('My tune');
+  await expectName(page, 'My tune');
 });
 
 test('the main screen: piano and organ pads, one tap each', async ({ page }, info) => {

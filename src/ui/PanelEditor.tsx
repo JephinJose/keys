@@ -2,25 +2,23 @@ import { familyOfSound } from '../presets/family';
 import { createOrgan } from '../presets/expanded';
 import { usePager } from './Paged';
 import type { ComponentChildren } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
 import { layerFor, toHidden, twinOf } from '../presets/convert';
-import { MODE, newId, isRelevant, isValid, type Preset, type PresetField, type PresetValues } from '../presets/preset';
+import { MODE, newId, isRelevant, type Preset, type PresetField, type PresetValues } from '../presets/preset';
 import { paramDef, type NumberParam } from '../protocol/params';
 import { toneName, type Tone } from '../protocol/tones';
 import type { Save } from './Editor';
-import { UsbIcon } from './icons';
 import { KeyboardStrip } from './KeyboardStrip';
 import { DEFAULT_SPLIT, FIELD_NAMES, formatValue } from './labels';
-import { LayoutPicker, type Layout } from './LayoutPicker';
+import { LayoutPicker, type Layout, type SwitchLayout } from './LayoutPicker';
 import { hiddenReady } from '../link';
 import { IdeasSheet, type Direction } from './PlayControls';
 import { pianoIdeas } from '../presets/convert';
 import type { SoundChoice } from './SoundList';
 import { SoundPicker } from './SoundPicker';
-import { SideTabs, Strip, type Side } from './ToneParts';
+import { Mini, SideTabs, Strip, type Side } from './ToneParts';
 
-const LEAVE = 'Leave as is';
 type Patch = { [N in PresetField]?: PresetValues[N] | undefined };
 /** `soon`: half-typed numbers should not reach the piano. */
 export type Change = (patch: Patch, soon?: boolean) => void;
@@ -57,49 +55,9 @@ function Stepper({ field, value, change, label, beyond }: {
   );
 }
 
-function NumberSelect({ field, value, change }: { field: NumberField; value: number | undefined; change: Change }) {
-  const { min, max } = paramDef(field) as NumberParam;
-  return (
-    <select id={field} value={value === undefined ? '' : String(value)} onChange={(e) => {
-      const v = e.currentTarget.value;
-      change({ [field]: v === '' ? undefined : Number(v) });
-    }}>
-      <option value="">{LEAVE}</option>
-      {Array.from({ length: max - min + 1 }, (_, i) => min + i).map((n) => (
-        <option value={String(n)} key={n}>{formatValue(field, n)}</option>
-      ))}
-    </select>
-  );
-}
-
-function NumberInput({ field, value, change }: { field: NumberField; value: number | undefined; change: Change }) {
-  const { min, max, scale } = paramDef(field) as NumberParam;
-  const [text, setText] = useState(value === undefined ? '' : String(value));
-  // Follow outside changes such as a new capture, but not our own half-typed text.
-  useEffect(() => {
-    setText((t) => ((t === '' ? undefined : Number(t)) === value ? t : value === undefined ? '' : String(value)));
-  }, [value]);
-  const parse = (t: string): number => Math.round(Number(t.replace(',', '.')) * scale) / scale;
-  const bad = text !== '' && !isValid(field, parse(text));
-  return (
-    <>
-      <input id={field} type="text" inputMode="decimal" placeholder={LEAVE} value={text} aria-invalid={bad}
-        onInput={(e) => {
-          const t = e.currentTarget.value.trim();
-          setText(t);
-          if (t === '') change({ [field]: undefined }, true);
-          else if (isValid(field, parse(t))) change({ [field]: parse(t) }, true);
-        }} />
-      {bad && <small class="bad">Use {min} to {max}. Still saved as {value === undefined ? LEAVE.toLowerCase() : value}.</small>}
-    </>
-  );
-}
-
-/** The last one is what matters least. */
-const MORE: NumberField[] = ['masterTuning', 'metronomeTempo', 'metronomeBeat', 'keyTouch'];
-
 /** A preset made of the FP-30's own sounds and settings. */
-export function PanelEditor({ app, preset, change, save, live, head, foot, fresh = false }: {
+export function PanelEditor({ app, preset, change, save, live, head, foot, fresh = false, switchLayout }: {
+  switchLayout: SwitchLayout;
   app: KeysApp;
   fresh?: boolean;
   preset: Preset;
@@ -116,16 +74,16 @@ export function PanelEditor({ app, preset, change, save, live, head, foot, fresh
   const mode = values.keyboardMode;
   const usb = hiddenReady(app);
   const choose = (layout: Layout) => {
+    setTarget('tone');
+    setSide('sounds');
+    switchLayout(layout, () => make(layout));
+  };
+  const make = (layout: Layout) => {
     if (layout === 'split2') {
-      setTarget('tone');
-      setSide('sounds');
       // Only the app can do this one, so the sounds become hidden ones.
       const setup = toHidden({ ...values, keyboardMode: MODE.split });
       return save({ expanded: { ...setup, right: [...setup.right, layerFor(twinOf(values.dualTone2 ?? STRINGS))] } });
     }
-    // The main sound comes up on the right, ready to change.
-    setTarget('tone');
-    setSide('sounds');
     change({
       keyboardMode: { one: MODE.single, two: MODE.dual, split: MODE.split }[layout],
       // A new split or pair should sound like one straight away.
@@ -151,8 +109,6 @@ export function PanelEditor({ app, preset, change, save, live, head, foot, fresh
   };
 
 
-  const steppers = (...fields: NumberField[]) =>
-    fields.filter((f) => isRelevant(f, mode)).map((f) => <Stepper key={f} field={f} value={values[f]} change={change} />);
   const [ideas, setIdeas] = useState<Direction | null>(null);
   const beyond = (by: number) => {
     const direction = by > 0 ? 'brighter' : 'mellower';
@@ -194,47 +150,30 @@ export function PanelEditor({ app, preset, change, save, live, head, foot, fresh
       </div>
       <SideTabs side={side} choose={setSide} />
       {side === 'sounds' ? (
-        <SoundPicker app={app} selected={values[aim] ? { tone: values[aim]! } : null} live={live} pick={(choice) => pick(aim, choice)}
+        <SoundPicker key={`${layout}-${aim}`} app={app} selected={values[aim] ? { tone: values[aim]! } : null} live={live} pick={(choice) => pick(aim, choice)}
           leave={aim === 'tone' ? undefined : () => change({ [aim]: undefined })} />
       ) : (
       <div class="editor-main paged tone-settings" ref={ref}>
-      {mode === MODE.twin && <p class="hint">Both halves of the keyboard play the same notes, for two players.</p>}
-      <section aria-label="Settings">
-        {isRelevant('brilliance', mode) && <Stepper field="brilliance" value={values.brilliance} change={change} beyond={beyond} />}
-        {steppers('ambience')}
+      <section aria-label="Tone">
+        <h2>Tone</h2>
+        <div class="minis">
+          {(['brilliance', 'ambience'] as const).filter((f) => isRelevant(f, mode)).map((field) => {
+            const { min, max } = paramDef(field) as NumberParam;
+            const value = values[field];
+            const from = value ?? START[field] ?? 0;
+            const set = (by: number) => () => {
+              if (value !== undefined && from + by > max) return field === 'brilliance' ? beyond(1) : undefined;
+              if (value !== undefined && from + by < min) return field === 'brilliance' ? beyond(-1) : undefined;
+              change({ [field]: value === undefined ? from : from + by });
+            };
+            const more = field === 'brilliance';
+            return (
+              <Mini key={field} label={FIELD_NAMES[field]} value={value === undefined ? 'As is' : formatValue(field, value)}
+                down={value !== min || more ? set(-1) : undefined} up={value !== max || more ? set(1) : undefined} />
+            );
+          })}
+        </div>
       </section>
-
-      <details class="more">
-        <summary>More settings</summary>
-        {MORE.map((field) => {
-          const Control = ['masterVolume', 'masterTuning', 'metronomeTempo'].includes(field) ? NumberInput : NumberSelect;
-          return (
-            <div class="field" key={field}>
-              <label for={field}>{FIELD_NAMES[field]}</label>
-              <div><Control field={field} value={values[field]} change={change} /></div>
-            </div>
-          );
-        })}
-        <label class="check">
-          <input type="checkbox" checked={mode === MODE.twin} onChange={(e) => change({ keyboardMode: e.currentTarget.checked ? MODE.twin : MODE.single })} />
-          Twin piano, for two players
-        </label>
-        {mode === MODE.twin && (
-          <div class="field">
-            <label for="twinMode">{FIELD_NAMES.twinMode}</label>
-            <div><NumberSelect field="twinMode" value={values.twinMode} change={change} /></div>
-          </div>
-        )}
-        {values.tone && (
-          <div class="box">
-            <p>Equalizer, effects, temperament, attack and release work on the hidden version of this sound.</p>
-            <button type="button" class="plain" disabled={!usb} onClick={() => save({ expanded: toHidden(values) })}>
-              Use the hidden version <UsbIcon />
-            </button>
-            {!usb && <p class="hint">Connect the piano with a USB cable first.</p>}
-          </div>
-        )}
-      </details>
       {foot}
       </div>
       )}

@@ -1,11 +1,11 @@
 import { expect, type Page } from '@playwright/test';
-import { button, lit, nav, newSound, noSidewaysScroll, pad, startDemo, test, toMain, allSounds, nameField, closeSounds, editChosen } from './helpers';
+import { button, lit, nav, newSound, noSidewaysScroll, pad, startDemo, test, toMain, allSounds, closeSounds, editChosen, setName } from './helpers';
 
 const picker = (page: Page) => page.getByRole('dialog', { name: 'Choose a sound' });
 
 async function newHidden(page: Page, name: string) {
   await newSound(page, 'Wurly 200', true);
-  await (await nameField(page)).fill(name);
+  await setName(page, name);
 }
 async function choose(page: Page, _search: string, sound: string) {
   await allSounds(page);

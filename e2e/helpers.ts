@@ -27,11 +27,17 @@ export async function allSounds(page: Page) {
   await button(page, 'All').click();
 }
 
-/** The name sits with the colour and notes, below the settings. */
-export async function nameField(page: Page) {
-  const field = page.getByLabel('Name', { exact: true });
-  if (!(await field.isVisible())) await page.getByText('Name, colour, key and notes').click();
-  return field;
+/** The name: Rename at the end of the settings opens it. */
+export async function setName(page: Page, name: string) {
+  await page.getByRole('button', { name: 'Rename', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Rename' }).getByLabel('Name').fill(name);
+  await page.getByRole('dialog', { name: 'Rename' }).getByRole('button', { name: 'Done' }).click();
+}
+
+export async function expectName(page: Page, name: string) {
+  await page.getByRole('button', { name: 'Rename', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Rename' }).getByLabel('Name')).toHaveValue(name);
+  await page.getByRole('dialog', { name: 'Rename' }).getByRole('button', { name: 'Done' }).click();
 }
 
 /** A new preset, from ＋ in a bank on the Presets page. A bank is made when none has room. */
@@ -107,7 +113,7 @@ export async function newEmpty(page: Page, name: string) {
   await toMain(page);
   await newPreset(page);
   await closeSounds(page);
-  await (await nameField(page)).fill(name);
+  await setName(page, name);
 }
 
 export async function openDemoLab(page: Page) {
