@@ -994,3 +994,16 @@ img, svg { -webkit-user-drag: none; }
 .picker .sound-side, .picker .sound-filters, .picker .sound-filters .chips { width: 100%; align-self: stretch; }
 .picker .sound-filters .chips button, .editor > .picker .sound-filters .chips button { flex: 1 1 0; min-width: 0; }
 .picker .sound-filters .chips button.more, .editor > .picker .sound-filters .chips button.more { flex: 0 0 44px; }
+
+/* A question first: centred over a dimmed screen. */
+.backdrop { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgb(0 0 0 / 62%); }
+.dialog { width: min(440px, 100%); padding: 18px; border-radius: 20px; background: var(--panel); box-shadow: 0 0 80px #000; }
+.dialog-title { margin: 0; font-size: 22px; font-weight: 800; color: var(--ink); }
+.dialog-text { margin: 6px 0 0; font-size: 16px; color: var(--muted); }
+.dialog-keys { display: flex; gap: 8px; margin-top: 16px; }
+.dialog-keys button { flex: 1; min-height: 52px; margin: 0; font-size: 17px; font-weight: 700; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .dialog { padding: 14px; } .dialog-title { font-size: 19px; } .dialog-keys { margin-top: 12px; } .dialog-keys button { min-height: 44px; }
+}
+.dialog-keys button { background: var(--fill); color: var(--ink); }
+.dialog-keys button.danger { background: var(--danger-fill); color: var(--danger); }

@@ -4,6 +4,7 @@ import { soundName, zonesOf } from '../presets/expanded';
 import { familyOf } from '../presets/family';
 import { type Preset, type PresetValues } from '../presets/preset';
 import { toneName } from '../protocol/tones';
+import { Confirm } from './Confirm';
 import { ExpandedEditor } from './ExpandedEditor';
 import { layoutOf, type Layout, type SwitchLayout } from './LayoutPicker';
 import { useChanges } from './hooks';
@@ -191,17 +192,11 @@ export function Editor({ app, id, fresh = false, close, home, open, setNotice }:
         </div>
       )}
       {deleting && (
-        <div class="overlay confirm" role="alertdialog" aria-label="Delete preset">
-          <h2>Delete {preset.name || 'Untitled'}?</h2>
-          <p class="hint">It leaves every bank it is in.</p>
-          <div class="row">
-            <button type="button" class="danger" onClick={() => {
-              setNotice({ text: `Deleted ${preset.name || 'Untitled'}.`, undo: library.remove(id) });
-              close();
-            }}>Delete</button>
-            <button type="button" onClick={() => setDeleting(false)}>Cancel</button>
-          </div>
-        </div>
+        <Confirm title={`Delete ${preset.name || 'Untitled'}?`} text="It leaves every bank it is in." action="Delete"
+          cancel={() => setDeleting(false)} confirm={() => {
+            setNotice({ text: `Deleted ${preset.name || 'Untitled'}.`, undo: library.remove(id) });
+            close();
+          }} />
       )}
     </>
   );

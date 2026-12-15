@@ -7,6 +7,7 @@ import { Pad } from './Pads';
 import type { StageEntry } from '../stage/stage';
 import type { Notice } from './MainScreen';
 import { EditIcon } from './icons';
+import { Confirm } from './Confirm';
 import { HoldButton } from './stage/HoldButton';
 
 /** Home: the bank that is up, and › to the next. Banks are made and changed on the Presets page. */
@@ -89,6 +90,7 @@ export function BankSlots({ app, bank, onPlay, edit, adding, setNotice }: {
 }) {
   const { stage, library } = app;
   const [picking, setPicking] = useState(false);
+  const [asking, setAsking] = useState<StageEntry | null>(null);
   const entries = stage.entries.slice(0, BANK_SIZE);
   const empty = BANK_SIZE - entries.length;
   /** Out of the bank. A preset in no other bank is deleted, with Undo. */
@@ -106,7 +108,9 @@ export function BankSlots({ app, bank, onPlay, edit, adding, setNotice }: {
     <div class={`bank-slots${adding ? ' manage' : ''}`} role="group" aria-label={bank.name}>
       {entries.map((entry) => adding ? (
         <div key={entry.id} class="slot">
-          <Pad entry={entry} app={app} onPlay={onPlay} onHold={() => takeOut(entry)} />
+          {/* In no other bank, taking it out deletes it: that is asked first. */}
+          <Pad entry={entry} app={app} onPlay={onPlay}
+            onHold={() => (library.banksOf(entry.preset.id).length > 1 ? takeOut(entry) : setAsking(entry))} />
           {edit && (
             <button type="button" class="edit" aria-label={`Edit ${entry.preset.name || 'Untitled'}`} onClick={() => edit(entry.preset.id)}>
               <EditIcon /><span>Edit</span>
@@ -117,6 +121,10 @@ export function BankSlots({ app, bank, onPlay, edit, adding, setNotice }: {
       {Array.from({ length: empty }, (_, i) => adding
         ? <button key={`e${i}`} type="button" class="pad add" aria-label="Add a preset to this bank" onClick={() => setPicking(true)}>＋</button>
         : <div key={`e${i}`} class="pad empty" aria-hidden="true" />)}
+      {asking && (
+        <Confirm title={`Delete ${asking.preset.name || 'Untitled'}?`} text={`It is in no other bank, so taking it out of ${bank.name} deletes it.`}
+          action="Delete" cancel={() => setAsking(null)} confirm={() => { takeOut(asking); setAsking(null); }} />
+      )}
       {picking && adding && <AddSheet app={app} bank={bank} adding={adding} close={() => setPicking(false)} />}
     </div>
   );
