@@ -31,7 +31,8 @@ const DEFAULT_SPLIT = 54;
 /** The same set-up with hidden sounds, as close as it gets. `main` replaces the main sound. */
 export function toHidden(values: PresetValues, main?: string): ExpandedSetup {
   const { keyboardMode: mode, brilliance = 0, ambience = 2 } = values;
-  const layer = (sound: string, octave = 0): Layer => ({ ...layerFor(sound), octave, reverb: ambience * 20 });
+  // Full level: the piano's own sounds play at it, and a twin at the usual 100 sounds quieter.
+  const layer = (sound: string, octave = 0): Layer => ({ ...layerFor(sound), octave, volume: 127, reverb: ambience * 20 });
   const right = [layer(main ?? twinOf(values.tone ?? { category: 0, index: 0 }))];
   if (mode === MODE.dual) right.push(layer(twinOf(values.dualTone2 ?? STRINGS), values.dualTone2Shift));
   return {

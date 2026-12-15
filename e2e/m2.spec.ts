@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
-import { button, lit, nav, newEmpty, newSound, noSidewaysScroll, openDemoLab, pad, pads, pill, test, toMain, closeSounds } from './helpers';
+import { button, lit, nav, newEmpty, newSound, noSidewaysScroll, openDemoLab, pad, pads, pill, test, toMain, closeSounds, allSounds, nameField } from './helpers';
 
 async function capture(page: Page, name: string) {
   await toMain(page);
   await nav(page, 'Presets');
-  await button(page, /^Save what's on the piano now/).click();
+  await button(page, 'From piano').click();
   await closeSounds(page);
-  await page.getByLabel('Name', { exact: true }).fill(name);
+  await (await nameField(page)).fill(name);
   await toMain(page);
   await lit(page, name);
 }
@@ -30,7 +30,7 @@ test('capture, change the piano, recall, and find it after a reload', async ({ p
 
   await demoControl(page, 'Change tone');
   await toMain(page);
-  await expect(page.getByText('Changed on the piano: tone')).toBeVisible();
+  await expect(page.getByText('Changed on piano')).toBeVisible();
 
   await page.reload();
   await toMain(page);
@@ -46,7 +46,7 @@ test('a setting the piano refuses is named', async ({ page }, info) => {
   await button(page, 'Refuse ambience').click();
   await toMain(page);
   await pad(page, 'Verse').click();
-  await expect(page.getByText('Partly applied. Not changed: ambience')).toBeVisible();
+  await expect(page.getByText('Partly sent')).toBeVisible();
   await page.screenshot({ path: info.outputPath('partial.png'), fullPage: true });
 });
 
@@ -65,12 +65,11 @@ test('editor: every change is heard at once, and saved', async ({ page }, info) 
   await button(page, 'Split point down').click();
   for (let i = 0; i < 3; i++) await button(page, 'Transpose down').click();
   await page.getByText('More settings').click();
-  await page.getByLabel('Volume for this preset').fill('150');
-  await expect(page.getByText('Use 0 to 100. Still saved as leave as is.')).toBeVisible();
-  await page.getByLabel('Volume for this preset').fill('70');
+  await page.getByLabel('Tempo', { exact: true }).fill('999');
+  await expect(page.getByText(/^Use \d+ to \d+\. Still saved as leave as is\.$/)).toBeVisible();
   await page.getByLabel('Tuning', { exact: true }).fill('441,5');
   await expect(page.getByText('✓ Playing')).toBeVisible();
-  await page.getByText('Colour, key and notes').click();
+  await page.getByText('Name, colour, key and notes').click();
   await button(page, 'blue').click();
   await page.getByLabel('Song key').fill('E♭');
   await noSidewaysScroll(page);
@@ -82,7 +81,6 @@ test('editor: every change is heard at once, and saved', async ({ page }, info) 
   await nav(page, 'Settings');
   await button(page, 'Open Lab').click();
   await button(page, 'Live state').click();
-  await expect(page.getByTestId('masterVolume')).toHaveText('70');
   await expect(page.getByTestId('transpose')).toHaveText('-3');
 
   await page.reload();
@@ -101,19 +99,18 @@ test('a preset keeps the name of its sound until you name it', async ({ page }) 
   await button(page, 'Add piano').click();
   await button(page, 'Grand Piano 1 Built in').click();
   await closeSounds(page);
-  const name = page.getByLabel('Name', { exact: true });
-  await expect(name).toHaveValue('Grand Piano 1');
+  await expect(await nameField(page)).toHaveValue('Grand Piano 1');
   const choose = async (tone: string) => {
     await page.locator('.layer-name').first().click();
-    await page.getByLabel('Search sounds').fill(tone);
+    await allSounds(page);
     await button(page, `${tone} Built in`).click();
     await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Settings', exact: true }).click();
   };
   await choose('E-Piano 2');
-  await expect(name).toHaveValue('E-Piano 2');
-  await name.fill('My tune');
+  await expect(await nameField(page)).toHaveValue('E-Piano 2');
+  await (await nameField(page)).fill('My tune');
   await choose('Grand Piano 3');
-  await expect(name).toHaveValue('My tune');
+  await expect(await nameField(page)).toHaveValue('My tune');
 });
 
 test('the main screen: piano and organ pads, one tap each', async ({ page }, info) => {
@@ -164,11 +161,11 @@ test('a change made on the piano can be kept', async ({ page }) => {
   await capture(page, 'Verse');
   await demoControl(page, 'Change ambience');
   await toMain(page);
-  await expect(page.getByText('Changed on the piano: ambience')).toBeVisible();
+  await expect(page.getByText('Changed on piano')).toBeVisible();
   await button(page, 'Save the change').click();
   await lit(page, 'Verse');
   await button(page, 'Undo').click();
-  await expect(page.getByText('Changed on the piano: ambience')).toBeVisible();
+  await expect(page.getByText('Changed on piano')).toBeVisible();
 });
 
 test('duplicate, delete, undo and older versions', async ({ page }) => {
@@ -230,5 +227,5 @@ test('presets can be used offline', async ({ page, context }) => {
   await capture(page, 'Basement venue');
   await pad(page, 'Basement venue').click();
   await lit(page, 'Basement venue');
-  await expect(pill(page)).toHaveText('Ready (demo)');
+  await expect(pill(page)).toHaveText('demo');
 });

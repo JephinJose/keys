@@ -6,7 +6,7 @@ import { useHold } from './hooks';
 import { Pad, useFit } from './Pads';
 import { HoldButton } from './stage/HoldButton';
 
-/** All, then up to six banks. Tap to switch, hold to rename or delete. */
+/** Up to six banks. Tap to switch, hold to rename or delete. */
 export function BankBar({ app }: { app: KeysApp }) {
   const { stage, library } = app;
   const [editing, setEditing] = useState<string | null>(null);
@@ -20,7 +20,6 @@ export function BankBar({ app }: { app: KeysApp }) {
   const bank = editing ? library.findSetlist(editing) : undefined;
   return (
     <div class="bankbar" role="group" aria-label="Banks">
-      <button type="button" aria-pressed={current === null} onClick={() => stage.show(null)}>All</button>
       {banks.map((b) => <BankTab key={b.id} app={app} bank={b} on={b.id === current} edit={() => setEditing(b.id)} />)}
       {banks.length < MAX_BANKS && <button type="button" class="add" aria-label="New bank" onClick={add}>＋</button>}
       {bank && <BankSheet app={app} bank={bank} close={() => setEditing(null)} />}
@@ -49,15 +48,39 @@ function BankSheet({ app, bank, close }: { app: KeysApp; bank: Setlist; close: (
         <button type="button" class="done" onClick={close}>Done</button>
       </div>
       <p class="hint">A bank holds up to {BANK_SIZE} presets. Tap an empty slot to fill it, hold a preset to take it out.</p>
-      <HoldButton ms={800} class="panic" onHold={() => { library.removeSetlist(bank.id); stage.show(null); close(); }}>
+      <HoldButton ms={800} class="panic" onHold={() => { library.removeSetlist(bank.id); stage.show(library.setlists[0]?.id ?? null); close(); }}>
         Hold: Delete bank
       </HoldButton>
     </div>
   );
 }
 
-/** The bank's six slots, always all on screen. */
-export function BankSlots({ app, bank, onPlay }: { app: KeysApp; bank: Setlist; onPlay?: () => void }) {
+/** One bank at a time: ‹ name ›, and ＋ for a new one. Hold the name to rename or delete it. */
+export function BankNav({ app }: { app: KeysApp }) {
+  const { stage, library } = app;
+  const [editing, setEditing] = useState<string | null>(null);
+  const banks = library.setlists.slice(0, MAX_BANKS);
+  const at = banks.findIndex((b) => b.id === stage.position.setlistId);
+  const hold = useHold(600, () => at >= 0 && setEditing(banks[at].id));
+  const add = () => {
+    const bank = library.addSetlist(`Bank ${banks.length + 1}`);
+    stage.show(bank.id);
+    setEditing(bank.id);
+  };
+  const bank = editing ? library.findSetlist(editing) : undefined;
+  return (
+    <div class="bank banknav" role="group" aria-label="Banks">
+      <button type="button" aria-label="Previous bank" disabled={at <= 0} onClick={() => stage.show(banks[at - 1].id)}>‹</button>
+      <button type="button" {...hold} class="hold bank-name" disabled={at < 0}>{at >= 0 ? banks[at].name || 'Untitled' : 'No banks'}</button>
+      <button type="button" aria-label="Next bank" disabled={at < 0 || at === banks.length - 1} onClick={() => stage.show(banks[at + 1].id)}>›</button>
+      {banks.length < MAX_BANKS && <button type="button" class="add" aria-label="New bank" onClick={add}>＋</button>}
+      {bank && <BankSheet app={app} bank={bank} close={() => setEditing(null)} />}
+    </div>
+  );
+}
+
+/** The bank's six slots, always all on screen. With `edit`, each preset has an Edit key. */
+export function BankSlots({ app, bank, onPlay, edit }: { app: KeysApp; bank: Setlist; onPlay?: () => void; edit?: (id: string) => void }) {
   const { stage, library } = app;
   const [picking, setPicking] = useState(false);
   const entries = stage.entries.slice(0, BANK_SIZE);
@@ -65,8 +88,11 @@ export function BankSlots({ app, bank, onPlay }: { app: KeysApp; bank: Setlist; 
   return (
     <div class="bank-slots" role="group" aria-label={bank.name}>
       {entries.map((entry) => (
-        <Pad key={entry.id} entry={entry} app={app} onPlay={onPlay}
-          onHold={() => library.updateSetlist(bank.id, { items: bank.items.filter((i) => i.id !== entry.id) })} />
+        <div key={entry.id} class="slot">
+          <Pad entry={entry} app={app} onPlay={onPlay}
+            onHold={() => library.updateSetlist(bank.id, { items: bank.items.filter((i) => i.id !== entry.id) })} />
+          {edit && <button type="button" class="edit" aria-label={`Edit ${entry.preset.name || 'Untitled'}`} onClick={() => edit(entry.preset.id)}>Edit</button>}
+        </div>
       ))}
       {Array.from({ length: empty }, (_, i) => (
         <button key={`e${i}`} type="button" class="pad add" aria-label="Add a preset to this bank" onClick={() => setPicking(true)}>＋</button>

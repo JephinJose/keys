@@ -2,7 +2,8 @@ import { UsbIcon } from './icons';
 
 export const LAYOUTS = ['one', 'two', 'split', 'split2'] as const;
 export type Layout = (typeof LAYOUTS)[number];
-const NAMES: Record<Layout, string> = { one: 'One sound', two: 'Two together', split: 'Split', split2: 'Split, two on the right' };
+const NAMES: Record<Layout, string> = { one: 'Solo', two: 'Dual', split: 'Split', split2: 'Split Dual' };
+const TITLES: Record<Layout, string> = { one: 'One sound', two: 'Two sounds together', split: 'Split: one sound per hand', split2: 'Split, two sounds on the right' };
 
 /** A little keyboard with a bar for every sound. */
 const Picture = ({ layout }: { layout: Layout }) => {
@@ -22,7 +23,7 @@ export function LayoutPicker({ value, usb, choose }: { value: Layout | undefined
   return (
     <div class="layouts" role="group" aria-label="Keyboard">
       {LAYOUTS.map((layout) => (
-        <button type="button" key={layout} aria-pressed={value === layout} disabled={layout === 'split2' && !usb && value !== layout} onClick={() => choose(layout)}>
+        <button type="button" key={layout} aria-pressed={value === layout} disabled={layout === 'split2' && !usb && value !== layout} title={TITLES[layout]} onClick={() => choose(layout)}>
           <Picture layout={layout} />
           <span>{NAMES[layout]}{layout === 'split2' && <UsbIcon />}</span>
         </button>

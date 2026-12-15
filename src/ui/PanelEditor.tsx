@@ -6,7 +6,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
 import { layerFor, toHidden, twinOf } from '../presets/convert';
 import { MODE, newId, isRelevant, isValid, type Preset, type PresetField, type PresetValues } from '../presets/preset';
-import { PARAMS, paramDef, type NumberParam } from '../protocol/params';
+import { paramDef, type NumberParam } from '../protocol/params';
 import { toneName, type Tone } from '../protocol/tones';
 import type { Save } from './Editor';
 import { UsbIcon } from './icons';
@@ -14,7 +14,8 @@ import { KeyboardStrip } from './KeyboardStrip';
 import { DEFAULT_SPLIT, FIELD_NAMES, formatValue } from './labels';
 import { LayoutPicker, type Layout } from './LayoutPicker';
 import { hiddenReady } from '../link';
-import { PianoIdeas } from './PlayControls';
+import { IdeasSheet, type Direction } from './PlayControls';
+import { pianoIdeas } from '../presets/convert';
 import type { SoundChoice } from './SoundList';
 import { SoundPicker } from './SoundPicker';
 import { SideTabs, Strip, type Side } from './ToneParts';
@@ -33,7 +34,11 @@ const STRINGS: Tone = { category: 2, index: 0 };
 const START: Partial<Record<NumberField, number>> = { ambience: 2, splitPoint: DEFAULT_SPLIT };
 
 /** Minus, the value, plus. Quick to hit without looking closely. */
-function Stepper({ field, value, change, label }: { field: NumberField; value: number | undefined; change: Change; label?: string }) {
+function Stepper({ field, value, change, label, beyond }: {
+  field: NumberField; value: number | undefined; change: Change; label?: string;
+  /** Pressed once more at an end: −1 or +1. */
+  beyond?: (by: number) => void;
+}) {
   const { min, max } = paramDef(field) as NumberParam;
   const name = label ?? FIELD_NAMES[field];
   const step = (by: number) => {
@@ -43,9 +48,9 @@ function Stepper({ field, value, change, label }: { field: NumberField; value: n
   return (
     <div class="stepper" role="group" aria-label={name}>
       <span class="stepper-name">{name}</span>
-      <button type="button" aria-label={`${name} down`} disabled={value === min} onClick={() => step(-1)}>−</button>
+      <button type="button" aria-label={`${name} down`} disabled={value === min && !beyond} onClick={() => (value === min ? beyond!(-1) : step(-1))}>−</button>
       <output>{value === undefined ? 'As is' : formatValue(field, value)}</output>
-      <button type="button" aria-label={`${name} up`} disabled={value === max} onClick={() => step(1)}>＋</button>
+      <button type="button" aria-label={`${name} up`} disabled={value === max && !beyond} onClick={() => (value === max ? beyond!(1) : step(1))}>＋</button>
       <button type="button" class="clear" aria-label={`Leave ${name.toLowerCase()} as is`} disabled={value === undefined}
         onClick={() => change({ [field]: undefined })}>✕</button>
     </div>
@@ -91,7 +96,7 @@ function NumberInput({ field, value, change }: { field: NumberField; value: numb
 }
 
 /** The last one is what matters least. */
-const MORE: NumberField[] = ['masterTuning', 'masterVolume', 'metronomeTempo', 'metronomeBeat', 'keyTouch'];
+const MORE: NumberField[] = ['masterTuning', 'metronomeTempo', 'metronomeBeat', 'keyTouch'];
 
 /** A preset made of the FP-30's own sounds and settings. */
 export function PanelEditor({ app, preset, change, save, live, head, sound: shared, foot, fresh = false }: {
@@ -113,10 +118,15 @@ export function PanelEditor({ app, preset, change, save, live, head, sound: shar
   const usb = hiddenReady(app);
   const choose = (layout: Layout) => {
     if (layout === 'split2') {
+      setTarget('tone');
+      setSide('sounds');
       // Only the app can do this one, so the sounds become hidden ones.
       const setup = toHidden({ ...values, keyboardMode: MODE.split });
       return save({ expanded: { ...setup, right: [...setup.right, layerFor(twinOf(values.dualTone2 ?? STRINGS))] } });
     }
+    // The main sound comes up on the right, ready to change.
+    setTarget('tone');
+    setSide('sounds');
     change({
       keyboardMode: { one: MODE.single, two: MODE.dual, split: MODE.split }[layout],
       // A new split or pair should sound like one straight away.
@@ -144,7 +154,11 @@ export function PanelEditor({ app, preset, change, save, live, head, sound: shar
 
   const steppers = (...fields: NumberField[]) =>
     fields.filter((f) => isRelevant(f, mode)).map((f) => <Stepper key={f} field={f} value={values[f]} change={change} />);
-  const end = values.brilliance === PARAMS.brilliance.max ? 'brighter' : values.brilliance === PARAMS.brilliance.min ? 'mellower' : null;
+  const [ideas, setIdeas] = useState<Direction | null>(null);
+  const beyond = (by: number) => {
+    const direction = by > 0 ? 'brighter' : 'mellower';
+    if (pianoIdeas(preset, direction).length) setIdeas(direction);
+  };
 
   const [ref, pager] = usePager<HTMLDivElement>();
   const strip = (field: ToneField, label: string, where: '' | 'left' | 'right', ...fields: NumberField[]) => (
@@ -189,8 +203,8 @@ export function PanelEditor({ app, preset, change, save, live, head, sound: shar
       {mode === MODE.split && <section aria-label="Split">{steppers('splitPoint')}</section>}
       {mode === MODE.twin && <p class="hint">Both halves of the keyboard play the same notes, for two players.</p>}
       <section aria-label="Settings">
-        {steppers('brilliance', 'ambience')}
-        {end && <PianoIdeas app={app} preset={preset} direction={end} choose={save} />}
+        {isRelevant('brilliance', mode) && <Stepper field="brilliance" value={values.brilliance} change={change} beyond={beyond} />}
+        {steppers('ambience')}
       </section>
 
       <details class="more">
@@ -199,7 +213,7 @@ export function PanelEditor({ app, preset, change, save, live, head, sound: shar
           const Control = ['masterVolume', 'masterTuning', 'metronomeTempo'].includes(field) ? NumberInput : NumberSelect;
           return (
             <div class="field" key={field}>
-              <label for={field}>{field === 'masterVolume' ? 'Volume for this preset' : FIELD_NAMES[field]}</label>
+              <label for={field}>{FIELD_NAMES[field]}</label>
               <div><Control field={field} value={values[field]} change={change} /></div>
             </div>
           );
@@ -227,6 +241,7 @@ export function PanelEditor({ app, preset, change, save, live, head, sound: shar
       {foot}
       </div>
       )}
+      {ideas && <IdeasSheet app={app} preset={preset} direction={ideas} choose={save} close={() => setIdeas(null)} />}
     </>
   );
 }

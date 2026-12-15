@@ -47,7 +47,7 @@ export function TransposeDial({ app }: { app: KeysApp }) {
   const needsCable = rig.session.snapshot.status === 'ready' && !hiddenReady(app);
   return (
     <Dial label="Transpose" value={signed(transpose)} disabled={rig.session.snapshot.status !== 'ready'}
-      note={globals.ownTranspose ? <em> this preset</em> : needsCable && <UsbIcon />}
+      note={needsCable && <UsbIcon />}
       down={transpose > min ? () => globals.setTranspose(transpose - 1) : undefined}
       up={transpose < max ? () => globals.setTranspose(transpose + 1) : undefined}
       reset={() => globals.setTranspose(0)} />
@@ -69,7 +69,7 @@ export function VolumeSlider({ app }: { app: KeysApp }) {
   );
 }
 
-type Direction = 'brighter' | 'mellower';
+export type Direction = 'brighter' | 'mellower';
 
 /** Other pianos, for when the brightness control has run out. */
 export function PianoIdeas({ app, preset, direction, choose }: {
@@ -92,6 +92,22 @@ export function PianoIdeas({ app, preset, direction, choose }: {
         ))}
       </div>
       {!usb && <p class="hint">The ones with <UsbIcon /> need a USB cable.</p>}
+    </div>
+  );
+}
+
+/** Other pianos, in a sheet over the page, once the brightness has run out. */
+export function IdeasSheet({ app, preset, direction, choose, close }: {
+  app: KeysApp;
+  preset: Preset;
+  direction: Direction;
+  choose: (next: Pick<Preset, 'values' | 'expanded'>) => void;
+  close: () => void;
+}) {
+  return (
+    <div class="sheet" role="dialog" aria-label={`A ${direction} piano`}>
+      <PianoIdeas app={app} preset={preset} direction={direction} choose={(next) => { choose(next); close(); }} />
+      <button type="button" class="plain" onClick={close}>Keep this piano</button>
     </div>
   );
 }
@@ -160,10 +176,7 @@ export function ToneDials({ app }: { app: KeysApp }) {
         {setup ? hidden(setup) : <>{own('brilliance', 'Brilliance')}{own('ambience', 'Ambience')}</>}
       </div>
       {preset && ideas?.id === preset.id && (
-        <div class="sheet" role="dialog" aria-label={`A ${ideas.direction} piano`}>
-          <PianoIdeas app={app} preset={preset} direction={ideas.direction} choose={(next) => { stage.tweak(next); setIdeas(null); }} />
-          <button type="button" class="plain" onClick={() => setIdeas(null)}>Keep this piano</button>
-        </div>
+        <IdeasSheet app={app} preset={preset} direction={ideas.direction} choose={(next) => stage.tweak(next)} close={() => setIdeas(null)} />
       )}
     </>
   );

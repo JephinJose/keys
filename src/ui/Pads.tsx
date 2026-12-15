@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
 import { FAMILIES, FAMILY_NAMES, familyOf, type Family } from '../presets/family';
 import type { StageEntry } from '../stage/stage';
@@ -37,19 +37,22 @@ export function Pad({ entry, app, onPlay, onHold }: { entry: StageEntry; app: Ke
 /**
  * All presets: Piano and Organ side by side, like the panel of a stage keyboard.
  */
-export function Pads({ app, add, onPlay }: { app: KeysApp; onPlay?: () => void; add?: (family: Family) => ComponentChildren }) {
+export function Pads({ app, add, onPlay, edit }: { app: KeysApp; onPlay?: () => void; add?: (family: Family) => ComponentChildren; edit?: (id: string) => void }) {
   const { stage } = app;
   const { entries } = stage;
   const bank = app.library.findSetlist(stage.position.setlistId);
+  // There is no "All": with banks, one of them is always up.
+  const first = app.library.setlists[0]?.id;
+  useEffect(() => { if (!bank && first) stage.show(first); }, [bank, first, stage]);
   return (
     <div class="bankview">
-      {app.library.presets.length > 0 && <BankBar app={app} />}
+      {app.library.presets.length > 0 && !edit && <BankBar app={app} />}
       {bank ? <BankSlots app={app} bank={bank} onPlay={onPlay} /> : (
     <div class="families">
       {FAMILIES.map((family) => {
         const own = entries.filter((e) => familyOf(e.preset) === family);
         if (own.length === 0 && (family === 'other' || !add)) return null;
-        return <Family key={family} app={app} family={family} entries={own} onPlay={onPlay} extra={add?.(family)} />;
+        return <Family key={family} app={app} family={family} entries={own} onPlay={onPlay} extra={add?.(family)} edit={edit} />;
       })}
     </div>
       )}
@@ -80,7 +83,7 @@ export function useFit() {
 }
 
 /** One section of the panel, in banks that fit: ‹ › turns the bank, like a stage keyboard. */
-function Family({ app, family, entries, onPlay, extra }: { app: KeysApp; family: Family; entries: StageEntry[]; onPlay?: () => void; extra?: ComponentChildren }) {
+function Family({ app, family, entries, onPlay, extra, edit }: { app: KeysApp; family: Family; entries: StageEntry[]; onPlay?: () => void; extra?: ComponentChildren; edit?: (id: string) => void }) {
   const [ref, fit] = useFit();
   const [page, setPage] = useState(0);
   const { stage } = app;
@@ -92,7 +95,12 @@ function Family({ app, family, entries, onPlay, extra }: { app: KeysApp; family:
   const [followed, setFollowed] = useState(-1);
   if (chosen >= 0 && chosen !== followed) { setFollowed(chosen); setPage(Math.floor(chosen / size)); }
   const at = Math.min(page, pages - 1);
-  const items = [...entries.map((entry) => <Pad key={entry.id} entry={entry} app={app} onPlay={onPlay} />), extra].slice(at * size, at * size + size);
+  const items = [...entries.map((entry) => edit ? (
+    <div key={entry.id} class="slot">
+      <Pad entry={entry} app={app} onPlay={onPlay} />
+      <button type="button" class="edit" aria-label={`Edit ${entry.preset.name || 'Untitled'}`} onClick={() => edit(entry.preset.id)}>Edit</button>
+    </div>
+  ) : <Pad key={entry.id} entry={entry} app={app} onPlay={onPlay} />), extra].slice(at * size, at * size + size);
   return (
     <section class={`family f-${family}`} aria-label={FAMILY_NAMES[family]}>
       <div class="family-head">

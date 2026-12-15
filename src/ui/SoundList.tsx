@@ -41,19 +41,12 @@ export function SoundList({ app, selected, start, builtIn = true, pick }: {
   const { library, settings, rig } = app;
   useChanges(library.onChange, settings.onChange, rig.session.onChange);
   const [filter, setFilter] = useState(start ?? filterOf(selected));
-  const [query, setQuery] = useState('');
   const [more, setMore] = useState(!MAIN.includes(start ?? filterOf(selected)));
   const usb = hiddenReady(app);
   const favorites = library.library.favoriteSounds;
   const group = FILTERS.find((f) => f.label === filter);
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  // A search looks everywhere, except when looking through favourites.
-  const tones = !builtIn || filter === FAVORITES ? [] : ALL_TONES.filter((t) =>
-    words.length ? words.every((w) => toneName(t).toLowerCase().includes(w)) : !group || group.tones(t));
-  const sounds = searchSounds(query, (s) => {
-    if (filter === FAVORITES) return favorites.includes(soundKey(s));
-    return words.length > 0 || !group || group.categories.includes(s.category);
-  });
+  const tones = !builtIn || filter === FAVORITES ? [] : ALL_TONES.filter((t) => !group || group.tones(t));
+  const sounds = searchSounds('', (s) => (filter === FAVORITES ? favorites.includes(soundKey(s)) : !group || group.categories.includes(s.category)));
   const isTone = (t: Tone) => selected !== null && 'tone' in selected && selected.tone.category === t.category && selected.tone.index === t.index;
 
   const [ref, pager] = usePager<HTMLDivElement>();
@@ -62,17 +55,18 @@ export function SoundList({ app, selected, start, builtIn = true, pick }: {
       <div class="sound-side">
       <div class="sound-filters">
         <div class="chips">
-          {(more ? [...FILTERS.map((f) => f.label).filter((l) => !MAIN.includes(l)), ALL, FAVORITES] : MAIN).map((label) => (
-            <button type="button" key={label} aria-pressed={label === filter} aria-label={label === FAVORITES ? 'Favourite sounds' : label}
-              onClick={() => { setFilter(label); setQuery(''); }}>{label}</button>
+          {/* Back to the main ones on the left, on to more on the right. */}
+          {more && <button type="button" class="more" aria-label="Main sounds" onClick={() => setMore(false)}>‹</button>}
+          {(more ? [...FILTERS.map((f) => f.label).filter((l) => !MAIN.includes(l)), ALL] : MAIN).map((label) => (
+            <button type="button" key={label} aria-pressed={label === filter} aria-label={label}
+              onClick={() => setFilter(label)}>{label}</button>
           ))}
-          <button type="button" class="more" aria-label={more ? 'Main sounds' : 'More sounds'} onClick={() => setMore(!more)}>{more ? '‹' : '›'}</button>
+          {!more && <button type="button" class="more" aria-label="More sounds" onClick={() => setMore(true)}>›</button>}
         </div>
-        <input type="search" placeholder="Search all sounds" aria-label="Search sounds" value={query}
-          onInput={(e) => setQuery(e.currentTarget.value)} />
+        {pager}
       </div>
       </div>
-      <div class="sound-list paged" ref={ref}>{pager}
+      <div class="sound-list paged" ref={ref}>
       <ul class="sounds">
         {tones.map((t) => (
           <li key={toneName(t)}>
@@ -81,20 +75,17 @@ export function SoundList({ app, selected, start, builtIn = true, pick }: {
         ))}
         {sounds.map((s) => {
           const key = soundKey(s);
-          const favorite = favorites.includes(key);
           return (
             <li key={key}>
               <button type="button" disabled={!usb} aria-pressed={selected !== null && 'sound' in selected && selected.sound === key}
                 onClick={() => pick({ sound: key })}>
                 <span>{s.name}</span><small>{s.category}<UsbIcon /></small>
               </button>
-              <button type="button" class="star" aria-pressed={favorite} aria-label={`Favourite ${s.name}`}
-                onClick={() => library.toggleFavoriteSound(key)}>{favorite ? '★' : '☆'}</button>
             </li>
           );
         })}
       </ul>
-      {tones.length + sounds.length === 0 && <p>{filter === FAVORITES && !query ? 'Tap ☆ next to a sound to keep it here.' : 'No sounds match.'}</p>}
+      {tones.length + sounds.length === 0 && <p>No sounds here.</p>}
       </div>
     </>
   );

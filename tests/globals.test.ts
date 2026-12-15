@@ -73,17 +73,14 @@ describe('transpose belongs to the keyboard', () => {
     expect(globals.transpose).toBe(0);
   });
 
-  it('a preset can have its own, and the shared one comes back afterwards', async () => {
+  it('a transpose saved in a preset is ignored: the keyboard decides', async () => {
     const { globals, connect, play, pitch } = await start(['A', TONE], ['Own', { ...TONE, transpose: 4 }]);
     await connect();
     globals.setTranspose(1);
     await tick(1000);
     expect(await pitch(60)).toBe(61);
     await play(1);
-    expect([await pitch(60), globals.transpose, globals.ownTranspose]).toEqual([64, 4, true]);
-    globals.setTranspose(5);
-    await tick(700);
-    expect([await pitch(60), globals.sharedTranspose]).toEqual([65, 1]);
+    expect([await pitch(60), globals.transpose, globals.ownTranspose]).toEqual([61, 1, false]);
     await play(0);
     expect([await pitch(60), globals.transpose]).toEqual([61, 1]);
   });
@@ -116,7 +113,8 @@ describe('transpose belongs to the keyboard', () => {
     stage.tweak({ values: { brilliance: 1 } });
     await tick(500);
     expect([await pitch(60), stage.soundStatus().kind]).toEqual([63, 'applied']);
-    for (const masterVolume of [40, 70, 40]) { stage.tweak({ values: { masterVolume } }); await tick(5); }
+    // Volume is the keyboard's too.
+    for (const masterVolume of [40, 70, 40]) { globals.set('masterVolume', masterVolume); await tick(5); }
     await tick(500);
     expect(piano.get('masterVolume')).toBe(40);
     // At 0 the piano plays itself again, with everything set.

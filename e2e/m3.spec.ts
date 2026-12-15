@@ -7,8 +7,6 @@ async function prepare(page: Page) {
   for (const [name, taps] of [['Opening', 1], ['Autumn Leaves in a very slow version', 2], ['Encore', 3]] as const) {
     await newEmpty(page, name);
     for (let i = 0; i < taps; i++) await button(page, 'Ambience up').click();
-    await page.getByText('Colour, key and notes').click();
-    await button(page, '☆ Add to favourites').click();
   }
 }
 const title = (page: Page) => page.getByRole('heading', { level: 1 });
@@ -30,12 +28,13 @@ async function hold(page: Page, name: string, ms: number) {
 test('a gig: next, previous, list, favourites', async ({ page }, info) => {
   await prepare(page);
   await start(page);
-  await expect(page.getByText('✓ On the piano')).toBeVisible();
-  await expect(pill(page)).toContainText('Ready demo');
+  await expect(page.getByText('✓ On piano')).toBeVisible();
+  await button(page, 'Favourite').click();
+  await expect(pill(page)).toContainText('demo');
   await page.screenshot({ path: info.outputPath('stage.png') });
   await button(page, 'Next').click();
   await expect(title(page)).toHaveText('Autumn Leaves in a very slow version');
-  await expect(page.getByText('✓ On the piano')).toBeVisible();
+  await expect(page.getByText('✓ On piano')).toBeVisible();
   await page.screenshot({ path: info.outputPath('stage-long.png') });
   await page.locator('.stage-tabs button').last().click();
   await page.screenshot({ path: info.outputPath('stage-list.png') });
@@ -44,7 +43,7 @@ test('a gig: next, previous, list, favourites', async ({ page }, info) => {
   await expect(button(page, 'Next')).toBeDisabled();
   await page.getByRole('group', { name: 'Favourites' }).getByRole('button', { name: 'Opening' }).click();
   await expect(title(page)).toHaveText('Opening');
-  await expect(page.getByText('✓ On the piano')).toBeVisible();
+  await expect(page.getByText('✓ On piano')).toBeVisible();
   await page.screenshot({ path: info.outputPath('stage-favourites.png') });
 });
 
@@ -81,7 +80,7 @@ test('a short tap on Panic does nothing, and Home is one tap away', async ({ pag
   await nav(page, 'Home');
   // Back on the main screen, with the same sound.
   await expect(pad(page, 'Opening')).toBeVisible();
-  await expect(page.getByText('✓ On the piano')).toBeVisible();
+  await expect(page.getByText('✓ On piano')).toBeVisible();
 });
 
 test('a reload in the middle of a gig comes back to the same song', async ({ page }, info) => {
@@ -92,7 +91,7 @@ test('a reload in the middle of a gig comes back to the same song', async ({ pag
   await expect(title(page)).toHaveText(/^Autumn/);
   await expect(button(page, 'Connect piano')).toBeVisible();
   await button(page, 'Next').click();
-  await expect(page.getByText('Waiting. Goes out when the piano is back.')).toBeVisible();
+  await expect(page.getByText('Sends on reconnect')).toBeVisible();
   await page.screenshot({ path: info.outputPath('stage-offline.png') });
   await noSidewaysScroll(page);
 });
@@ -116,7 +115,8 @@ test('drag to reorder', async ({ page }) => {
   await expect(rows.nth(1)).toContainText('Opening');
 });
 
-test('learning a pedal button', async ({ page }) => {
+// Page-turner settings are not offered for now: docs/page-turner.md.
+test.skip('learning a pedal button', async ({ page }) => {
   await page.goto('/');
   await toMain(page);
   await nav(page, 'Settings');
@@ -194,5 +194,5 @@ test('if Stage view crashes, the basics keep working', async ({ page }) => {
   await button(page, 'Next').click();
   await expect(title(page)).toHaveText(/^Autumn/);
   await button(page, 'Show the full Stage view').click();
-  await expect(page.getByText('✓ On the piano')).toBeVisible();
+  await expect(page.getByText('✓ On piano')).toBeVisible();
 });

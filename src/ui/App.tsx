@@ -116,7 +116,7 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
         )}
         {screen.name === 'connect' && <ConnectScreen app={app} openHelp={() => go({ name: 'help', from: 'connect' })} />}
         {screen.name === 'editor' && (
-          <Editor app={app} key={screen.id} id={screen.id} fresh={screen.fresh} makeNew={() => fresh()} close={() => setScreen({ name: screen.from === 'new' ? 'main' : screen.from })} home={() => go({ name: 'main' })} setNotice={setNotice} />
+          <Editor app={app} key={screen.id} id={screen.id} fresh={screen.fresh} open={(next) => { stage.play(next); setScreen({ name: 'editor', id: next, from: screen.from }); }} close={() => setScreen({ name: screen.from === 'new' ? 'main' : screen.from })} home={() => go({ name: 'main' })} setNotice={setNotice} />
         )}
         {screen.name === 'presets' && (
           <PresetsScreen app={app} edit={edit} goNew={() => fresh()} notice={notice} setNotice={setNotice} />

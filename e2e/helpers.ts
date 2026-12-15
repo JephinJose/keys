@@ -20,11 +20,25 @@ export const noSidewaysScroll = async (page: Page) =>
 /** The bar of places, on every screen. */
 export const nav = (page: Page, name: 'Home' | 'Tone' | 'Presets' | 'Stage' | 'Settings') =>
   page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true }).click();
+/** Every sound in one list: the chip behind ›. */
+export async function allSounds(page: Page) {
+  const more = page.getByRole('button', { name: 'More sounds', exact: true });
+  if (await more.isVisible()) await more.click();
+  await button(page, 'All').click();
+}
+
+/** The name sits with the colour and notes, below the settings. */
+export async function nameField(page: Page) {
+  const field = page.getByLabel('Name', { exact: true });
+  if (!(await field.isVisible())) await page.getByText('Name, colour, key and notes').click();
+  return field;
+}
+
 /** A new preset from the list of all sounds. `hidden` takes the one behind the USB sign. */
 export async function newSound(page: Page, sound: string, hidden = false) {
   await nav(page, 'Presets');
   await button(page, 'New preset').click();
-  await page.getByLabel('Search sounds').fill(sound);
+  await allSounds(page);
   await page.locator('.sounds li').filter({ has: page.locator('span', { hasText: new RegExp(`^${sound}$`) }) })
     .filter(hidden ? { has: page.locator('.usb') } : { hasText: 'Built in' }).first().getByRole('button').first().click();
   await expect(page.locator('.editor')).toBeVisible();
@@ -55,7 +69,7 @@ export async function newEmpty(page: Page, name: string) {
   await nav(page, 'Presets');
   await button(page, 'New preset').click();
   await closeSounds(page);
-  await page.getByLabel('Name', { exact: true }).fill(name);
+  await (await nameField(page)).fill(name);
 }
 
 export async function openDemoLab(page: Page) {
@@ -63,5 +77,5 @@ export async function openDemoLab(page: Page) {
   await nav(page, 'Settings');
   await button(page, 'Open Lab').click();
   await button(page, 'Use the demo piano').click();
-  await expect(pill(page)).toHaveText('Ready (demo)');
+  await expect(pill(page)).toHaveText('demo');
 }

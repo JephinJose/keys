@@ -14,7 +14,7 @@ import { starters } from './NewPreset';
 import { NoticeBar } from './NoticeBar';
 import { Pads } from './Pads';
 import { EffectKeys, ToneDials, TransposeDial, VolumeSlider } from './PlayControls';
-import { SoundState, canResend } from './SoundState';
+import { canResend } from './SoundState';
 
 export interface Notice {
   text: string;
@@ -109,7 +109,7 @@ function Display({ app, edit, setNotice }: {
   const capture = () => run(async () => {
     const values = await recaller.capture();
     if (!values) throw new Error('The piano did not answer. Nothing was saved. Try again.');
-    edit(library.add(values.tone ? toneName(values.tone) : 'New preset', values).id, true);
+    edit(library.addUnique(values.tone ? toneName(values.tone) : 'New preset', values).id, true);
   });
   const keepChange = () => run(async () => {
     const before = library.find(preset!.id)!.values;
@@ -125,10 +125,7 @@ function Display({ app, edit, setNotice }: {
   return (
     <section class="display" aria-label="Now playing">
       <div class="words">
-        <h1>{preset ? preset.name || 'Untitled' : ready ? "The piano's own sound" : 'Not connected'}</h1>
-        {preset && (ready || (status.kind === 'offline' && status.willSend)) && (
-          <SoundState status={status} hidden={ready && stage.throughApp} />
-        )}
+        <h1>{preset ? preset.name || 'Untitled' : "The piano's own sound"}</h1>
       </div>
       <div class="actions">
         {again && <button type="button" onClick={() => stage.apply()}>{status.kind === 'released' ? 'Play again' : 'Send again'}</button>}
@@ -203,5 +200,5 @@ export function StatusPill({ app }: { app: KeysApp }) {
   const { status } = app.rig.session.snapshot;
   const { text, tone } = STATUS[status];
   const link = linkType(app.rig.transport);
-  return <span class={`pill ${tone}`} role="status">{text}{(status === 'ready' || link === 'demo') && ` (${link})`}</span>;
+  return <span class={`pill ${tone}`} role="status">{status === 'ready' ? link : text}</span>;
 }

@@ -3,16 +3,14 @@ import type { KeysApp } from '../app';
 import { soundName, zonesOf } from '../presets/expanded';
 import { familyOf } from '../presets/family';
 import { COLORS, type Preset, type PresetValues } from '../presets/preset';
-import { PARAMS } from '../protocol/params';
 import { toneName } from '../protocol/tones';
-import { MAX_FAVORITES } from '../store/library';
 import { ExpandedEditor } from './ExpandedEditor';
 import { useChanges, useJob } from './hooks';
-import { signed, summarize } from './labels';
+import { handsOf } from './labels';
+import { useFit } from './Pads';
 import type { Notice } from './MainScreen';
 import { PanelEditor, type Change } from './PanelEditor';
-import { Dial, VolumeSlider } from './PlayControls';
-import { SoundState } from './SoundState';
+import { TransposeDial, VolumeSlider } from './PlayControls';
 
 const TYPING_MS = 600;
 
@@ -21,30 +19,95 @@ const mainSound = ({ values, expanded }: Pick<Preset, 'values' | 'expanded'>): s
 
 export type Save = (patch: Partial<Pick<Preset, 'values' | 'expanded'>>) => void;
 
-/** Transpose belongs to the keyboard. A preset only has its own when that box is ticked. */
-function Transpose({ app, values, change }: { app: KeysApp; values: PresetValues; change: Change }) {
-  const { globals } = app;
-  useChanges(globals.onChange);
-  const { min, max } = PARAMS.transpose;
-  const own = values.transpose !== undefined;
-  const value = values.transpose ?? globals.sharedTranspose;
-  const set = (next: number) => (own ? change({ transpose: next }) : globals.setShared(next));
+/** What the preset plays: the main sound large, the others small after a +. */
+function Playing({ preset }: { preset: Pick<Preset, 'values' | 'expanded'> }) {
+  const { left, right } = handsOf(preset);
+  const [main, ...rest] = [...right, ...(left ?? [])];
   return (
-    <div>
-      <Dial label="Transpose" value={signed(value)} reset={() => set(0)}
-        down={value > min ? () => set(value - 1) : undefined} up={value < max ? () => set(value + 1) : undefined} />
-      <label class="check">
-        <input type="checkbox" checked={own} onChange={(e) => change({ transpose: e.currentTarget.checked ? value : undefined })} />
-        Only for this preset
-      </label>
+    <div class="playing" role="status" aria-label="Playing">
+      <strong>{main ?? 'As is'}</strong>
+      {rest.length > 0 && <span class="others">{rest.map((name, i) => <small key={i}>+ {name}</small>)}</span>}
+    </div>
+  );
+}
+
+/**
+ * Save: as a new preset, or over one that exists. The preset opened here is put back as it
+ * was, unless it is the one saved over: the changes go only where the player said.
+ */
+function SaveSheet({ app, id, origin, open, close, setNotice }: {
+  app: KeysApp;
+  id: string;
+  origin: Preset;
+  open: (id: string) => void;
+  close: () => void;
+  setNotice: (notice: Notice) => void;
+}) {
+  const { library } = app;
+  const now = library.find(id)!;
+  const [name, setName] = useState(now.name);
+  const [ref, fit] = useFit();
+  const [page, setPage] = useState(0);
+  const others = library.presets;
+  const size = fit || others.length || 1;
+  const pages = Math.max(1, Math.ceil(others.length / size));
+  const at = Math.min(page, pages - 1);
+  const restore = () => library.update(id, { values: origin.values, expanded: origin.expanded, name: origin.name });
+  const asNew = () => {
+    const same = library.findSame(now.values, now.expanded, id);
+    if (same) {
+      setNotice({ text: `Already saved as ${same.name || 'Untitled'}.`, undo: () => {} });
+      return close();
+    }
+    const made = library.add(name.trim() || now.name, now.values, now.expanded);
+    restore();
+    setNotice({ text: `Saved ${made.name}.`, undo: () => library.remove(made.id) });
+    open(made.id);
+  };
+  const over = (target: Preset) => {
+    if (target.id !== id) {
+      const before = { values: target.values, expanded: target.expanded };
+      library.update(target.id, { values: now.values, expanded: now.expanded });
+      restore();
+      setNotice({ text: `Saved over ${target.name || 'Untitled'}.`, undo: () => library.update(target.id, before) });
+      return open(target.id);
+    }
+    setNotice({ text: `Saved ${target.name || 'Untitled'}.`, undo: () => {} });
+    close();
+  };
+  return (
+    <div class="overlay save-sheet" role="dialog" aria-label="Save">
+      <div class="overlay-head">
+        <input class="name" aria-label="Name" value={name} maxLength={200} onInput={(e) => setName(e.currentTarget.value)}
+          onKeyDown={(e) => e.key === 'Enter' && asNew()} />
+        <button type="button" class="done" onClick={asNew}>Save as new</button>
+        <button type="button" class="small" onClick={close}>Cancel</button>
+      </div>
+      <div class="overlay-head">
+        <p class="hint">Or tap one to save over it.</p>
+        {pages > 1 && (
+          <div class="bank">
+            <button type="button" aria-label="Previous page" disabled={at === 0} onClick={() => setPage(at - 1)}>‹</button>
+            <span>{at + 1}/{pages}</span>
+            <button type="button" aria-label="Next page" disabled={at === pages - 1} onClick={() => setPage(at + 1)}>›</button>
+          </div>
+        )}
+      </div>
+      <div class="pads" ref={ref}>
+        {others.slice(at * size, at * size + size).map((p) => (
+          <button key={p.id} type="button" class={`pad f-${familyOf(p)} c-${p.color}`} aria-pressed={p.id === id} onClick={() => over(p)}>
+            <strong>{p.name || 'Untitled'}</strong>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
 
 /** Every change is saved and heard straight away, as on a keyboard. */
-export function Editor({ app, id, fresh = false, close, home, makeNew, setNotice }: {
-  /** Starts another preset from here. */
-  makeNew?: () => void;
+export function Editor({ app, id, fresh = false, close, home, open, setNotice }: {
+  /** Goes on with another preset, after a save. */
+  open: (id: string) => void;
   app: KeysApp;
   id: string;
   /** Just made from a sound: the sounds stay open, so choosing goes on where it started. */
@@ -57,7 +120,9 @@ export function Editor({ app, id, fresh = false, close, home, makeNew, setNotice
   const { session, recaller } = app.rig;
   useChanges(library.onChange, stage.onChange, session.onChange);
   const { busy, error, run } = useJob();
-  const [full, setFull] = useState(false);
+  const [saving, setSaving] = useState(false);
+  // As it was when opened: Save as new leaves it so.
+  const [origin] = useState(() => library.find(id));
   const typing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const refresh = () => {
     clearTimeout(typing.current);
@@ -99,25 +164,18 @@ export function Editor({ app, id, fresh = false, close, home, makeNew, setNotice
   const head = (
     <>
       <div class="name-row">
-        <label for="name" class="sr-only">Name</label>
-        <input id="name" class="name" value={preset.name} maxLength={200} autocomplete="off"
-          onInput={(e) => library.update(id, { name: e.currentTarget.value })} />
-        {makeNew && <button type="button" class="small new" aria-label="New preset" onClick={makeNew}>＋ New</button>}
-      </div>
-      <div class="editor-state">
-        <div>
-          <p class="summary">{summarize(preset)}</p>
-          {status && <SoundState status={status} hidden={stage.throughApp} />}
-        </div>
+        <Playing preset={preset} />
         {status?.kind !== 'applied' && status?.kind !== 'sending' && (
           <button type="button" class="small" disabled={!ready || silent} onClick={() => stage.play(id)}>Hear it</button>
         )}
+        <button type="button" class="small save" onClick={() => setSaving(true)}>Save</button>
       </div>
+      {saving && origin && <SaveSheet app={app} id={id} origin={origin} open={open} close={() => setSaving(false)} setNotice={setNotice} />}
     </>
   );
   const sound = (
     <section aria-label="Transpose and volume" class="strip tall">
-      <Transpose app={app} values={values} change={change} />
+      <TransposeDial app={app} />
       <VolumeSlider app={app} />
     </section>
   );
@@ -125,7 +183,10 @@ export function Editor({ app, id, fresh = false, close, home, makeNew, setNotice
     <>
       {error && <p role="alert">{error}</p>}
       <details class="more">
-        <summary>Colour, key and notes</summary>
+        <summary>Name, colour, key and notes</summary>
+        <label for="name">Name</label>
+        <input id="name" value={preset.name} maxLength={200} autocomplete="off"
+          onInput={(e) => library.update(id, { name: e.currentTarget.value })} />
         <fieldset class="colors">
           <legend>Colour</legend>
           {COLORS.map((c) => (
@@ -139,12 +200,6 @@ export function Editor({ app, id, fresh = false, close, home, makeNew, setNotice
         <label for="notes">Notes</label>
         <textarea id="notes" rows={3} maxLength={5000} value={preset.notes}
           onInput={(e) => library.update(id, { notes: e.currentTarget.value })} />
-        <button type="button" class="plain" aria-pressed={library.isFavorite(id)} onClick={() =>
-          setFull(!library.setFavorite(id, !library.isFavorite(id)))}>
-          {library.isFavorite(id) ? '★ Favourite' : '☆ Add to favourites'}
-        </button>
-        <p class="hint">Favourites are always at hand in Stage view.</p>
-        {full && <p role="alert">All {MAX_FAVORITES} favourite places are taken. Remove one first.</p>}
       </details>
 
       <div class="row editor-end">

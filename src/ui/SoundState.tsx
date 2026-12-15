@@ -5,12 +5,12 @@ import { fieldList } from './labels';
 export function SoundState({ status, hidden }: { status: SoundStatus; hidden: boolean }) {
   switch (status.kind) {
     case 'sending': return <p class="sound">Sending</p>;
-    case 'applied': return <p class="sound good">{hidden ? '✓ Playing' : '✓ On the piano'}</p>;
-    case 'differs': return <p class="sound warn">Changed on the piano: {fieldList(status.fields)}</p>;
-    case 'partial': return <p class="sound warn">Partly applied. Not changed: {fieldList(status.fields)}</p>;
-    case 'failed': return <p class="sound bad">✕ Not applied</p>;
-    case 'released': return <p class="sound warn">Hidden sound is off. The piano plays its own sound.</p>;
-    case 'offline': return <p class="sound bad">{status.willSend ? 'Waiting. Goes out when the piano is back.' : 'Piano not connected'}</p>;
+    case 'applied': return <p class="sound good">{hidden ? '✓ Playing' : '✓ On piano'}</p>;
+    case 'differs': return <p class="sound warn" title={fieldList(status.fields)}>Changed on piano</p>;
+    case 'partial': return <p class="sound warn" title={fieldList(status.fields)}>Partly sent</p>;
+    case 'failed': return <p class="sound bad">✕ Not sent</p>;
+    case 'released': return <p class="sound warn">Piano's own sound</p>;
+    case 'offline': return <p class="sound bad">{status.willSend ? 'Sends on reconnect' : 'Offline'}</p>;
   }
 }
 /** Sending again can help. */

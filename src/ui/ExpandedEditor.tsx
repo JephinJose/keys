@@ -2,7 +2,7 @@ import { usePager } from './Paged';
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
-import { brighten, layerFor, toBuiltIn } from '../presets/convert';
+import { brighten, layerFor, pianoIdeas, toBuiltIn } from '../presets/convert';
 import {
   CURVES, DEFAULT_SOUND, LOWER_ORGAN, EFFECTS, EFFECT_NAMES, FLAT, MAX_GAIN, MAX_LAYERS, MAX_SHAPE, isFlat, soundName,
   type Curve, type EffectName, type Eq, type Speed, type ExpandedSetup, type Layer, type ZoneName,
@@ -16,7 +16,7 @@ import { KeyboardStrip } from './KeyboardStrip';
 import { DEFAULT_SPLIT, NOTE_NAMES, noteName, signed } from './labels';
 import { LayoutPicker, type Layout } from './LayoutPicker';
 import { hiddenReady, linkType } from '../link';
-import { PianoIdeas } from './PlayControls';
+import { IdeasSheet, type Direction } from './PlayControls';
 import type { SoundChoice } from './SoundList';
 import { SoundPicker } from './SoundPicker';
 import { Mini, SideTabs, Strip, type Side } from './ToneParts';
@@ -72,7 +72,7 @@ export function ExpandedEditor({ app, preset, setup, save, live, head, sound, fo
   const split = setup.split !== null;
   const layout: Layout = setup.right.length > 1 ? (split ? 'split2' : 'two') : split ? 'split' : 'one';
   const splitAt = (at: number) => change((s) => ({ ...s, split: at }));
-  const choose = (next: Layout) => change((s) => {
+  const choose = (next: Layout) => { setTarget(null); setSide('sounds'); change((s) => {
     const two = next === 'two' || next === 'split2';
     const lower = familyOfSound(s.right[0]?.sound ?? '') === 'organ' ? LOWER_ORGAN : BASS;
     return {
@@ -81,7 +81,7 @@ export function ExpandedEditor({ app, preset, setup, save, live, head, sound, fo
       left: next !== 'one' && next !== 'two' && s.left.length === 0 ? [layerFor(lower)] : s.left,
       right: !two ? s.right.slice(0, 1) : s.right.length < 2 ? [...s.right, layerFor(STRINGS)] : s.right,
     };
-  });
+  }); };
   /** Alone on the keyboard, so it may also be one of the piano's own sounds. */
   const alone = layout === 'one' && setup.right.length === 1;
   const pick = (zone: ZoneName, layer: Layer, choice: SoundChoice) => {
@@ -222,6 +222,7 @@ export function ExpandedEditor({ app, preset, setup, save, live, head, sound, fo
     </Strip>
   ))));
   const [ref, pager] = usePager<HTMLDivElement>();
+  const [ideas, setIdeas] = useState<Direction | null>(null);
   return (
     <>
       <div class="editor-side">
@@ -255,10 +256,11 @@ export function ExpandedEditor({ app, preset, setup, save, live, head, sound, fo
       {zoneSection('right', split ? 'Right side' : 'Sounds')}
       <section>
         <h2>Tone</h2>
-        {slider('brightness', 'Brightness', brightness, MAX_SHAPE, (v) => change((s) => brighten(s, v - (s.brightness ?? 0))))}
-        {Math.abs(brightness) === MAX_SHAPE && (
-          <PianoIdeas app={app} preset={preset} direction={brightness > 0 ? 'brighter' : 'mellower'} choose={save} />
-        )}
+        {slider('brightness', 'Brightness', brightness, MAX_SHAPE, (v) => {
+          change((s) => brighten(s, v - (s.brightness ?? 0)));
+          const direction = v > 0 ? 'brighter' : 'mellower';
+          if (Math.abs(v) === MAX_SHAPE && pianoIdeas(preset, direction).length) setIdeas(direction);
+        })}
         {gain('low', 'Low')}
         {!setup.effect && gain('mid', 'Middle')}
         {gain('high', 'High')}
@@ -334,6 +336,7 @@ export function ExpandedEditor({ app, preset, setup, save, live, head, sound, fo
       {foot}
       </div>
       )}
+      {ideas && <IdeasSheet app={app} preset={preset} direction={ideas} choose={save} close={() => setIdeas(null)} />}
     </>
   );
 }

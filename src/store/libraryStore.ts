@@ -106,6 +106,18 @@ export class LibraryStore {
     return preset;
   }
 
+  /** A preset that sounds the same: same settings and sounds, whatever its name. */
+  findSame(values: PresetValues, expanded: ExpandedSetup | null, except?: string): Preset | undefined {
+    const key = (v: unknown) => JSON.stringify(v, (k, x: unknown) => (k === 'id' ? undefined : x));
+    const want = key([values, expanded]);
+    return this.presets.find((p) => p.id !== except && key([p.values, p.expanded]) === want);
+  }
+
+  /** Never twice the same: an existing one that sounds the same comes back instead. */
+  addUnique(name: string, values: PresetValues, expanded: ExpandedSetup | null = null): Preset {
+    return this.findSame(values, expanded) ?? this.add(name, values, expanded);
+  }
+
   update(id: string, patch: Partial<Omit<Preset, 'id' | 'createdAt'>>): void {
     this.commit({ presets: this.presets.map((p) => (p.id === id ? { ...p, ...patch, updatedAt: Date.now() } : p)) });
   }

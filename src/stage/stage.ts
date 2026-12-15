@@ -184,8 +184,10 @@ export class Stage {
     return { ...out, expanded: toHidden({ ...this.panel, ...out.values }), twin: true };
   }
 
+  /** Transpose and volume belong to the keyboard, never to a preset, also one saved before that was so. */
   private asPanel(preset: Preset): Preset {
-    return { ...preset, values: { ...preset.values, transpose: preset.values.transpose ?? this.app.globals.sharedTranspose } };
+    const { masterVolume: _, ...values } = preset.values;
+    return { ...preset, values: { ...values, transpose: this.app.globals.sharedTranspose } };
   }
 
   /** What should sound: the preset, or the piano's own sound while it is transposed. */

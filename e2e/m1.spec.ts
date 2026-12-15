@@ -75,8 +75,8 @@ test('reconnects after a drop', async ({ page }) => {
   await page.goto('/');
   await openDemoLab(page);
   await button(page, 'Drop the link').click();
-  await expect(pill(page)).toHaveText('Reconnecting (demo)');
-  await expect(pill(page)).toHaveText('Ready (demo)');
+  await expect(pill(page)).toHaveText('Reconnecting');
+  await expect(pill(page)).toHaveText('demo');
 });
 
 test('works offline after the first load', async ({ page, context }) => {
@@ -108,7 +108,7 @@ test('in MIDIWeb: offers pairing, then connects by itself when the piano appears
   await expect(button(page, 'Connect piano over Bluetooth')).toBeVisible();
   await page.screenshot({ path: info.outputPath('pair.png'), fullPage: true });
   await button(page, 'Connect piano over Bluetooth').click();
-  await expect(pill(page)).toHaveText('Looking for the piano');
+  await expect(pill(page)).toHaveText('Finding piano');
 });
 
 test('in plain Safari on iPhone: explains what to install', async ({ page }) => {

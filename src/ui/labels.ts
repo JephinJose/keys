@@ -6,12 +6,12 @@ import type { ParamName } from '../protocol/params';
 import { toneName, type Tone } from '../protocol/tones';
 
 export const STATUS: Record<SessionStatus, { text: string; tone: 'off' | 'busy' | 'ready' }> = {
-  disconnected: { text: 'Not connected', tone: 'off' },
+  disconnected: { text: 'Offline', tone: 'off' },
   connecting: { text: 'Connecting', tone: 'busy' },
-  identifying: { text: 'Looking for the piano', tone: 'busy' },
-  initializing: { text: 'Reading the piano', tone: 'busy' },
+  identifying: { text: 'Finding piano', tone: 'busy' },
+  initializing: { text: 'Reading piano', tone: 'busy' },
   ready: { text: 'Ready', tone: 'ready' },
-  degraded: { text: 'Piano not answering', tone: 'busy' },
+  degraded: { text: 'No reply', tone: 'busy' },
   reconnecting: { text: 'Reconnecting', tone: 'busy' },
 };
 

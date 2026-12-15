@@ -39,15 +39,13 @@ export class Globals {
     return this.shared;
   }
 
-  /** The preset that is up has a transpose of its own. */
+  /** Transpose is always the keyboard's: a transpose saved in an older preset is ignored. */
   get ownTranspose(): boolean {
-    const { stage } = this.app;
-    return stage.selected && stage.current?.values.transpose !== undefined;
+    return false;
   }
 
   get transpose(): number {
-    const { stage } = this.app;
-    return (stage.selected ? stage.current?.values.transpose : undefined) ?? this.shared;
+    return this.shared;
   }
 
   setTranspose(value: number): void {

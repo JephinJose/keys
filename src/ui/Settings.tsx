@@ -2,7 +2,6 @@ import { usePager } from './Paged';
 import type { KeysApp } from '../app';
 import { updates } from '../update';
 import { Backup } from './Backup';
-import { HandsFree } from './HandsFree';
 import { useChanges } from './hooks';
 
 const REPO = 'https://github.com/JephinJose/keys';
@@ -38,7 +37,7 @@ export function Settings({ app, openLab, openHelp, openConnect }: {
           Over Bluetooth too (notes may be late)
         </label>
       </section>
-      <HandsFree settings={app.settings} />
+      {/* Page turning by pedal or key is set up in HandsFree; not offered for now. See docs/page-turner.md. */}
       <section>
         <h2>Connection tests</h2>
         <button type="button" class="plain" onClick={openLab}>Open Lab</button>

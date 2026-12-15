@@ -801,3 +801,70 @@ img, svg { -webkit-user-drag: none; }
 }
 .name-row .new { white-space: nowrap; }
 .layer-name { min-width: 84px; }
+
+/* The rail clears the rounded corners of the screen. */
+@media (orientation: landscape) {
+  .nav { padding-top: max(16px, env(safe-area-inset-top)); padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+}
+
+/* What the piano does with the preset, up in the bar. */
+.topbar .sound { flex: none; margin: 0; font-size: 13px; line-height: 1; white-space: nowrap; }
+
+/* Tone: what plays, in the space of the old name field, with Save beside it. */
+.playing { flex: 1; min-width: 0; height: 48px; display: flex; flex-direction: column; justify-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font-size: 15px; font-weight: 600; line-height: 20px; }
+.playing strong { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--ink); font-size: 24px; line-height: 28px; }
+.playing small { display: inline; margin-right: 8px; font-size: inherit; }
+.playing .others { display: block; overflow: hidden; text-overflow: ellipsis; }
+.name-row .small { flex: none; margin: 0; padding: 0 14px; text-align: center; }
+.name-row .save { background: var(--right); color: #000; }
+.editor-side .layouts { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.editor-side .layouts button { min-height: 56px; gap: 3px; padding: 4px 2px; font-size: 14px; }
+.editor-side .layouts svg:not(.icon) { width: 36px; height: 17px; }
+.editor .keyboard.touchable { height: 54px; }
+.editor > .editor-side { overflow-y: auto; scrollbar-width: none; }
+
+/* Sounds: the pages turn up beside the groups, nothing to search. */
+.sound-filters { display: flex; align-items: center; gap: 6px; }
+.sound-filters .chips { flex: 1; }
+.picker .sound-filters .pager, .editor > .picker .sound-filters .pager { position: static; inset: auto; transform: none; flex: none; z-index: auto; }
+.picker .sound-list, .editor > .picker .sound-list { padding-bottom: 0; }
+
+/* Presets: a bank at a time, like Home. */
+.slot { position: relative; display: flex; min-height: 0; }
+.slot .pad { flex: 1; min-height: 0; height: 100%; margin: 0; }
+.slot .edit { position: absolute; right: 6px; bottom: 6px; width: auto; min-height: 32px; margin: 0; padding: 0 12px; border-radius: 9px; font-size: 14px; background: rgb(0 0 0 / 50%); color: var(--ink); }
+.presets .bank-slots { flex: 1; min-height: 0; }
+.banknav .bank-name { width: auto; min-width: 7em; padding: 0 14px; font: 700 18px var(--panel-text); color: var(--ink); }
+.banknav .add { color: var(--right); }
+.presets-top .topbar-gap { flex: 1; }
+
+/* Save: one screen, nothing scrolls. */
+.save-sheet .overlay-head .small { min-height: 56px; }
+.save-sheet .overlay-head .hint { flex: 1; margin: 0; }
+.save-sheet .pad[aria-pressed='true'] { box-shadow: inset 0 0 0 3px var(--right); }
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .playing { height: 38px; font-size: 12px; line-height: 16px; }
+  .playing strong { font-size: 18px; line-height: 21px; }
+  .name-row .small { min-height: 38px; font-size: 14px; }
+  .editor-side .layouts button { min-height: 40px; gap: 1px; padding: 2px; font-size: 12px; }
+  .editor-side .layouts svg:not(.icon) { display: block; width: 28px; height: 13px; }
+  .editor .keyboard, .editor .keyboard.touchable { height: 40px; margin: 0; }
+  .editor > .picker .sound-filters { flex-direction: row; }
+  .layer-strip { padding: 2px 4px; }
+  .slot .edit { min-height: 28px; padding: 0 9px; font-size: 13px; right: 4px; bottom: 4px; }
+  .banknav .bank-name { font-size: 15px; }
+  .save-sheet .overlay-head .small { min-height: 44px; }
+  .save-sheet .overlay-head .hint { font-size: 14px; }
+}
+
+/* Presets without banks: the same families as Home, with Edit on each pad. */
+.presets > .bankview { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.presets .family { display: flex; flex-direction: column; min-height: 0; }
+.presets .pads { flex: 1; min-height: 0; overflow: hidden; margin: 0; grid-auto-rows: 96px; align-content: start; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.presets .slot .pad small { display: none; }
+.presets .order { overflow-y: auto; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .presets .pads { grid-auto-rows: 58px; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+}
+.slot .pad { padding-right: 52px; }

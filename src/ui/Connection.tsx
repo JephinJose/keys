@@ -16,6 +16,6 @@ export function Connection({ app, fallback }: { app: KeysApp; fallback?: () => v
   return (
     // The words are in the status beside it; this is only the button that helps.
     // While reconnecting, a tap only helps where the Bluetooth sheet can be opened.
-    (!reconnecting || pair) ? <button type="button" class="chip warn" title={error?.message} onClick={connect}>Connect piano</button> : null
+    (!reconnecting || pair) ? <button type="button" class="chip warn" aria-label="Connect piano" title={error?.message} onClick={connect}>Connect</button> : null
   );
 }

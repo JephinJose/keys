@@ -1,14 +1,14 @@
 import { expect, type Page } from '@playwright/test';
-import { button, lit, nav, newSound, noSidewaysScroll, pad, startDemo, test, toMain } from './helpers';
+import { button, lit, nav, newSound, noSidewaysScroll, pad, startDemo, test, toMain, allSounds, nameField , closeSounds } from './helpers';
 
 const picker = (page: Page) => page.getByRole('dialog', { name: 'Choose a sound' });
 
 async function newHidden(page: Page, name: string) {
   await newSound(page, 'Wurly 200', true);
-  await page.getByLabel('Name', { exact: true }).fill(name);
+  await (await nameField(page)).fill(name);
 }
-async function choose(page: Page, search: string, sound: string) {
-  await page.getByLabel('Search sounds').fill(search);
+async function choose(page: Page, _search: string, sound: string) {
+  await allSounds(page);
   await picker(page).getByRole('button', { name: new RegExp(`^${sound}`) }).first().click();
 }
 
@@ -19,16 +19,15 @@ test('build a split with layers, hear it, and find it again after a reload', asy
   await expect(page.getByRole('button', { name: 'Back to piano' })).toBeVisible();
 
   await button(page, 'Split').click();
+  await closeSounds(page); // a layout opens the sounds of the main one
   await page.getByLabel('Right side starts at').selectOption('60');
   await page.getByRole('region', { name: 'Right side' }).getByRole('button', { name: 'Add a layer' }).click();
   await expect(picker(page)).toBeVisible();
-  await page.getByLabel('Search sounds').fill('Wurly 200');
-  await button(page, 'Favourite Wurly 200').click();
   await page.screenshot({ path: info.outputPath('picker.png') });
   await noSidewaysScroll(page);
   await choose(page, 'slow strings', 'Slow Strings');
   await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Settings', exact: true }).click();
-  await expect(page.getByText(/^Split: Ac\.Bass wRel \| Wurly 200 \+ Slow Strings/)).toHaveCount(1); // a phone has no room to show it
+  await expect(page.locator('.playing')).toHaveText(/^Wurly 200\+ Slow Strings\+ Ac\.Bass wRel$/);
   await page.locator('#right-1-volume').fill('64');
   await page.locator('.layer').nth(2).getByText('More', { exact: true }).click();
   await expect(page.locator('.layer').nth(2).locator('output').first()).toHaveText('64');
@@ -38,7 +37,7 @@ test('build a split with layers, hear it, and find it again after a reload', asy
 
   await button(page, 'Back to piano').click();
   await expect(page.getByRole('button', { name: 'Back to piano' })).toBeHidden();
-  await expect(page.getByText('Hidden sound is off. The piano plays its own sound.')).toBeVisible();
+  await expect(page.getByText("Piano's own sound")).toBeVisible();
 
   await page.reload();
   await toMain(page);
@@ -46,9 +45,6 @@ test('build a split with layers, hear it, and find it again after a reload', asy
   await pad(page, 'Wurly and strings').click();
   await button(page, 'Edit').click();
   await expect(page.locator('#right-1-volume')).toHaveValue('64');
-  await button(page, /^Change sound.*Wurly 200/).first().click();
-  await button(page, 'Favourite sounds').click();
-  await expect(picker(page).locator('li')).toHaveCount(1);
 });
 
 test('a preset without sounds cannot silence the piano', async ({ page }) => {
@@ -75,7 +71,7 @@ test('on stage: switching apps gives the keys back, returning resumes', async ({
     document.dispatchEvent(new Event('visibilitychange'));
   }, state);
   await visibility('hidden');
-  await expect(page.getByText('Hidden sound is off. The piano plays its own sound.')).toBeVisible();
+  await expect(page.getByText("Piano's own sound")).toBeVisible();
   await expect(page.getByText('Keys are playing through the app.')).toBeHidden();
   await visibility('visible');
   await expect(page.getByText('✓ Playing')).toBeVisible();
