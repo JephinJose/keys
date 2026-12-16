@@ -55,3 +55,13 @@ test('leaving the playing screens gives the keys back, returning brings the soun
   await toMain(page);
   await lit(page, 'Full Stops');
 });
+
+test('a built-in sound can be layered with a hidden one', async ({ page }) => {
+  await startDemo(page);
+  await newHidden(page, 'Wurly and piano');
+  await button(page, 'Dual').click();
+  await page.locator('.layer-strip').nth(1).locator('.layer-name').click();
+  await picker(page).getByRole('button', { name: 'Strings 1 Built in' }).click();
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(page.locator('.playing')).toHaveText(/^Wurly 200\+ Rich Strings$/);
+});

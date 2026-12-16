@@ -2,7 +2,7 @@ import { usePager } from './Paged';
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
-import { brighten, layerFor, pianoIdeas, toBuiltIn } from '../presets/convert';
+import { brighten, layerFor, pianoIdeas, toBuiltIn, twinOf } from '../presets/convert';
 import {
   CURVES, LOWER_ORGAN, EFFECTS, EFFECT_NAMES, FLAT, MAX_GAIN, MAX_SHAPE, isFlat, soundName,
   type Curve, type Eq, type Speed, type ExpandedSetup, type Layer, type ZoneName,
@@ -79,10 +79,11 @@ export function ExpandedEditor({ app, preset, setup, save, live, head, foot, fre
       right: !two ? s.right.slice(0, 1) : s.right.length < 2 ? [...s.right, layerFor(STRINGS)] : s.right,
     };
   })); };
-  /** Alone on the keyboard, so it may also be one of the piano's own sounds. */
+  /** Alone on the keyboard, a built-in tone makes the preset the piano's own again; layered, its twin plays through the app. */
   const alone = layout === 'one' && setup.right.length === 1;
   const pick = (zone: ZoneName, layer: Layer, choice: SoundChoice) => {
     if ('sound' in choice) return changeLayer(zone, layer.id, withSound(layer, choice.sound));
+    if (!alone) return changeLayer(zone, layer.id, withSound(layer, twinOf(choice.tone)));
     save({ expanded: null, values: toBuiltIn(preset, setup, choice.tone) });
   };
 
@@ -162,7 +163,7 @@ export function ExpandedEditor({ app, preset, setup, save, live, head, foot, fre
       </div>
       <SideTabs side={side} choose={setSide} />
       {side === 'sounds' && picked && aim ? (
-        <SoundPicker key={`${layout}-${aim.layerId}`} app={app} selected={{ sound: picked.sound }} live={live} builtIn={alone} pick={(choice) => pick(aim.zone, picked, choice)} />
+        <SoundPicker key={`${layout}-${aim.layerId}`} app={app} selected={{ sound: picked.sound }} live={live} pick={(choice) => pick(aim.zone, picked, choice)} />
       ) : (
       <div class="editor-main paged tone-settings" ref={ref}>
       {/* One page for the sound chosen on the left: its own settings, then the tone and effect it shares. */}

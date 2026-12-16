@@ -228,7 +228,7 @@ test('after 30 s without playing the screen goes black, and a touch only wakes i
 test('recording shows in the top bar until stopped', async ({ page }) => {
   await starters(page);
   await nav(page, 'Record');
-  await page.locator('.record-bar').getByRole('button', { name: 'Record', exact: true }).click();
+  await page.locator('.deck-buttons').getByRole('button', { name: 'Record', exact: true }).click();
   await expect(page.getByRole('status', { name: 'Recording' })).toBeVisible();
   await nav(page, 'Home');
   await expect(page.getByRole('status', { name: 'Recording' })).toBeVisible();
@@ -250,7 +250,7 @@ test('a set shows a still icon and gets its own folder', async ({ page }) => {
   await nav(page, 'Record');
   await button(page, 'Record set').click();
   await expect(page.getByRole('status', { name: 'Recording a set' })).toBeVisible();
-  await expect(page.locator('.record .list li')).toHaveCount(1);
+  await expect(page.locator('.record-crumb h2')).toBeVisible(); // the new set opens at once
   await button(page, 'Stop set').click();
   await expect(page.getByRole('status', { name: 'Recording a set' })).toBeHidden();
 });

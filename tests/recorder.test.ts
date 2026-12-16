@@ -29,3 +29,18 @@ it('a set makes a take each time the piano is played after 30 s of quiet', () =>
   expect(rec.recordings[0].name).toMatch(/^Take 2 · /);
   expect(rec.set).toBeNull();
 });
+
+it('a recording starts at the first note, not at the tap', () => {
+  const rec = new Recorder(() => session as never, () => {});
+  rec.start();
+  vi.advanceTimersByTime(4000);
+  rec.take(Uint8Array.of(0xb0, 64, 127)); // pedal down before playing
+  vi.advanceTimersByTime(1000);
+  rec.take(on(60));
+  vi.advanceTimersByTime(2000);
+  rec.take(off(60));
+  rec.stop();
+  const [r] = rec.recordings;
+  expect(r.events.map(([t]) => t)).toEqual([0, 0, 2000]);
+  expect(r.ms).toBe(2000);
+});

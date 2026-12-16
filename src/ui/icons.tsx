@@ -30,3 +30,9 @@ export const EditIcon = () => <Icon><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l
 export const MetronomeIcon = () => <Icon><path d="M8.5 4h7L19 20H5L8.5 4zM6.5 15h11M12 15l5-8" /></Icon>;
 export const PlayIcon = () => <Icon><path d="M8 5v14l11-7z" /></Icon>;
 export const StopIcon = () => <Icon><path d="M7 7h10v10H7z" /></Icon>;
+/** A cloud with two turning arrows: sync. */
+export const CloudSyncIcon = () => (
+  <Icon><path d="M7 19h10.5a4.5 4.5 0 0 0 .5-8.97A6 6 0 0 0 6.34 9.1 5 5 0 0 0 7 19z" stroke-width="1.6" />
+    <path d="M9.6 13.2a2.6 2.6 0 0 1 4.5-1.4M14.4 15a2.6 2.6 0 0 1-4.5 1.4" stroke-width="1.4" />
+    <path d="M14.4 10.6v1.5h-1.5M9.6 17.6v-1.5h1.5" stroke-width="1.4" /></Icon>
+);

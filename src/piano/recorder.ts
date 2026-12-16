@@ -91,8 +91,11 @@ export class Recorder {
     clearTimeout(this.pause);
     if (this.startedAt === null) return;
     const at = this.startedAt;
-    const events = this.set ? this.events.filter(([t]) => t <= this.lastKey + 1000) : this.events;
-    const ms = this.set ? this.lastKey + 1000 : Date.now() - at;
+    const kept = this.set ? this.events.filter(([t]) => t <= this.lastKey + 1000) : this.events;
+    // The take starts at the first note: the quiet before it is left out. A pedal already down comes along, at 0.
+    const first = kept.find(([, status, , velocity]) => (status & 0xf0) === 0x90 && velocity > 0)?.[0] ?? 0;
+    const events = kept.map(([t, ...bytes]): Event => [Math.max(0, t - first), ...bytes]);
+    const ms = (this.set ? this.lastKey + 1000 : Date.now() - at) - first;
     this.startedAt = null;
     this.events = [];
     if (events.length) {
