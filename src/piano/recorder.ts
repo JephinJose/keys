@@ -6,7 +6,10 @@ import type { PianoSession } from './session';
 /** One event: ms from the start, then the MIDI bytes. */
 type Event = [number, ...number[]];
 /** `folder` is set for the takes of a set. */
-export interface Recording { id: string; name?: string; folder?: string; at: number; ms: number; events: Event[] }
+/** `cloud`: a copy is saved in Blend. `expires`: a copy downloaded from Blend, removed from this browser at that time. */
+export interface Recording { id: string; name?: string; folder?: string; at: number; ms: number; events: Event[]; cloud?: boolean; expires?: number }
+/** How long a take downloaded from the cloud stays in this browser. */
+export const DOWNLOAD_TTL_MS = 3 * 24 * 60 * 60 * 1000;
 
 const KEY = 'keys.recordings';
 /** In a set, this long without a key ends the take. */
@@ -34,6 +37,31 @@ export class Recorder {
 
   constructor(private readonly session: () => PianoSession, private readonly shown: (bytes: Bytes) => void) {
     try { this.recordings = JSON.parse(localStorage.getItem(KEY) ?? '[]') as Recording[]; } catch { /* none yet */ }
+    const now = Date.now();
+    if (this.recordings.some((r) => r.expires && r.expires <= now)) this.save(this.recordings.filter((r) => !r.expires || r.expires > now));
+  }
+
+  /** Takes recorded here that Blend does not have yet. */
+  get unsynced(): Recording[] {
+    return this.recordings.filter((r) => !r.cloud);
+  }
+
+  /** Marks takes Blend confirmed it has. */
+  markSynced(ids: Iterable<string>): void {
+    const set = new Set(ids);
+    if (this.recordings.some((r) => set.has(r.id) && !r.cloud)) this.save(this.recordings.map((r) => (set.has(r.id) ? { ...r, cloud: true } : r)));
+  }
+
+  /** Removes from this browser the takes that are safe in the cloud. */
+  removeSynced(): void {
+    if (this.playing && this.recordings.some((r) => r.id === this.playing && r.cloud)) this.stopPlaying();
+    this.save(this.recordings.filter((r) => !r.cloud));
+  }
+
+  /** Keeps a take downloaded from the cloud for DOWNLOAD_TTL_MS. */
+  addDownloaded(rec: Recording): void {
+    const copy = { ...rec, cloud: true, expires: Date.now() + DOWNLOAD_TTL_MS };
+    this.save([copy, ...this.recordings.filter((r) => r.id !== rec.id)]);
   }
 
   get busy(): boolean {
@@ -142,7 +170,7 @@ export class Recorder {
   }
 
   rename(id: string, name: string): void {
-    this.save(this.recordings.map((r) => (r.id === id ? { ...r, name: name.trim() || undefined } : r)));
+    this.save(this.recordings.map((r) => (r.id === id ? { ...r, name: name.trim() || undefined, cloud: r.expires ? r.cloud : undefined } : r)));
   }
 
   remove(id: string): void {

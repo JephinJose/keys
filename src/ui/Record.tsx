@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
+import { type CloudEntry, download, syncKey, syncUp } from '../piano/cloud';
 import type { Recording } from '../piano/recorder';
 import { useChanges } from './hooks';
 import { CloudSyncIcon, RecordIcon } from './icons';
@@ -16,7 +17,7 @@ const takes = (n: number) => `${n} take${n === 1 ? '' : 's'}`;
 export function Record({ app }: { app: KeysApp }) {
   const { recorder } = app;
   useChanges(recorder.onChange, app.rig.session.onChange);
-  const [tab, setTab] = useState<'single' | 'sets'>(recorder.set ? 'sets' : 'single');
+  const [tab, setTab] = useState<'single' | 'sets' | 'cloud'>(recorder.set ? 'sets' : 'single');
   const [folder, setFolder] = useState<string | null>(null);
   const openSets = (f: string | null = null) => { setTab('sets'); setFolder(f); };
   return (
@@ -28,13 +29,13 @@ export function Record({ app }: { app: KeysApp }) {
           <div class="chips" role="group" aria-label="Show">
             <button type="button" aria-pressed={tab === 'single'} onClick={() => setTab('single')}>Recordings</button>
             <button type="button" aria-pressed={tab === 'sets'} onClick={() => openSets()}>Sets</button>
-            {/* Cloud sync is to come: the button is here so it has its place. */}
-            <button type="button" class="sync" aria-label="Cloud sync" title="Cloud sync (coming soon)" onClick={() => {}}><CloudSyncIcon /></button>
+            <button type="button" class="sync" aria-label="Cloud sync" title="Cloud sync" aria-pressed={tab === 'cloud'} onClick={() => setTab('cloud')}><CloudSyncIcon /></button>
           </div>
           {tab === 'single' && <Takes key="single" app={app} list={recorder.recordings.filter((r) => !r.folder)} empty="Tap Record and play. Your recordings appear here." />}
           {tab === 'sets' && folder && <Takes key={folder} app={app} folder={folder} back={() => setFolder(null)}
             list={recorder.recordings.filter((r) => r.folder === folder)} empty="No takes yet. Play to start one." />}
           {tab === 'sets' && !folder && <Folders key="sets" app={app} open={setFolder} />}
+          {tab === 'cloud' && <Cloud key="cloud" app={app} />}
         </section>
       </div>
       <Keybed app={app} chord />
@@ -146,5 +147,73 @@ function Takes({ app, list, empty, folder, back }: { app: KeysApp; list: Recordi
         </ul>
       </div>
     </>
+  );
+}
+
+/** Sync to Blend on open; then free this browser, or bring a take back for 3 days. */
+function Cloud({ app }: { app: KeysApp }) {
+  const { recorder } = app;
+  const [ref, pager] = usePager();
+  const [hasKey, setHasKey] = useState(!!syncKey.get());
+  const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
+  const [index, setIndex] = useState<CloudEntry[] | null>(null);
+  const [getting, setGetting] = useState<string | null>(null);
+  const [sure, setSure] = useState(false);
+  const sync = async () => {
+    setError(''); setStatus('Syncing…');
+    try {
+      const { sent, index } = await syncUp(recorder);
+      setIndex(index);
+      setStatus(sent ? `Saved ${takes(sent)} to the cloud.` : 'Everything is in the cloud.');
+    } catch (err) {
+      setStatus(''); setError((err as Error).message); setHasKey(!!syncKey.get());
+    }
+  };
+  useEffect(() => { if (hasKey) void sync(); }, [hasKey]);
+  const get = async (id: string) => {
+    setGetting(id); setError('');
+    try { recorder.addDownloaded(await download(id)); } catch (err) { setError((err as Error).message); }
+    setGetting(null);
+  };
+  if (!hasKey) {
+    return (
+      <form class="record-list" onSubmit={(e) => { e.preventDefault(); const v = new FormData(e.currentTarget).get('key'); if (v) { syncKey.set(String(v)); setHasKey(true); } }}>
+        <p class="hint">Enter the Blend sync key to save recordings to the cloud.</p>
+        {error && <p role="alert">{error}</p>}
+        <input type="password" name="key" aria-label="Sync key" autoComplete="off" required />
+        <button type="submit" class="small">Connect</button>
+      </form>
+    );
+  }
+  const local = new Map(recorder.recordings.map((r) => [r.id, r]));
+  const freeable = recorder.recordings.filter((r) => r.cloud && !r.expires).length;
+  return (
+    <div class="paged record-list" ref={ref}>{pager}
+      <div class="record-crumb">
+        <span class="hint" role="status">{status}</span>
+        <button type="button" class="small" disabled={status === 'Syncing…'} onClick={() => void sync()}>Sync again</button>
+        {freeable > 0 && (
+          <button type="button" class="small danger" onClick={() => (sure ? (recorder.removeSynced(), setSure(false)) : setSure(true))}>
+            {sure ? `Tap again to remove ${takes(freeable)} from this browser` : 'Remove synced from browser'}
+          </button>
+        )}
+      </div>
+      {error && <p role="alert">{error}</p>}
+      {index?.length === 0 && <p class="hint">Nothing in the cloud yet.</p>}
+      <ul>
+        {index?.map((r) => {
+          const here = local.get(r.id);
+          return (
+            <li key={r.id} class="take">
+              <span class="row-words">{r.name ?? when(r.at)}<small>{r.folder ? `${r.folder} · ` : ''}{length(r.ms)}{here?.expires ? ` · here until ${when(here.expires)}` : ''}</small></span>
+              {here
+                ? <small>{here.expires ? 'Downloaded' : 'On this browser'}</small>
+                : <button type="button" class="small" disabled={getting === r.id} onClick={() => void get(r.id)}>{getting === r.id ? 'Getting…' : 'Download'}</button>}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
