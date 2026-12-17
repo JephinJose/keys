@@ -3,3 +3,6 @@ dist
 test-results
 playwright-report
 .DS_Store
+
+# Secrets for builds (e.g. VITE_BLEND_SYNC_KEY)
+*.local

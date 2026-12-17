@@ -1,6 +1,8 @@
 import type { Recorder, Recording } from './recorder';
 
-/** Blend's API. Set VITE_BLEND_URL at build time; the sync key is asked for once and kept here. */
+/** Blend's API. Set VITE_BLEND_URL at build time. The sync key comes from VITE_BLEND_SYNC_KEY (keep it in
+ * .env.production.local, never committed); without one it is asked for once per browser and kept here. */
+const BUILT_KEY = (import.meta.env.VITE_BLEND_SYNC_KEY as string | undefined) || null;
 const BASE = ((import.meta.env.VITE_BLEND_URL as string | undefined) ?? '').replace(/\/$/, '');
 const KEY = 'keys.blendSyncKey';
 /** Kept well under Blend's 8 MB body limit. */
@@ -10,7 +12,7 @@ const BATCH_MAX = 200;
 export type CloudEntry = Omit<Recording, 'events'>;
 
 export const syncKey = {
-  get: () => { try { return localStorage.getItem(KEY); } catch { return null; } },
+  get: () => { try { return localStorage.getItem(KEY) ?? BUILT_KEY; } catch { return BUILT_KEY; } },
   set: (v: string | null) => { try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch { /* blocked */ } },
 };
 
