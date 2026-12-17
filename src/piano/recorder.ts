@@ -1,3 +1,5 @@
+import type { ExpandedSetup } from '../presets/expanded';
+import type { PresetValues } from '../presets/preset';
 import type { Bytes } from '../protocol/bytes';
 import { CC, controlChange } from '../protocol/channel';
 import { Listeners } from '../util/listeners';
@@ -7,7 +9,11 @@ import type { PianoSession } from './session';
 type Event = [number, ...number[]];
 /** `folder` is set for the takes of a set. */
 /** `cloud`: a copy is saved in Blend. `expires`: a copy downloaded from Blend, removed from this browser at that time. */
-export interface Recording { id: string; name?: string; folder?: string; at: number; ms: number; events: Event[]; cloud?: boolean; expires?: number }
+export interface Recording { id: string; name?: string; folder?: string; at: number; ms: number; events: Event[]; cloud?: boolean; expires?: number; setup?: RecSetup }
+/** The piano's settings, and the app's own sounds if they were playing, when a take started. `preset`: the preset that was up. */
+export interface RecSetup { values: PresetValues; expanded: ExpandedSetup | null; preset?: string }
+/** How the app reads and sets what is sounding. `through` plays a message on the app's own sounds; false if none are on. */
+export interface SetupHooks { capture(): RecSetup | null; apply(setup: RecSetup): Promise<boolean>; restore(before: RecSetup): void; through(bytes: Bytes): boolean }
 /** How long a take downloaded from the cloud stays in this browser. */
 export const DOWNLOAD_TTL_MS = 3 * 24 * 60 * 60 * 1000;
 
@@ -31,11 +37,23 @@ export class Recorder {
   error = '';
   private events: Event[] = [];
   private lastKey = 0;
-  private pause: ReturnType<typeof setTimeout> | undefined;
+  private quiet: ReturnType<typeof setTimeout> | undefined;
   private timers: ReturnType<typeof setTimeout>[] = [];
   private channels = new Set<number>();
+  /** The take being played, and where its clock stands. */
+  private track: Recording | null = null;
+  private offset = 0;
+  private clockStart = 0;
+  paused = false;
+  /** Note-offs and pedal-ups for what the take is holding down right now. */
+  private held = new Map<string, Uint8Array>();
+  private pedalsDown = new Map<string, Uint8Array>();
+  /** What was sounding when the take in progress started. */
+  private setup: RecSetup | null = null;
+  /** What to go back to after playing a take that changed the settings. */
+  private before: RecSetup | null = null;
 
-  constructor(private readonly session: () => PianoSession, private readonly shown: (bytes: Bytes) => void) {
+  constructor(private readonly session: () => PianoSession, private readonly shown: (bytes: Bytes) => void, private readonly hooks?: SetupHooks) {
     try { this.recordings = JSON.parse(localStorage.getItem(KEY) ?? '[]') as Recording[]; } catch { /* none yet */ }
     const now = Date.now();
     if (this.recordings.some((r) => r.expires && r.expires <= now)) this.save(this.recordings.filter((r) => !r.expires || r.expires > now));
@@ -81,8 +99,8 @@ export class Recorder {
     this.events.push([t, ...bytes]);
     if (this.set && isKey(bytes)) {
       this.lastKey = t;
-      clearTimeout(this.pause);
-      this.pause = setTimeout(() => this.end(), SET_PAUSE_MS);
+      clearTimeout(this.quiet);
+      this.quiet = setTimeout(() => this.end(), SET_PAUSE_MS);
     }
   }
 
@@ -110,13 +128,14 @@ export class Recorder {
   private begin(): void {
     this.events = [];
     this.lastKey = 0;
+    this.setup = this.hooks?.capture() ?? null;
     this.startedAt = Date.now();
     this.changes.emit();
   }
 
   /** Saves the take in progress. A take of a set ends shortly after its last key, not 30 s later. */
   private end(): void {
-    clearTimeout(this.pause);
+    clearTimeout(this.quiet);
     if (this.startedAt === null) return;
     const at = this.startedAt;
     const kept = this.set ? this.events.filter(([t]) => t <= this.lastKey + 1000) : this.events;
@@ -129,34 +148,114 @@ export class Recorder {
     if (events.length) {
       const folder = this.set ?? undefined;
       const name = folder ? `Take ${this.recordings.filter((r) => r.folder === folder).length + 1} · ${clock(at)}` : undefined;
-      this.save([{ id: crypto.randomUUID(), name, folder, at, ms, events }, ...this.recordings]);
+      this.save([{ id: crypto.randomUUID(), name, folder, at, ms, events, ...(this.setup && { setup: this.setup }) }, ...this.recordings]);
     }
     this.changes.emit();
   }
 
-  play(rec: Recording): boolean {
-    const { queue, transport } = this.session();
+  /** Sets the piano up as it was when the take was recorded, plays it, then puts the settings back. */
+  async play(rec: Recording): Promise<boolean> {
+    const { transport } = this.session();
     if (transport.state !== 'connected' || this.busy) return false;
     this.stopPlaying();
     this.playing = rec.id;
-    for (const [t, ...bytes] of rec.events) {
-      this.channels.add((bytes[0] & 0x0f) + 1);
-      this.timers.push(setTimeout(() => {
-        const msg = Uint8Array.from(bytes);
-        void queue.send(msg);
-        this.shown(msg);
-      }, t));
+    this.track = rec;
+    this.offset = 0;
+    this.paused = false;
+    this.changes.emit();
+    if (rec.setup && this.hooks) {
+      this.before = this.hooks.capture();
+      if (!(await this.hooks.apply(rec.setup))) this.error = 'Could not set the sound it was recorded with. Playing with the current one.';
+      if (this.playing !== rec.id) return false; // stopped while setting up
     }
-    this.timers.push(setTimeout(() => this.stopPlaying(), rec.ms + 50));
+    this.schedule();
     this.changes.emit();
     return true;
+  }
+
+  /** Where playback is, in ms from the start of the take. */
+  get position(): number {
+    if (!this.track) return 0;
+    return this.paused ? this.offset : Math.min(this.track.ms, performance.now() - this.clockStart);
+  }
+
+  pause(): void {
+    if (!this.track || this.paused) return;
+    this.offset = this.position;
+    this.halt();
+    this.paused = true;
+    this.changes.emit();
+  }
+
+  resume(): void {
+    if (!this.track || !this.paused) return;
+    this.paused = false;
+    if (this.offset >= this.track.ms) this.offset = 0;
+    this.schedule();
+    this.changes.emit();
+  }
+
+  /** Moves the playhead. Playing goes on from there; paused stays paused. */
+  seek(ms: number): void {
+    if (!this.track) return;
+    this.offset = Math.max(0, Math.min(this.track.ms, ms));
+    if (!this.paused) { this.halt(); this.schedule(); }
+    this.changes.emit();
+  }
+
+  /** Plays the current take from `offset`. Pedals already down at that point are pressed first. */
+  private schedule(): void {
+    const rec = this.track;
+    if (!rec) return;
+    const from = this.offset;
+    this.clockStart = performance.now() - from;
+    const pedals = new Map<string, number[]>();
+    let i = 0;
+    for (; i < rec.events.length && rec.events[i][0] < from; i++) {
+      const [, ...bytes] = rec.events[i];
+      if ((bytes[0] & 0xf0) === 0xb0) pedals.set(`${bytes[0]}:${bytes[1]}`, bytes);
+    }
+    for (const bytes of pedals.values()) this.send(Uint8Array.from(bytes));
+    for (; i < rec.events.length; i++) {
+      const [t, ...bytes] = rec.events[i];
+      this.timers.push(setTimeout(() => this.send(Uint8Array.from(bytes)), t - from));
+    }
+    this.timers.push(setTimeout(() => {
+      // At the end it stays on the last frame, like a player: play again starts over.
+      this.offset = rec.ms;
+      this.halt();
+      this.paused = true;
+      this.changes.emit();
+    }, rec.ms - from + 50));
+  }
+
+  /** One message of the take, to the app's own sounds if they are on, else to the piano. Keeps count of what is held. */
+  private send(msg: Uint8Array): void {
+    const kind = msg[0] & 0xf0;
+    const ch = msg[0] & 0x0f;
+    this.channels.add(ch + 1);
+    if (kind === 0x90 && msg[2] > 0) this.held.set(`${ch}:${msg[1]}`, Uint8Array.of(0x80 | ch, msg[1], 0));
+    else if (kind === 0x80 || kind === 0x90) this.held.delete(`${ch}:${msg[1]}`);
+    else if (kind === 0xb0 && msg[2] >= 64) this.pedalsDown.set(`${ch}:${msg[1]}`, Uint8Array.of(0xb0 | ch, msg[1], 0));
+    else if (kind === 0xb0) this.pedalsDown.delete(`${ch}:${msg[1]}`);
+    if (!this.hooks?.through(msg)) void this.session().queue.send(msg);
+    this.shown(msg);
+  }
+
+  /** Stops the clock and lets go of every key and pedal the take is holding. */
+  private halt(): void {
+    this.timers.forEach(clearTimeout);
+    this.timers = [];
+    const ups = [...this.held.values(), ...this.pedalsDown.values()];
+    this.held.clear();
+    this.pedalsDown.clear();
+    if (this.session().transport.state === 'connected') for (const msg of ups) this.send(msg);
   }
 
   /** Stops playback and lets go of every note and pedal it may have left down. */
   stopPlaying(): void {
     if (!this.playing) return;
-    this.timers.forEach(clearTimeout);
-    this.timers = [];
+    this.halt();
     const { queue, transport } = this.session();
     for (const ch of this.channels) {
       for (const msg of [controlChange(ch, CC.sustain, 0), controlChange(ch, CC.allNotesOff, 0)]) {
@@ -166,6 +265,12 @@ export class Recorder {
     }
     this.channels.clear();
     this.playing = null;
+    this.track = null;
+    this.paused = false;
+    this.offset = 0;
+    const before = this.before;
+    this.before = null;
+    if (before && this.hooks) this.hooks.restore(before);
     this.changes.emit();
   }
 

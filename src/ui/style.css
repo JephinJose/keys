@@ -1095,3 +1095,35 @@ button.folder { display: flex; align-items: center; gap: 12px; margin: 0; min-he
 @media (max-width: 699px) and (orientation: portrait) { .record-split { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); } }
 .record-files .chips .sync { display: grid; place-items: center; padding: 4px 12px; color: var(--muted); }
 .record-files .chips .sync svg { width: 28px; height: 28px; }
+
+/* Playhead, after Apple's own players: a thin track that firms up under the finger, times in tabular figures. */
+.pause-bars { width: 12px; height: 15px; border-inline: 4px solid currentColor; }
+.record-list li.take[data-playing='true'] { flex-wrap: wrap; }
+.scrubber { flex-basis: 100%; padding: 6px 4px 0; }
+.scrubber input[type='range'] {
+  --track: 4px;
+  display: block; width: 100%; height: 18px; min-height: 0; margin: 0; padding: 0; background: none;
+  appearance: none; -webkit-appearance: none; cursor: pointer; touch-action: none;
+}
+.scrubber input[type='range']::-webkit-slider-runnable-track {
+  height: var(--track); border-radius: 999px; transition: height 0.18s ease;
+  background: linear-gradient(to right, var(--ink) var(--p), rgb(255 255 255 / 18%) var(--p));
+}
+.scrubber input[type='range']::-moz-range-track { height: var(--track); border-radius: 999px; background: rgb(255 255 255 / 18%); transition: height 0.18s ease; }
+.scrubber input[type='range']::-moz-range-progress { height: var(--track); border-radius: 999px; background: var(--ink); }
+.scrubber input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 8px; height: 8px; margin-top: calc((var(--track) - 8px) / 2); border-radius: 50%;
+  background: var(--ink); box-shadow: 0 1px 4px rgb(0 0 0 / 35%); transform: scale(0.01); transition: transform 0.18s ease, margin 0.18s ease;
+}
+.scrubber input[type='range']::-moz-range-thumb { width: 8px; height: 8px; border: 0; border-radius: 50%; background: var(--ink); transform: scale(0.01); transition: transform 0.18s ease; }
+.scrubber input[type='range']:is(:hover, :active, :focus-visible) { --track: 7px; }
+.scrubber input[type='range']:is(:hover, :active, :focus-visible)::-webkit-slider-thumb { transform: scale(2); }
+.scrubber input[type='range']:is(:hover, :active, :focus-visible)::-moz-range-thumb { transform: scale(2); }
+.scrubber input[type='range']:focus-visible { outline: none; }
+.scrubber input[type='range']:focus-visible::-webkit-slider-runnable-track { box-shadow: 0 0 0 3px rgb(255 159 10 / 45%); }
+.scrub-times { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+.scrub-times > span:first-child, .scrub-times > span:last-child { min-width: 44px; }
+.scrub-times > span:last-child { text-align: right; }
+.scrub-skip { display: flex; gap: 20px; }
+.scrub-skip button { display: grid; place-items: center; width: 44px; height: 36px; margin-top: -2px; min-height: 0; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--ink); }
+.scrub-skip button:active { background: rgb(255 255 255 / 10%); transform: scale(0.94); }

@@ -132,15 +132,22 @@ function Takes({ app, list, empty, folder, back }: { app: KeysApp; list: Recordi
             return (
               <li key={r.id} class="take" data-playing={playing}>
                 {playing
-                  ? <button type="button" class="round" aria-label="Stop" onClick={() => recorder.stopPlaying()}><span class="deck-square" /></button>
-                  : <button type="button" class="round" aria-label="Play" disabled={!connected || recorder.busy} onClick={() => recorder.play(r)}><span class="play-tri" /></button>}
+                  ? <button type="button" class="round" aria-label={recorder.paused ? 'Play' : 'Pause'} onClick={() => (recorder.paused ? recorder.resume() : recorder.pause())}>
+                      {recorder.paused ? <span class="play-tri" /> : <span class="pause-bars" />}
+                    </button>
+                  : <button type="button" class="round" aria-label="Play" disabled={!connected || recorder.busy} onClick={() => void recorder.play(r)}><span class="play-tri" /></button>}
                 {naming === r.id
                   ? <input type="text" aria-label="Recording name" value={r.name ?? ''} placeholder={when(r.at)} autoFocus
                       onBlur={(e) => { recorder.rename(r.id, e.currentTarget.value); setNaming(null); }}
                       onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setNaming(null); }} />
-                  : <span class="row-words">{r.name ?? when(r.at)}<small>{r.name ? `${when(r.at)} · ` : ''}{length(r.ms)}</small></span>}
-                <button type="button" class="small" onClick={() => setNaming(r.id)}>Rename</button>
-                <button type="button" class="small" aria-label="Delete recording" onClick={() => recorder.remove(r.id)}>Delete</button>
+                  : <span class="row-words">{r.name ?? when(r.at)}<small>{r.name ? `${when(r.at)} · ` : ''}{length(r.ms)}{r.setup?.preset ? ` · ${r.setup.preset}` : ''}</small></span>}
+                {playing
+                  ? <button type="button" class="small" onClick={() => recorder.stopPlaying()}>Done</button>
+                  : <>
+                      <button type="button" class="small" onClick={() => setNaming(r.id)}>Rename</button>
+                      <button type="button" class="small" aria-label="Delete recording" onClick={() => recorder.remove(r.id)}>Delete</button>
+                    </>}
+                {playing && <Scrubber app={app} total={r.ms} />}
               </li>
             );
           })}
@@ -206,7 +213,7 @@ function Cloud({ app }: { app: KeysApp }) {
           const here = local.get(r.id);
           return (
             <li key={r.id} class="take">
-              <span class="row-words">{r.name ?? when(r.at)}<small>{r.folder ? `${r.folder} · ` : ''}{length(r.ms)}{here?.expires ? ` · here until ${when(here.expires)}` : ''}</small></span>
+              <span class="row-words">{r.name ?? when(r.at)}<small>{r.folder ? `${r.folder} · ` : ''}{length(r.ms)}{r.preset ? ` · ${r.preset}` : ''}{here?.expires ? ` · here until ${when(here.expires)}` : ''}</small></span>
               {here
                 ? <small>{here.expires ? 'Downloaded' : 'On this browser'}</small>
                 : <button type="button" class="small" disabled={getting === r.id} onClick={() => void get(r.id)}>{getting === r.id ? 'Getting…' : 'Download'}</button>}
@@ -215,5 +222,45 @@ function Cloud({ app }: { app: KeysApp }) {
         })}
       </ul>
     </div>
+  );
+}
+
+/** The playhead: drag or use the arrow keys to move along the take. The sound follows when you let go. */
+function Scrubber({ app, total }: { app: KeysApp; total: number }) {
+  const { recorder } = app;
+  const [, frame] = useState(0);
+  const [drag, setDrag] = useState<number | null>(null);
+  useEffect(() => {
+    if (recorder.paused || drag !== null) return;
+    let id = requestAnimationFrame(function tick() { frame((n) => n + 1); id = requestAnimationFrame(tick); });
+    return () => cancelAnimationFrame(id);
+  }, [recorder.paused, drag]);
+  const at = drag ?? recorder.position;
+  const skip = (by: number) => recorder.seek(recorder.position + by);
+  return (
+    <div class="scrubber">
+      <input type="range" min={0} max={total} step={100} value={at} aria-label="Playhead"
+        aria-valuetext={`${length(at)} of ${length(total)}`} style={{ '--p': `${(at / Math.max(1, total)) * 100}%` }}
+        onInput={(e) => setDrag(Number(e.currentTarget.value))}
+        onChange={(e) => { recorder.seek(Number(e.currentTarget.value)); setDrag(null); }} />
+      <div class="scrub-times">
+        <span>{length(at)}</span>
+        <span class="scrub-skip">
+          <button type="button" aria-label="Back 15 seconds" onClick={() => skip(-15_000)}><SkipIcon back /></button>
+          <button type="button" aria-label="Forward 15 seconds" onClick={() => skip(15_000)}><SkipIcon /></button>
+        </span>
+        <span>−{length(Math.max(0, total - at))}</span>
+      </div>
+    </div>
+  );
+}
+
+function SkipIcon({ back = false }: { back?: boolean }) {
+  return (
+    <svg viewBox="0 0 28 28" width="30" height="30" aria-hidden="true" style={back ? undefined : { transform: 'scaleX(-1)' }}>
+      <path d="M14 5.5a8.5 8.5 0 1 1-8.1 5.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      <path d="M14 1.8v7.4L9.6 5.5z" fill="currentColor" />
+      <text x="14" y="18.3" text-anchor="middle" font-size="8.5" font-weight="600" fill="currentColor" style={back ? undefined : { transform: 'scaleX(-1)', transformOrigin: '14px 0' }}>15</text>
+    </svg>
   );
 }

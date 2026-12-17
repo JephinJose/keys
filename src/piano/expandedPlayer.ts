@@ -250,6 +250,11 @@ export class ExpandedPlayer {
     this.unsilenced.clear();
   }
 
+  /** Plays a message as if it came from the keys (a recording played back). */
+  feed(msg: Bytes): void {
+    this.route(msg);
+  }
+
   private route(msg: Bytes): void {
     const { current } = this;
     if (!current) return;

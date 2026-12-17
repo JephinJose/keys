@@ -9,7 +9,7 @@ const KEY = 'keys.blendSyncKey';
 const BATCH_BYTES = 2_000_000;
 const BATCH_MAX = 200;
 
-export type CloudEntry = Omit<Recording, 'events'>;
+export type CloudEntry = Omit<Recording, 'events' | 'setup'> & { preset?: string };
 
 export const syncKey = {
   get: () => { try { return localStorage.getItem(KEY) ?? BUILT_KEY; } catch { return BUILT_KEY; } },

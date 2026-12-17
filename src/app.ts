@@ -7,7 +7,7 @@ import { KeyTracker } from './piano/keyTracker';
 import { panicMessages } from './protocol/channel';
 import { Recorder } from './piano/recorder';
 import { PianoSession } from './piano/session';
-import type { Preset } from './presets/preset';
+import { captureValues, createPreset, type Preset } from './presets/preset';
 import { Recaller, type Recall } from './presets/recaller';
 import { LibraryStore } from './store/libraryStore';
 import { IndexedDbStorage } from './store/storage';
@@ -55,7 +55,25 @@ export class KeysApp {
   readonly onRigChange = this.changes.add;
   rig: Rig;
   readonly settings: SettingsStore;
-  readonly recorder = new Recorder(() => this.rig.session, (bytes) => this.rig.keys.track(bytes));
+  readonly recorder = new Recorder(() => this.rig.session, (bytes) => this.rig.keys.track(bytes), {
+    // What is sounding: the app's own sounds if they are on, else what the piano is set to.
+    capture: () => {
+      const preset = this.stage.current;
+      if (this.rig.player.playing && preset?.expanded) return { values: preset.values, expanded: preset.expanded, preset: preset.name };
+      return { values: captureValues(this.rig.session.state.values), expanded: null, ...(preset && { preset: preset.name }) };
+    },
+    apply: async ({ values, expanded, preset }) => {
+      const result = await this.rig.recaller.recall({ ...createPreset(preset ?? 'Recording', values, Date.now(), expanded), id: 'recording' });
+      return !!result && result.status !== 'failed';
+    },
+    // Back to the preset that is up, as itself, so the stage still knows it is on the piano.
+    restore: (before) => {
+      const preset = this.stage.current;
+      if (preset && before.preset === preset.name) void this.rig.recaller.recall(this.stage.outgoing(preset));
+      else void this.rig.recaller.recall({ ...createPreset('Before', before.values, Date.now(), before.expanded), id: 'recording' });
+    },
+    through: (bytes) => this.rig.player.playing && (this.rig.player.feed(bytes), true),
+  });
   readonly stage: Stage;
   readonly globals: Globals;
   /** Unexpected errors, newest last, for the Lab report. */

@@ -254,3 +254,28 @@ test('a set shows a still icon and gets its own folder', async ({ page }) => {
   await button(page, 'Stop set').click();
   await expect(page.getByRole('status', { name: 'Recording a set' })).toBeHidden();
 });
+
+test('a playing take has a playhead with times, and can be paused and moved along', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('keys.recordings')) return;
+    const events = Array.from({ length: 40 }, (_, i) => [i * 1500, 0x90, 60 + (i % 12), 70]);
+    localStorage.setItem('keys.recordings', JSON.stringify([{ id: 'a', name: 'Evening practice', at: Date.now(), ms: 62_000, events }]));
+  });
+  await starters(page);
+  await nav(page, 'Record');
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  const head = page.getByRole('slider', { name: 'Playhead' });
+  await expect(head).toBeVisible();
+  await button(page, 'Pause').click();
+  await head.focus();
+  await head.press('End');
+  await expect(page.locator('.scrub-times')).toContainText('1:02');
+  await head.press('Home');
+  await expect(page.locator('.scrub-times')).toContainText('−1:02');
+  await button(page, 'Forward 15 seconds').click();
+  await expect(page.locator('.scrub-times')).toContainText('0:15');
+  await page.mouse.move(0, 0);
+  await page.locator('li.take').screenshot({ path: 'test-results/scrubber.png' });
+  await button(page, 'Done').click();
+  await expect(head).toBeHidden();
+});
