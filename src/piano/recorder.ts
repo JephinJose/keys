@@ -3,6 +3,7 @@ import { newId, type PresetValues } from '../presets/preset';
 import type { Bytes } from '../protocol/bytes';
 import { CC, controlChange } from '../protocol/channel';
 import { Listeners } from '../util/listeners';
+import type { Speaker } from './phoneSpeaker';
 import type { PianoSession } from './session';
 
 /** One event: ms from the start, then the MIDI bytes. */
@@ -62,8 +63,16 @@ export class Recorder {
   private before: RecSetup | null = null;
   /** Channels that may still sound: playback let go of them while the link was down. */
   private owed = new Set<number>();
+  /** The take plays on this device, because no piano was connected when Play was tapped. */
+  here = false;
 
-  constructor(private readonly session: () => PianoSession, private readonly shown: (bytes: Bytes) => void, private readonly hooks?: SetupHooks) {
+  constructor(
+    private readonly session: () => PianoSession,
+    private readonly shown: (bytes: Bytes) => void,
+    private readonly hooks?: SetupHooks,
+    /** Plays takes on this device when no piano is connected. */
+    private readonly speaker?: Speaker,
+  ) {
     try {
       const stored: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]');
       if (Array.isArray(stored)) this.recordings = stored.filter(isRecording);
@@ -166,18 +175,27 @@ export class Recorder {
     this.changes.emit();
   }
 
-  /** Sets the piano up as it was when the take was recorded, plays it, then puts the settings back. */
+  /**
+   * Sets the piano up as it was when the take was recorded, plays it, then puts the settings back.
+   * Without a piano it plays on this device. Call from a tap: sound may only start after one.
+   */
   async play(rec: Recording): Promise<boolean> {
-    const { transport } = this.session();
-    if (transport.state !== 'connected' || this.busy) return false;
+    if (this.busy) return false;
     this.stopPlaying();
+    const here = this.session().transport.state !== 'connected';
+    if (here && !this.speaker?.start()) {
+      this.error = 'This device cannot play sound. Connect the piano to hear it.';
+      this.changes.emit();
+      return false;
+    }
+    this.here = here;
     this.playing = rec.id;
     this.track = rec;
     this.offset = 0;
     this.paused = false;
     this.clockStart = performance.now();
     this.changes.emit();
-    if (rec.setup && this.hooks) {
+    if (rec.setup && this.hooks && !here) {
       this.before = this.hooks.capture();
       if (!(await this.hooks.apply(rec.setup))) this.error = 'Could not set the sound it was recorded with. Playing with the current one.';
       if (this.playing !== rec.id) return false; // stopped while setting up
@@ -209,6 +227,7 @@ export class Recorder {
 
   resume(): void {
     if (!this.track || !this.paused) return;
+    if (this.here) this.speaker?.start(); // the browser may have stopped the sound meanwhile
     this.paused = false;
     if (this.offset >= this.track.ms) this.offset = 0;
     this.schedule();
@@ -258,7 +277,8 @@ export class Recorder {
     else if (kind === 0x80 || kind === 0x90) this.held.delete(`${ch}:${msg[1]}`);
     else if (kind === 0xb0 && msg[2] >= 64) this.pedalsDown.set(`${ch}:${msg[1]}`, Uint8Array.of(0xb0 | ch, msg[1], 0));
     else if (kind === 0xb0) this.pedalsDown.delete(`${ch}:${msg[1]}`);
-    if (!this.hooks?.through(msg)) void this.session().queue.send(msg);
+    if (this.here) this.speaker?.play(msg);
+    else if (!this.hooks?.through(msg)) void this.session().queue.send(msg);
     this.shown(msg);
   }
 
@@ -269,13 +289,13 @@ export class Recorder {
     const ups = [...this.held.values(), ...this.pedalsDown.values()];
     this.held.clear();
     this.pedalsDown.clear();
-    if (this.session().transport.state === 'connected') for (const msg of ups) this.send(msg);
+    if (this.here || this.session().transport.state === 'connected') for (const msg of ups) this.send(msg);
     else for (const ch of this.channels) this.owed.add(ch);
   }
 
-  /** The link dropped: nothing played now would arrive, so wait where it is. */
+  /** The link dropped: nothing played now would arrive, so wait where it is. Not a take playing on this device. */
   linkLost(): void {
-    this.pause();
+    if (!this.here) this.pause();
   }
 
   /** The link is back: silence what playback may have left sounding while it was down. */
@@ -293,7 +313,12 @@ export class Recorder {
     if (!this.playing) return;
     this.halt();
     const { queue, transport } = this.session();
+    if (this.here) this.speaker?.silence();
     for (const ch of this.channels) {
+      if (this.here) {
+        this.shown(controlChange(ch, CC.allNotesOff, 0));
+        continue;
+      }
       if (transport.state !== 'connected') this.owed.add(ch);
       for (const msg of [controlChange(ch, CC.sustain, 0), controlChange(ch, CC.allNotesOff, 0)]) {
         if (transport.state === 'connected') void queue.send(msg);
@@ -302,6 +327,7 @@ export class Recorder {
     }
     this.channels.clear();
     this.playing = null;
+    this.here = false;
     this.track = null;
     this.paused = false;
     this.offset = 0;

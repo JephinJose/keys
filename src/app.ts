@@ -3,6 +3,7 @@ import { TrafficLog } from './lab/trafficLog';
 import { Audition } from './piano/audition';
 import { ExpandedPlayer } from './piano/expandedPlayer';
 import { KeysGuard } from './piano/keysGuard';
+import { PhoneSpeaker } from './piano/phoneSpeaker';
 import { KeyTracker } from './piano/keyTracker';
 import { panicMessages } from './protocol/channel';
 import { Recorder } from './piano/recorder';
@@ -73,7 +74,7 @@ export class KeysApp {
       else void this.rig.recaller.recall({ ...createPreset('Before', before.values, Date.now(), before.expanded), id: 'recording' });
     },
     through: (bytes) => this.rig.player.playing && (this.rig.player.feed(bytes), true),
-  });
+  }, new PhoneSpeaker());
   readonly stage: Stage;
   readonly globals: Globals;
   /** Unexpected errors, newest last, for the Lab report. */

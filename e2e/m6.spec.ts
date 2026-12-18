@@ -280,6 +280,35 @@ test('a playing take has a playhead with times, and can be paused and moved alon
   await expect(head).toBeHidden();
 });
 
+test('without a piano, a take plays on this device', async ({ page }) => {
+  await page.addInitScript(() => {
+    const events = [[0, 0xb0, 64, 127], [0, 0x90, 60, 80], [0, 0x90, 64, 70], [600, 0x80, 60, 0], [800, 0x90, 67, 90], [1200, 0xb0, 64, 0]];
+    localStorage.setItem('keys.recordings', JSON.stringify([{ id: 'a', name: 'Sketch', at: Date.now(), ms: 2000, events }]));
+    localStorage.setItem('keys.settings', JSON.stringify({ introSeen: true }));
+    // Count the notes Web Audio is asked to play: four overtones each.
+    (window as unknown as { started: number }).started = 0;
+    const create = AudioContext.prototype.createOscillator;
+    AudioContext.prototype.createOscillator = function () {
+      (window as unknown as { started: number }).started++;
+      return create.call(this);
+    };
+  });
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await nav(page, 'Record');
+  await expect(page.locator('.deck-state')).toHaveText('Not connected');
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(page.locator('li.take')).toContainText('On this device');
+  await expect.poll(() => page.evaluate(() => (window as unknown as { started: number }).started)).toBe(12);
+  const down = page.locator('.record .keyboard [data-down]');
+  await expect(down).toHaveCount(2); // 64 and 67: 60 was let go
+  await expect(down).toHaveCount(0); // at the end, everything is let go
+  await button(page, 'Done').click();
+  await expect(page.locator('li.take')).not.toContainText('On this device');
+  expect(errors).toEqual([]);
+});
+
 test('presets sync with the cloud, and Settings lists the cloud versions', async ({ page }) => {
   let saved: { baseRev: number; library: { presets: unknown[] } } | null = null;
   await page.route('**/api/keys/library', (route) => route.request().method() === 'PUT'

@@ -117,3 +117,43 @@ it('a lost link pauses playback, and what it left sounding is silenced when the 
   vi.advanceTimersByTime(2000);
   expect(sent).toContainEqual([0x80, 60, 0]);
 });
+
+const speaker = (works = true) => ({ start: vi.fn(() => works), play: vi.fn(), silence: vi.fn() });
+
+it('without a piano, a take plays on this device, as it is', async () => {
+  const sent: number[][] = [];
+  const s = { queue: { send: async (m: Uint8Array) => void sent.push([...m]) }, transport: { state: 'disconnected' } };
+  const hooks = { capture: vi.fn(), apply: vi.fn(async () => true), restore: vi.fn(), through: vi.fn(() => false) };
+  const phone = speaker();
+  const rec = new Recorder(() => s as never, () => {}, hooks as never, phone);
+  const take = { id: 't', at: 0, ms: 3000, events: [[0, 0xb0, 64, 127], [100, 0x90, 60, 80], [2000, 0x80, 60, 0]] as never, setup: { values: {}, expanded: null } };
+  expect(await rec.play(take)).toBe(true);
+  expect([phone.start.mock.calls.length, rec.here, hooks.apply.mock.calls.length]).toEqual([1, true, 0]);
+  vi.advanceTimersByTime(500);
+  rec.linkLost(); // a piano that comes and goes has nothing to do with it
+  expect(rec.paused).toBe(false);
+  expect(phone.play.mock.calls.map(([m]) => [...m])).toEqual([[0xb0, 64, 127], [0x90, 60, 80]]);
+  rec.pause();
+  expect(phone.play.mock.calls.map(([m]) => [...m])).toContainEqual([0x80, 60, 0]); // let go on the phone too
+  rec.resume();
+  expect(phone.start).toHaveBeenCalledTimes(2);
+  rec.stopPlaying();
+  expect([phone.silence.mock.calls.length, rec.here, sent, hooks.restore.mock.calls.length]).toEqual([1, false, [], 0]);
+});
+
+it('says so when this device cannot play sound', async () => {
+  const s = { queue: { send: async () => {} }, transport: { state: 'disconnected' } };
+  const take = { id: 't', at: 0, ms: 1000, events: [[0, 0x90, 60, 80]] as never };
+  const rec = new Recorder(() => s as never, () => {}, undefined, speaker(false));
+  expect([await rec.play(take), rec.playing]).toEqual([false, null]);
+  expect(rec.error).toMatch(/cannot play sound/);
+  expect(await new Recorder(() => s as never, () => {}).play(take)).toBe(false);
+});
+
+it('with a piano, the phone stays quiet', async () => {
+  const phone = speaker();
+  const rec = new Recorder(() => session as never, () => {}, undefined, phone);
+  await rec.play({ id: 't', at: 0, ms: 1000, events: [[0, 0x90, 60, 80]] as never });
+  vi.advanceTimersByTime(100);
+  expect([rec.here, phone.start.mock.calls.length, phone.play.mock.calls.length]).toEqual([false, 0, 0]);
+});

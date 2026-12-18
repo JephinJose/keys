@@ -60,7 +60,7 @@ function Deck({ app, startedSet }: { app: KeysApp; startedSet: () => void }) {
   const hint = set
     ? startedAt !== null ? '30 s without playing ends this take.' : 'Play to start the next take.'
     : startedAt !== null ? 'Everything played on the piano is recorded.'
-    : connected ? 'Record once, or a whole set: a new take each time you play.' : 'Connect the piano to record.';
+    : connected ? 'Record once, or a whole set: a new take each time you play.' : 'Connect the piano to record. Recordings play on this device until then.';
 
   return (
     <aside class="record-deck" data-live={startedAt !== null}>
@@ -110,7 +110,6 @@ function Takes({ app, list, empty, folder, back }: { app: KeysApp; list: Recordi
   const [ref, pager] = usePager();
   const [naming, setNaming] = useState<string | null>(null);
   const [sure, setSure] = useState(false);
-  const connected = app.rig.session.snapshot.status === 'ready';
   return (
     <>
       {folder && (
@@ -135,12 +134,12 @@ function Takes({ app, list, empty, folder, back }: { app: KeysApp; list: Recordi
                   ? <button type="button" class="round" aria-label={recorder.paused ? 'Play' : 'Pause'} onClick={() => (recorder.paused ? recorder.resume() : recorder.pause())}>
                       {recorder.paused ? <span class="play-tri" /> : <span class="pause-bars" />}
                     </button>
-                  : <button type="button" class="round" aria-label="Play" disabled={!connected || recorder.busy} onClick={() => void recorder.play(r)}><span class="play-tri" /></button>}
+                  : <button type="button" class="round" aria-label="Play" disabled={recorder.busy} onClick={() => void recorder.play(r)}><span class="play-tri" /></button>}
                 {naming === r.id
                   ? <input type="text" aria-label="Recording name" value={r.name ?? ''} placeholder={when(r.at)} autoFocus
                       onBlur={(e) => { recorder.rename(r.id, e.currentTarget.value); setNaming(null); }}
                       onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setNaming(null); }} />
-                  : <span class="row-words">{r.name ?? when(r.at)}<small>{r.name ? `${when(r.at)} · ` : ''}{length(r.ms)}{r.setup?.preset ? ` · ${r.setup.preset}` : ''}</small></span>}
+                  : <span class="row-words">{r.name ?? when(r.at)}<small>{r.name ? `${when(r.at)} · ` : ''}{length(r.ms)}{r.setup?.preset ? ` · ${r.setup.preset}` : ''}{playing && recorder.here ? ' · On this device' : ''}</small></span>}
                 {playing
                   ? <button type="button" class="small" onClick={() => recorder.stopPlaying()}>Done</button>
                   : <>
