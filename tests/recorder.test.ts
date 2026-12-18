@@ -83,3 +83,37 @@ it('seeking lets go of held keys and goes on from the new place, pedal included'
   expect(rec.position).toBe(2900 + 150);
   expect(sent).toContainEqual([0x80, 64, 0]);
 });
+
+it('leaves out damaged recordings instead of failing to start', () => {
+  const good = { id: 'g', at: 1, ms: 10, events: [[0, 0x90, 60, 80]] };
+  localStorage.setItem('keys.recordings', JSON.stringify([good, null, { id: 'x' }, { ...good, id: 'y', events: [['a']] }]));
+  expect(new Recorder(() => session as never, () => {}).recordings.map((r) => r.id)).toEqual(['g']);
+  localStorage.setItem('keys.recordings', 'null');
+  expect(new Recorder(() => session as never, () => {}).recordings).toEqual([]);
+  localStorage.setItem('keys.recordings', '{broken');
+  expect(new Recorder(() => session as never, () => {}).recordings).toEqual([]);
+});
+
+it('a lost link pauses playback, and what it left sounding is silenced when the link is back', async () => {
+  const sent: number[][] = [];
+  const s = { queue: { send: async (m: Uint8Array) => void sent.push([...m]) }, transport: { state: 'connected' } };
+  const rec = new Recorder(() => s as never, () => {});
+  const take = { id: 't', at: 0, ms: 4000, events: [[0, 0x90, 60, 80], [3000, 0x80, 60, 0]] as never };
+  await rec.play(take);
+  vi.advanceTimersByTime(1000);
+  s.transport.state = 'disconnected';
+  rec.linkLost();
+  expect([rec.paused, rec.position]).toEqual([true, 1000]);
+  sent.length = 0;
+  vi.advanceTimersByTime(5000);
+  expect(sent).toEqual([]); // nothing goes out into a dead link
+  s.transport.state = 'connected';
+  rec.linkBack();
+  expect(sent).toEqual([[0xb0, 64, 0], [0xb0, 123, 0]]);
+  sent.length = 0;
+  rec.linkBack();
+  expect(sent).toEqual([]); // only once
+  rec.resume();
+  vi.advanceTimersByTime(2000);
+  expect(sent).toContainEqual([0x80, 60, 0]);
+});

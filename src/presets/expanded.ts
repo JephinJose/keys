@@ -167,7 +167,6 @@ export function sanitizeExpanded(raw: unknown, newId: () => string): ExpandedSet
   };
 }
 
-export const DEFAULT_SOUND = '5/25/64'; // Wurly 200
 export const DEFAULT_ORGAN = '17/0/69'; // Full Stops
 
 /** Quieter and rounder, for the left hand of an organ split. */

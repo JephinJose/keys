@@ -89,13 +89,6 @@ export class WebBluetoothMidiTransport extends BaseTransport {
     this.release();
   }
 
-  /** Show the chooser again on the next interactive connect. */
-  async forgetDevice(): Promise<void> {
-    await this.disconnect();
-    this.device = null;
-    this.store.set(DEVICE_KEY, '');
-  }
-
   async send(bytes: Bytes): Promise<void> {
     const { characteristic } = this;
     if (!characteristic) throw new TransportError('link-failed', 'Not connected.');

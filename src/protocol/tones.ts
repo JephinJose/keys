@@ -3,8 +3,6 @@ export interface Tone {
   index: number;
 }
 
-export const TONE_CATEGORIES = ['Piano', 'E-Piano', 'Other'] as const;
-
 /** Panel tones; position in the list is the index the piano uses. */
 export const TONE_NAMES: readonly (readonly string[])[] = [
   ['Grand Piano 1', 'Grand Piano 2', 'Grand Piano 3', 'Ragtime Piano', 'Harpsichord 1', 'Harpsichord 2'],

@@ -30,7 +30,6 @@ const SIGNED: ParamName[] = [
 const NOTES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 
 export const signed = (n: number): string => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
-export const NOTE_NAMES: readonly string[] = NOTES;
 export const noteName = (note: number): string => `${NOTES[note % 12]}${Math.floor(note / 12) - 1}`;
 
 export function formatValue(name: ParamName, value: number | Tone | undefined): string {

@@ -1,5 +1,5 @@
 import type { ExpandedSetup } from '../presets/expanded';
-import type { PresetValues } from '../presets/preset';
+import { newId, type PresetValues } from '../presets/preset';
 import type { Bytes } from '../protocol/bytes';
 import { CC, controlChange } from '../protocol/channel';
 import { Listeners } from '../util/listeners';
@@ -20,6 +20,14 @@ export const DOWNLOAD_TTL_MS = 3 * 24 * 60 * 60 * 1000;
 const KEY = 'keys.recordings';
 /** In a set, this long without a key ends the take. */
 export const SET_PAUSE_MS = 30_000;
+
+/** A take as it must look to be played: anything else in storage or from the cloud is left out. */
+export const isRecording = (r: unknown): r is Recording => {
+  if (typeof r !== 'object' || r === null) return false;
+  const { id, at, ms, events } = r as Partial<Recording>;
+  return typeof id === 'string' && Number.isFinite(at) && Number.isFinite(ms) && Array.isArray(events) &&
+    events.every((e) => Array.isArray(e) && e.length >= 2 && e.every(Number.isFinite));
+};
 
 const isKey = (b: Bytes) => (b[0] & 0xf0) === 0x80 || (b[0] & 0xf0) === 0x90;
 const clock = (at: number) => new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
@@ -52,9 +60,14 @@ export class Recorder {
   private setup: RecSetup | null = null;
   /** What to go back to after playing a take that changed the settings. */
   private before: RecSetup | null = null;
+  /** Channels that may still sound: playback let go of them while the link was down. */
+  private owed = new Set<number>();
 
   constructor(private readonly session: () => PianoSession, private readonly shown: (bytes: Bytes) => void, private readonly hooks?: SetupHooks) {
-    try { this.recordings = JSON.parse(localStorage.getItem(KEY) ?? '[]') as Recording[]; } catch { /* none yet */ }
+    try {
+      const stored: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]');
+      if (Array.isArray(stored)) this.recordings = stored.filter(isRecording);
+    } catch { /* none yet, or unreadable */ }
     const now = Date.now();
     if (this.recordings.some((r) => r.expires && r.expires <= now)) this.save(this.recordings.filter((r) => !r.expires || r.expires > now));
   }
@@ -148,7 +161,7 @@ export class Recorder {
     if (events.length) {
       const folder = this.set ?? undefined;
       const name = folder ? `Take ${this.recordings.filter((r) => r.folder === folder).length + 1} · ${clock(at)}` : undefined;
-      this.save([{ id: crypto.randomUUID(), name, folder, at, ms, events, ...(this.setup && { setup: this.setup }) }, ...this.recordings]);
+      this.save([{ id: newId(), name, folder, at, ms, events, ...(this.setup && { setup: this.setup }) }, ...this.recordings]);
     }
     this.changes.emit();
   }
@@ -162,11 +175,18 @@ export class Recorder {
     this.track = rec;
     this.offset = 0;
     this.paused = false;
+    this.clockStart = performance.now();
     this.changes.emit();
     if (rec.setup && this.hooks) {
       this.before = this.hooks.capture();
       if (!(await this.hooks.apply(rec.setup))) this.error = 'Could not set the sound it was recorded with. Playing with the current one.';
       if (this.playing !== rec.id) return false; // stopped while setting up
+      if (this.paused) {
+        // The link went down while setting up: wait at the start for Play.
+        this.offset = 0;
+        this.changes.emit();
+        return true;
+      }
     }
     this.schedule();
     this.changes.emit();
@@ -250,6 +270,22 @@ export class Recorder {
     this.held.clear();
     this.pedalsDown.clear();
     if (this.session().transport.state === 'connected') for (const msg of ups) this.send(msg);
+    else for (const ch of this.channels) this.owed.add(ch);
+  }
+
+  /** The link dropped: nothing played now would arrive, so wait where it is. */
+  linkLost(): void {
+    this.pause();
+  }
+
+  /** The link is back: silence what playback may have left sounding while it was down. */
+  linkBack(): void {
+    if (this.owed.size === 0) return;
+    const { queue } = this.session();
+    for (const ch of this.owed) {
+      for (const msg of [controlChange(ch, CC.sustain, 0), controlChange(ch, CC.allNotesOff, 0)]) void queue.send(msg);
+    }
+    this.owed.clear();
   }
 
   /** Stops playback and lets go of every note and pedal it may have left down. */
@@ -258,6 +294,7 @@ export class Recorder {
     this.halt();
     const { queue, transport } = this.session();
     for (const ch of this.channels) {
+      if (transport.state !== 'connected') this.owed.add(ch);
       for (const msg of [controlChange(ch, CC.sustain, 0), controlChange(ch, CC.allNotesOff, 0)]) {
         if (transport.state === 'connected') void queue.send(msg);
         this.shown(msg);

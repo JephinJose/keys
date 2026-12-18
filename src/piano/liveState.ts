@@ -19,11 +19,6 @@ export class LiveState {
     return this.current;
   }
 
-  /** Last reported byte at an address, including addresses we cannot decode. */
-  rawByte(address: number): number | undefined {
-    return this.raw.get(address);
-  }
-
   /** Every byte heard so far, in address order. */
   rawEntries(): [address: number, byte: number][] {
     return [...this.raw].sort((a, b) => a[0] - b[0]);

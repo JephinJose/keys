@@ -297,11 +297,10 @@ describe('pedals and triggers', () => {
     expect(stage.index).toBe(0);
   });
 
-  it('learns keys, and remembers them', () => {
+  it('remembers chosen keys', () => {
     const kv = memory();
     const settings = new SettingsStore(kv);
-    settings.learnKey('previous', 'ArrowRight');
-    settings.learnKey('next', keyId({ key: 'Unidentified', code: 'F13' }));
+    settings.set({ pedalKeys: { next: ['ArrowDown', keyId({ key: 'Unidentified', code: 'F13' })], previous: ['ArrowRight'] } });
     const { pedalKeys } = new SettingsStore(kv).values;
     expect(actionFor(pedalKeys, 'ArrowRight')).toBe('previous');
     expect(actionFor(pedalKeys, 'F13')).toBe('next');
@@ -344,6 +343,28 @@ describe('panic', () => {
     expect(toHex(piano.received[0])).toBe('B0 7A 7F');
     await run(app.disconnect());
     expect(app.panic()).toBe(false);
+  });
+  it('also stops a take that is playing back', async () => {
+    const { app, piano } = await gig();
+    const take = { id: 't', at: 0, ms: 5000, events: [[0, 0x90, 60, 80], [2000, 0x90, 64, 80], [4000, 0x80, 64, 0]] as never };
+    expect(await app.recorder.play(take)).toBe(true);
+    await tick(500);
+    expect(app.panic()).toBe(true);
+    piano.received.length = 0;
+    await tick(5000);
+    expect([app.recorder.playing, piano.received.filter((m) => m[0] === 0x90)]).toEqual([null, []]);
+  });
+
+  it('a take that is playing waits when the link drops', async () => {
+    const { app, link } = await gig();
+    const take = { id: 't', at: 0, ms: 5000, events: [[0, 0x90, 60, 80], [4000, 0x80, 60, 0]] as never };
+    await app.recorder.play(take);
+    await tick(1000);
+    link.drop();
+    await tick(0);
+    expect([app.recorder.playing, app.recorder.paused]).toEqual(['t', true]);
+    await tick(3000);
+    expect(app.rig.session.snapshot.status).toBe('ready');
   });
   const run = async (p: Promise<unknown>) => { await tick(1000); await p; };
 });
@@ -412,6 +433,27 @@ describe('keeping the screen on', () => {
     expect(locks).toHaveLength(2);
     awake.stop();
     expect(locks[1].released).toBe(true);
+  });
+  it('asks for one lock at a time, so stop() releases every lock it took', async () => {
+    const locks: { released: boolean; release: () => Promise<void> }[] = [];
+    const open: (() => void)[] = [];
+    const answer = () => open.splice(0).forEach((f) => f());
+    const request = () => new Promise((resolve) => {
+      open.push(() => {
+        const lock = { released: false, release: async () => { lock.released = true; } };
+        locks.push(lock);
+        resolve(lock);
+      });
+    });
+    const d = doc();
+    const awake = new ScreenAwake({ wakeLock: { request } } as unknown as Navigator, d);
+    awake.start();
+    d.dispatchEvent(new Event('visibilitychange')); // while the first request is open
+    answer();
+    await tick(0);
+    expect(locks).toHaveLength(1);
+    awake.stop();
+    expect(locks.every((l) => l.released)).toBe(true);
   });
   it('uses Bluefy\'s switch, and admits when nothing works', async () => {
     const dim = vi.fn();

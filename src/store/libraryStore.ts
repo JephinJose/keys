@@ -15,6 +15,8 @@ const UNSAVED_KEY = 'keys.unsaved';
 /** Ordinary edits add to the history at most this often, so ten versions span a useful time. */
 const SNAPSHOT_EVERY_MS = 10 * 60_000;
 const REMIND_AFTER_MS = 7 * 24 * 3600_000;
+/** A failed save is tried once more after this, on a fresh database connection. */
+const SAVE_RETRY_MS = 1000;
 
 /**
  * The preset library. Every change is saved at once. Deleting, importing and
@@ -115,11 +117,6 @@ export class LibraryStore {
     return this.presets.find((p) => p.id !== except && key([p.values, p.expanded]) === want);
   }
 
-  /** Never twice the same: an existing one that sounds the same comes back instead. */
-  addUnique(name: string, values: PresetValues, expanded: ExpandedSetup | null = null): Preset {
-    return this.findSame(values, expanded) ?? this.add(name, values, expanded);
-  }
-
   update(id: string, patch: Partial<Omit<Preset, 'id' | 'createdAt'>>): void {
     this.commit({ presets: this.presets.map((p) => (p.id === id ? { ...p, ...patch, updatedAt: Date.now() } : p)) });
   }
@@ -133,16 +130,6 @@ export class LibraryStore {
     this.persist();
   }
 
-  duplicate(id: string): Preset | null {
-    const index = this.presets.findIndex((p) => p.id === id);
-    if (index < 0) return null;
-    const now = Date.now();
-    const original = this.presets[index];
-    const copy = { ...original, id: newId(), name: `${original.name} copy`, createdAt: now, updatedAt: now, lastUsedAt: null };
-    this.commit({ presets: insert(this.presets, index + 1, copy) });
-    return copy;
-  }
-
   /** Returns a function that puts the preset back where it was. */
   remove(id: string): () => void {
     const index = this.presets.findIndex((p) => p.id === id);
@@ -153,11 +140,6 @@ export class LibraryStore {
       if (this.find(id)) return;
       this.commit({ presets: insert(this.presets, index, preset) });
     };
-  }
-
-  /** A preset that was never kept, gone without a trace: no older version, no undo. */
-  discard(id: string): void {
-    if (this.find(id)) this.commit({ presets: this.presets.filter((p) => p.id !== id) });
   }
 
   /** Move a preset among its own family: `to` is its new place there. */
@@ -324,18 +306,10 @@ export class LibraryStore {
     };
   }
 
-  setCurrentSetlist(id: string | null): void {
-    this.commit({ currentSetlistId: id });
-  }
-
   // --- favourites -----------------------------------------------------------
 
   get favorites(): Preset[] {
     return this.library.favorites.flatMap((id) => this.find(id) ?? []);
-  }
-
-  isFavorite(id: string): boolean {
-    return this.library.favorites.includes(id);
   }
 
   /** Returns false when all places are taken. */
@@ -406,6 +380,7 @@ export class LibraryStore {
   }
 
   private async saveLoop(): Promise<void> {
+    let retried = false;
     while (this.dirty) {
       this.dirty = false;
       const expected = this.revision;
@@ -426,6 +401,12 @@ export class LibraryStore {
           }
           this.dirty = true;
           this.changes.emit();
+          continue;
+        }
+        if (!retried) {
+          retried = true;
+          this.dirty = true;
+          await delay(SAVE_RETRY_MS);
           continue;
         }
         console.warn('Saving the library failed', error);

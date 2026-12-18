@@ -80,8 +80,6 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
   /** Tone: the last preset played, sounding and ready to change. Only with no presets at all is a new one made. */
   const tone = () => edit(stage.selected && stage.current ? stage.current.id : GRAND_ID, true, 'new');
 
-
-
   /** The tab that is lit, also on the screens behind it. */
   const places: { [N in Screen['name']]?: Place } = { main: 'main', presets: 'presets', record: 'record' };
   const parent = screen.name === 'help' ? screen.from : screen.name === 'editor' ? (screen.from === 'new' ? 'main' : screen.from) : screen.name === 'lab' ? 'settings' : 'main';

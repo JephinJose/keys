@@ -10,19 +10,18 @@ export type MidiTrigger = { type: 'off' } | { type: 'soft-pedal' } | { type: 'no
 export interface Settings {
   pedalKeys: Record<StepAction, string[]>;
   trigger: MidiTrigger;
-  autoLockTipSeen: boolean;
   introSeen: boolean;
   /** Offer the hidden sounds without a cable too. */
   hiddenAnyway: boolean;
 }
 
-export const DEFAULT_PEDAL_KEYS: Settings['pedalKeys'] = {
+const DEFAULT_PEDAL_KEYS: Settings['pedalKeys'] = {
   next: ['ArrowRight', 'ArrowDown', 'PageDown', 'Space'],
   previous: ['ArrowLeft', 'ArrowUp', 'PageUp'],
 };
 
 const defaults = (): Settings => ({
-  pedalKeys: structuredClone(DEFAULT_PEDAL_KEYS), trigger: { type: 'off' }, autoLockTipSeen: false, introSeen: false, hiddenAnyway: false,
+  pedalKeys: structuredClone(DEFAULT_PEDAL_KEYS), trigger: { type: 'off' }, introSeen: false, hiddenAnyway: false,
 });
 
 /** Preferences of this device. Not part of the backup: another device has other pedals. */
@@ -40,18 +39,6 @@ export class SettingsStore {
     this.store.set(KEY, JSON.stringify(this.values));
     this.changes.emit();
   }
-
-  /** Adds a learned key, taking it away from the other action if needed. */
-  learnKey(action: StepAction, key: string): void {
-    const other = action === 'next' ? 'previous' : 'next';
-    const keys = this.values.pedalKeys;
-    this.set({
-      pedalKeys: {
-        [action]: [...keys[action].filter((k) => k !== key), key],
-        [other]: keys[other].filter((k) => k !== key),
-      } as Settings['pedalKeys'],
-    });
-  }
 }
 
 function parse(json: string | null): Settings {
@@ -68,7 +55,6 @@ function parse(json: string | null): Settings {
         previous: strings(raw.pedalKeys?.previous, base.pedalKeys.previous),
       },
       trigger: validNote ? { type: 'note', note: trigger.note } : trigger?.type === 'soft-pedal' ? { type: 'soft-pedal' } : base.trigger,
-      autoLockTipSeen: raw.autoLockTipSeen === true,
       introSeen: raw.introSeen === true,
       hiddenAnyway: raw.hiddenAnyway === true,
     };

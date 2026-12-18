@@ -80,7 +80,7 @@ describe('transpose belongs to the keyboard', () => {
     await tick(1000);
     expect(await pitch(60)).toBe(61);
     await play(1);
-    expect([await pitch(60), globals.transpose, globals.ownTranspose]).toEqual([61, 1, false]);
+    expect([await pitch(60), globals.transpose]).toEqual([61, 1]);
     await play(0);
     expect([await pitch(60), globals.transpose]).toEqual([61, 1]);
   });

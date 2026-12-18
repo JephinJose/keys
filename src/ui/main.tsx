@@ -5,6 +5,7 @@ import { ScreenAwake } from '../stage/wakeLock';
 import type { TransportKind } from '../transport/types';
 import { updates } from '../update';
 import { App } from './App';
+import { ErrorBoundary } from './ErrorBoundary';
 import './style.css';
 
 const host = detectHost();
@@ -31,7 +32,29 @@ document.addEventListener('touchstart', () => {}, { passive: true });
 // Landscape only. Browsers that can lock do; the rest get a turn-the-device card (style.css).
 void (screen.orientation as unknown as { lock?: (o: string) => Promise<void> })?.lock?.('landscape')?.catch(() => {});
 
-render(<App app={app} awake={new ScreenAwake()} />, document.getElementById('app')!);
+const awake = new ScreenAwake();
+/** Outside every screen's own boundary: never a blank page, and never a piano left silent. */
+const crashed = (error: unknown) => {
+  app.logError(error);
+  try {
+    app.rig.recaller.letGo();
+  } catch (letGoError) {
+    app.logError(letGoError);
+  }
+};
+render(
+  <ErrorBoundary onError={crashed} fallback={(retry) => (
+    <main>
+      <h1>Keys stopped working</h1>
+      <p>Your presets are safe, and the piano has its own sound.</p>
+      <button type="button" onClick={retry}>Try again</button>
+      <button type="button" class="plain" onClick={() => location.reload()}>Reload</button>
+    </main>
+  )}>
+    <App app={app} awake={awake} />
+  </ErrorBoundary>,
+  document.getElementById('app')!,
+);
 void app.library.load();
 // Ask the browser not to clear presets when space runs low. It may say no; backups cover that.
 void navigator.storage?.persist?.().catch(() => {});

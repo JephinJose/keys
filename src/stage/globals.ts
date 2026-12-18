@@ -40,25 +40,14 @@ export class Globals {
   }
 
   /** Transpose is always the keyboard's: a transpose saved in an older preset is ignored. */
-  get ownTranspose(): boolean {
-    return false;
-  }
-
   get transpose(): number {
     return this.shared;
   }
 
   setTranspose(value: number): void {
-    const next = Math.max(LOW, Math.min(HIGH, value));
-    if (this.ownTranspose) return this.app.stage.tweak({ values: { transpose: next } });
-    this.setShared(next);
-  }
-
-  /** Also while a preset with its own transpose is up: the editor offers both. */
-  setShared(value: number): void {
     this.shared = Math.max(LOW, Math.min(HIGH, value));
     this.changes.emit();
-    if (this.ownTranspose || this.app.stage.refresh()) return;
+    if (this.app.stage.refresh()) return;
     if (!this.app.rig.player.playing) this.write('transposeWrite', this.shared);
   }
 
@@ -148,7 +137,7 @@ export class Globals {
       if (!this.known) this.hear(transpose);
       else if (this.app.stage.throughApp) return; // the stage sends it again
       else if (!this.app.stage.selected) this.hear(transpose);
-      else if (!this.ownTranspose && transpose !== this.shared) this.write('transposeWrite', this.shared);
+      else if (transpose !== this.shared) this.write('transposeWrite', this.shared);
     });
     session.onMessage((bytes) => {
       if (this.app.rig !== rig || bytes[0] !== 0xf0) return;
@@ -158,7 +147,7 @@ export class Globals {
       const news = value !== this.reported;
       this.reported = value;
       // Hidden sounds need the piano itself at 0, and a recall is about to set it.
-      if (player.playing || recaller.last?.status === 'sending' || this.ownTranspose || this.wanted.has('transposeWrite')) return;
+      if (player.playing || recaller.last?.status === 'sending' || this.wanted.has('transposeWrite')) return;
       if (news) this.hear(value);
     });
     player.onChange(() => {

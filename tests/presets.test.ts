@@ -203,13 +203,23 @@ describe('library store', () => {
     const { store, storage } = await openStore();
     storage.fail = true;
     const p = store.add('a', {});
-    await store.settled();
+    await run(store.settled(), 2000);
     expect(store.problem).toMatch(/could not be saved/);
     storage.fail = false;
     store.update(p.id, { name: 'b' });
     await store.settled();
     expect(store.problem).toBeNull();
     expect((await reopen(storage)).presets[0].name).toBe('b');
+  });
+
+  it('tries a failed save once more before saying so', async () => {
+    const { store, storage } = await openStore();
+    storage.fail = true;
+    store.add('a', {});
+    setTimeout(() => { storage.fail = false; }, 500);
+    await run(store.settled(), 2000);
+    expect(store.problem).toBeNull();
+    expect((await reopen(storage)).presets.map((p) => p.name)).toEqual(['a']);
   });
 
   it('recovers an edit that was still being saved when the page closed', async () => {

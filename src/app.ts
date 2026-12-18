@@ -153,6 +153,8 @@ export class KeysApp {
   /** Silence everything and hand the keys back. False if no piano can hear it. */
   panic(): boolean {
     const { recaller, session } = this.rig;
+    // A take playing back would go on sending notes. First, so its settings go back before the keys do.
+    this.recorder.stopPlaying();
     this.stage.letGo();
     recaller.letGo();
     if (session.transport.state !== 'connected') return false;
@@ -201,6 +203,9 @@ export class KeysApp {
     session.onChange((s) => {
       // The demo is never resumed: on stage it would look like a real piano.
       if (s.status === 'ready' && kind !== 'demo') this.store.set(LINK_KEY, kind);
+      if (this.rig !== rig) return;
+      if (s.status === 'ready') this.recorder.linkBack();
+      else if (s.status === 'reconnecting' || s.status === 'disconnected') this.recorder.linkLost();
     });
     if (transport instanceof WebMidiTransport) {
       // The piano showed up after pairing or plugging in: connect without another tap.

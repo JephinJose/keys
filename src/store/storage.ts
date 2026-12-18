@@ -1,3 +1,4 @@
+import { withTimeout } from '../util/time';
 import type { Library } from './library';
 
 export interface Version {
@@ -31,6 +32,8 @@ export class ConflictError extends Error {
 
 const DB = 'keys';
 const STORE = 'library';
+/** iOS can leave a database request hanging forever. Past this, give up and open it afresh next time. */
+const TIMEOUT_MS = 10_000;
 
 const result = <T>(request: IDBRequest<T>): Promise<T> =>
   new Promise((resolve, reject) => {
@@ -41,13 +44,29 @@ const result = <T>(request: IDBRequest<T>): Promise<T> =>
 export class IndexedDbStorage implements LibraryStorage {
   private db: Promise<IDBDatabase> | null = null;
 
-  async load(): Promise<{ current: StoredCurrent | null; versions: unknown }> {
-    const store = (await this.open()).transaction(STORE).objectStore(STORE);
-    const [current, versions] = await Promise.all([result(store.get('current')), result(store.get('versions'))]);
-    return { current: (current as StoredCurrent | undefined) ?? null, versions };
+  load(): Promise<{ current: StoredCurrent | null; versions: unknown }> {
+    return this.guard(async () => {
+      const store = (await this.open()).transaction(STORE).objectStore(STORE);
+      const [current, versions] = await Promise.all([result(store.get('current')), result(store.get('versions'))]);
+      return { current: (current as StoredCurrent | undefined) ?? null, versions };
+    });
   }
 
-  async save(current: StoredCurrent, versions: Version[], expected: number): Promise<void> {
+  save(current: StoredCurrent, versions: Version[], expected: number): Promise<void> {
+    return this.guard(() => this.write(current, versions, expected));
+  }
+
+  /** A failure other than a conflict may mean the connection is broken: the next call opens a new one. */
+  private async guard<T>(job: () => Promise<T>): Promise<T> {
+    try {
+      return await withTimeout(job(), TIMEOUT_MS);
+    } catch (error) {
+      if (!(error instanceof ConflictError)) this.db = null;
+      throw error;
+    }
+  }
+
+  private async write(current: StoredCurrent, versions: Version[], expected: number): Promise<void> {
     const tx = (await this.open()).transaction(STORE, 'readwrite');
     const done = new Promise<void>((resolve, reject) => {
       tx.oncomplete = () => resolve();

@@ -374,7 +374,7 @@ export class Stage {
       const { last } = recaller;
       if (!dropped || !this.on || this.up?.id !== preset.id) return;
       if (last?.presetId === preset.id && last.status !== 'verified' && last.status !== 'sending') this.apply();
-    });
+    }).catch((error: unknown) => this.app.logError(error));
   }
 
   /** What we know about the piano compared with the current preset. Only the piano's own reports count. */
