@@ -1,12 +1,17 @@
 import { expect, test as base, type Page } from '@playwright/test';
 
+/** Blend, the cloud: never reached from a test. It answers here, empty; a test may answer otherwise. */
+const CLOUD = /\/api\/keys\//;
+
 /** Every test also fails on console errors or any request to another site. */
 export const test = base.extend<{ clean: void }>({
   clean: [async ({ page, baseURL }, use) => {
+    await page.route(CLOUD, (route) => route.fulfill({ json: /history/.test(route.request().url()) ? { states: [] }
+      : /library/.test(route.request().url()) ? { rev: 0, library: null } : { recordings: [] } }));
     const problems: string[] = [];
     page.on('console', (m) => ['error', 'warning'].includes(m.type()) && problems.push(m.text()));
     page.on('pageerror', (e) => problems.push(e.message));
-    page.on('request', (r) => /^http/.test(r.url()) && !r.url().startsWith(baseURL!) && problems.push(r.url()));
+    page.on('request', (r) => /^http/.test(r.url()) && !r.url().startsWith(baseURL!) && !CLOUD.test(r.url()) && problems.push(r.url()));
     await use();
     expect(problems).toEqual([]);
   }, { auto: true }],

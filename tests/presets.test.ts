@@ -3,7 +3,7 @@ import { KeysApp } from '../src/app';
 import {
   MODE, PRESET_FIELDS, captureValues, createPreset, sanitizeValues, valuesToSend, type PresetValues,
 } from '../src/presets/preset';
-import { emptyLibrary, parseBackup, parseLibrary, toBackup } from '../src/store/library';
+import { emptyLibrary, parseLibrary } from '../src/store/library';
 import { LibraryStore } from '../src/store/libraryStore';
 import { ConflictError, type LibraryStorage, type StoredCurrent, type Version } from '../src/store/storage';
 import type { DemoTransport } from '../src/transport/demo';
@@ -87,15 +87,14 @@ describe('preset values', () => {
   });
 });
 
-describe('backup files', () => {
+describe('stored and synced libraries', () => {
   const library = { ...emptyLibrary(), presets: [createPreset('Ünïcode 🎹', full, 5)] };
-  it('round trips everything', () => expect(parseBackup(toBackup(library))).toEqual(library));
+  it('round trips everything', () => expect(parseLibrary(JSON.parse(JSON.stringify(library)))).toEqual(library));
   it.each([
-    ['not json', '{', /not a Keys backup/],
-    ['something else', '{"a":1}', /not a Keys backup/],
+    ['something else', '{"a":1}', /not Keys presets/],
     ['newer format', '{"schema":99,"presets":[]}', /newer version/],
     ['damaged', '{"schema":1,"presets":[null]}', /damaged/],
-  ])('rejects %s', (_n, json, message) => expect(() => parseBackup(json)).toThrow(message));
+  ])('rejects %s', (_n, json, message) => expect(() => parseLibrary(JSON.parse(json))).toThrow(message));
   it('repairs missing and duplicate fields', () => {
     const { presets } = parseLibrary({ schema: 1, presets: [{ id: 'a', values: { ambience: 1 } }, { id: 'a', color: 'plaid' }] });
     expect(presets[0]).toMatchObject({ id: 'a', name: 'Untitled', values: { ambience: 1 } });
@@ -150,42 +149,6 @@ describe('library store', () => {
     undo();
     undo();
     expect(store.presets.map((p) => p.name)).toEqual(['a', 'b', 'c']);
-  });
-
-  it('import adds new presets and keeps the most recent edit', async () => {
-    const { store: phone } = await openStore();
-    const shared = phone.add('shared', {});
-    const { store: tablet } = await openStore();
-    tablet.importJson(phone.exportJson(), 'add');
-    await tick(1000);
-    tablet.update(shared.id, { name: 'edited on tablet' });
-    phone.add('only on phone', {});
-    expect(phone.importJson(tablet.exportJson(), 'add')).toMatchObject({ added: 0, updated: 1, unchanged: 0 });
-    expect(phone.presets.map((p) => p.name)).toEqual(['edited on tablet', 'only on phone']);
-    expect(phone.importJson(tablet.exportJson(), 'add')).toMatchObject({ added: 0, updated: 0, unchanged: 1 });
-    phone.importJson(tablet.exportJson(), 'replace');
-    expect(phone.presets).toHaveLength(1);
-    expect(phone.versions[0].library.presets).toHaveLength(2);
-  });
-
-  it('a bad file changes nothing', async () => {
-    const { store } = await openStore();
-    store.add('a', {});
-    expect(() => store.importJson('{"schema":1,"presets":[null]}', 'replace')).toThrow();
-    expect(store.presets).toHaveLength(1);
-  });
-
-  it('reminds about a backup after a week, until exported', async () => {
-    const { store, storage } = await openStore();
-    store.add('a', {});
-    expect(store.needsBackup).toBe(false);
-    await tick(8 * 24 * 3600_000);
-    expect(store.needsBackup).toBe(true);
-    expect((await reopen(storage)).needsBackup).toBe(true);
-    store.markExported();
-    store.markUsed(store.presets[0].id);
-    await tick(8 * 24 * 3600_000);
-    expect(store.needsBackup).toBe(false);
   });
 
   it('opens the last good version when the stored library is damaged', async () => {

@@ -1127,3 +1127,12 @@ button.folder { display: flex; align-items: center; gap: 12px; margin: 0; min-he
 .scrub-skip { display: flex; gap: 20px; }
 .scrub-skip button { display: grid; place-items: center; width: 44px; height: 36px; margin-top: -2px; min-height: 0; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--ink); }
 .scrub-skip button:active { background: rgb(255 255 255 / 10%); transform: scale(0.94); }
+
+/* Preset sync: the cloud button sits at the end of the Presets bar, its status beside it. */
+.presets-top .sync { display: grid; place-items: center; min-width: 44px; padding: 4px 10px; color: var(--muted); order: 10; }
+.presets-top .sync svg { width: 26px; height: 26px; }
+.presets-top .sync[data-busy='true'] svg { animation: sync-pulse 1s ease-in-out infinite alternate; }
+.presets-top .sync-status { order: 9; margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.sync-error { flex-basis: 100%; order: 11; margin: 0; }
+@keyframes sync-pulse { from { opacity: 1; } to { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .presets-top .sync[data-busy='true'] svg { animation: none; opacity: 0.5; } }

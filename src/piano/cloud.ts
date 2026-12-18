@@ -17,7 +17,7 @@ export const syncKey = {
 };
 
 /** fetch with a timeout and retries on network errors, 429 and 5xx. 4xx answers are final. */
-async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const key = syncKey.get();
   if (!key) throw new Error('No sync key.');
   let last: unknown;
@@ -33,7 +33,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
       const body = (typeof json === 'object' && json !== null ? json : {}) as T & { error?: unknown };
       if (res.ok) return body;
       if (res.status === 401) syncKey.set(null);
-      last = new Error(typeof body.error === 'string' ? body.error : `Blend answered ${res.status}.`);
+      last = Object.assign(new Error(typeof body.error === 'string' ? body.error : `Blend answered ${res.status}.`), { status: res.status });
       if (res.status < 500 && res.status !== 429) break;
     } catch (err) {
       last = err;

@@ -5,7 +5,7 @@ import { noteOn } from '../src/protocol/channel';
 import { SettingsStore } from '../src/settings';
 import { actionFor, keyId } from '../src/stage/input';
 import { ScreenAwake } from '../src/stage/wakeLock';
-import { emptyLibrary, mergeLibraries, parseBackup, parseLibrary } from '../src/store/library';
+import { parseLibrary } from '../src/store/library';
 import { LibraryStore } from '../src/store/libraryStore';
 import { byFamily } from '../src/presets/family';
 import type { DemoTransport } from '../src/transport/demo';
@@ -395,15 +395,14 @@ describe('setlists in the library', () => {
     });
   });
 
-  it('backups carry setlists and favourites, and never dangling songs', async () => {
-    const { library, setlist } = await gig();
+  it('a library carries setlists and favourites, and never dangling songs', async () => {
+    const { library } = await gig();
     library.setFavorite(library.presets[0].id, true);
     library.setFavorite(library.presets[1].id, true);
     library.remove(library.presets[1].id);
-    const copy = parseBackup(library.exportJson());
+    const copy = parseLibrary(JSON.parse(JSON.stringify(library.library)));
     expect(copy.setlists[0].items).toHaveLength(3);
     expect(copy.favorites).toEqual([library.presets[0].id]);
-    expect(mergeLibraries(emptyLibrary(), copy).library).toMatchObject({ currentSetlistId: setlist.id, favorites: copy.favorites });
   });
 
   it('holds at most twelve favourites', async () => {

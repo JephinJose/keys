@@ -279,3 +279,26 @@ test('a playing take has a playhead with times, and can be paused and moved alon
   await button(page, 'Done').click();
   await expect(head).toBeHidden();
 });
+
+test('presets sync with the cloud, and Settings lists the cloud versions', async ({ page }) => {
+  let saved: { baseRev: number; library: { presets: unknown[] } } | null = null;
+  await page.route('**/api/keys/library', (route) => route.request().method() === 'PUT'
+    ? (saved = route.request().postDataJSON(), route.fulfill({ json: { rev: 1, changed: true, summary: '8 presets added' } }))
+    : route.fulfill({ json: { rev: 0, library: null } }));
+  await page.route('**/api/keys/library/history', (route) => route.fulfill({ json: { states: [
+    { rev: 2, at: Date.now(), summary: '1 preset changed', presets: 8 },
+    { rev: 1, at: Date.now() - 86_400_000, summary: '8 presets added', presets: 8 },
+  ] } }));
+  await starters(page);
+  await nav(page, 'Presets');
+  await page.getByRole('button', { name: 'Sync presets' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Synced. 8 presets added' })).toBeVisible();
+  expect(saved!.baseRev).toBe(0);
+  expect(saved!.library.presets).toHaveLength(7); // the Grand Piano is built in, never stored
+  await page.locator('.presets-top').screenshot({ path: 'test-results/presets-sync.png' });
+  await nav(page, 'Settings');
+  await expect(page.getByRole('heading', { name: 'Cloud versions' })).toBeVisible();
+  await expect(page.getByText('1 preset changed · 8 presets')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Restore' })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: /backup/i })).toHaveCount(0);
+});

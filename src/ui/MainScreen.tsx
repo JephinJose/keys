@@ -1,5 +1,5 @@
 import { CC } from '../protocol/channel';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import { PedalIcon } from './icons';
 import { KeyGuess, chordName } from './chord';
 import type { KeysApp } from '../app';
@@ -8,7 +8,6 @@ import { GRAND, type PresetValues } from '../presets/preset';
 
 /** Every bank has the Grand Piano already. */
 const sameSound = (a: PresetValues, b: PresetValues) => a.keyboardMode === b.keyboardMode && a.tone?.category === b.tone?.category && a.tone?.index === b.tone?.index;
-import { exportBackup } from './Backup';
 import { useChanges, useJob } from './hooks';
 import { KeyboardStrip, splitShare } from './KeyboardStrip';
 import { DEFAULT_SPLIT, STATUS, handsOf, otherSounds, soundLine, splitOf } from './labels';
@@ -163,8 +162,6 @@ export function MainScreen({ app, edit, goNew, notice, setNotice }: {
   const { stage, library, settings } = app;
   const { session, player, recaller, guard } = app.rig;
   useChanges(stage.onChange, session.onChange, session.state.onChange, recaller.onChange, player.onChange, guard.onChange, library.onChange, settings.onChange);
-  const [later, setLater] = useState(false);
-  const { run, error } = useJob();
 
   return (
     <main class="home">
@@ -179,14 +176,6 @@ export function MainScreen({ app, edit, goNew, notice, setNotice }: {
       <div class="home-pads">
         {library.problem && <p role="alert">{library.problem}</p>}
         <NoticeBar notice={notice} setNotice={setNotice} />
-        {library.needsBackup && !later && (
-          <div class="notice calm">
-            <span>You have changes from over a week ago that aren't backed up.</span>
-            <button type="button" onClick={() => run(() => exportBackup(library))}>Export backup</button>
-            <button type="button" onClick={() => setLater(true)}>Later</button>
-          </div>
-        )}
-        {error && <p role="alert">{error}</p>}
         {library.loaded && library.presets.length === 0 && (
           <div class="starter">
             <p>Start with four pianos and four organs from the FP-30 itself, or pick from every sound it has.</p>

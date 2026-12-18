@@ -1,7 +1,7 @@
 import { usePager } from './Paged';
 import type { KeysApp } from '../app';
 import { updates } from '../update';
-import { Backup } from './Backup';
+import { CloudVersions } from './CloudPresets';
 import { useChanges } from './hooks';
 
 const REPO = 'https://github.com/JephinJose/keys';
@@ -27,7 +27,7 @@ export function Settings({ app, openLab, openHelp, openConnect }: {
         <button type="button" onClick={openConnect}>Piano connection</button>
         <button type="button" onClick={openHelp}>Help</button>
       </div>
-      <Backup library={app.library} />
+      <CloudVersions app={app} />
       <section>
         <h2>Hidden sounds</h2>
         <p class="hint">Offered only on a USB cable: every note goes to this device and back.</p>

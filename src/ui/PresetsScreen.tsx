@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
 import { toneName } from '../protocol/tones';
 import { BankNav, BankSlots } from './Banks';
+import { PresetsSync } from './CloudPresets';
 import { useChanges, useJob } from './hooks';
 import type { Notice } from './MainScreen';
 import { NoticeBar } from './NoticeBar';
@@ -41,6 +42,7 @@ export function PresetsScreen({ app, edit, notice, setNotice }: {
         {bank && entries.length > 1 && (
           <button type="button" class="small" aria-label={ordering ? 'Done' : 'Change the order'} aria-pressed={ordering} onClick={() => setOrdering(!ordering)}>{ordering ? 'Done' : 'Order'}</button>
         )}
+        <PresetsSync app={app} />
       </div>
       {error && <p role="alert">{error}</p>}
       <NoticeBar notice={notice} setNotice={setNotice} />

@@ -3,7 +3,7 @@ import { KeysApp } from '../src/app';
 import { GS_SOUNDS } from '../src/data/sounds';
 import { createLayer, createOrgan, layerNote, sanitizeExpanded, searchSounds, shapeVelocity, soundKey, type ExpandedSetup } from '../src/presets/expanded';
 import { fromHex, toHex } from '../src/protocol/bytes';
-import { emptyLibrary, parseBackup, parseLibrary, toBackup } from '../src/store/library';
+import { emptyLibrary, parseLibrary } from '../src/store/library';
 import { LibraryStore } from '../src/store/libraryStore';
 import type { DemoTransport } from '../src/transport/demo';
 import { summarize } from '../src/ui/labels';
@@ -468,10 +468,10 @@ describe('storage', () => {
     });
     expect(sanitizeExpanded(undefined, () => '')).toBeNull();
   });
-  it('survives a backup, and version 2 libraries upgrade', async () => {
+  it('survives a round trip, and version 2 libraries upgrade', async () => {
     const { library, songs } = await gig();
     library.toggleFavoriteSound(PAD);
-    const copy = parseBackup(toBackup(library.library));
+    const copy = parseLibrary(JSON.parse(JSON.stringify(library.library)));
     expect(copy.presets.find((p) => p.id === songs[2].id)!.expanded).toEqual(songs[2].expanded);
     expect(copy.favoriteSounds).toEqual([PAD]);
     const { favoriteSounds: _, ...old } = { ...emptyLibrary(), schema: 2, presets: [{ id: 'a', name: 'Old', values: { ambience: 1 } }] };

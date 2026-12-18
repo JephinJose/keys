@@ -5,8 +5,8 @@ import { Listeners } from '../util/listeners';
 import { localStore, type KeyValueStore } from '../util/storage';
 import { delay } from '../util/time';
 import {
-  BANK_SIZE, MAX_BANKS, MAX_FAVORITES, emptyLibrary, mergeLibraries, parseBackup, parseLibrary, toBackup,
-  type Library, type MergeResult, type Setlist, type SetlistItem,
+  BANK_SIZE, MAX_BANKS, MAX_FAVORITES, emptyLibrary, parseLibrary,
+  type Library, type Setlist, type SetlistItem,
 } from './library';
 import { ConflictError, type LibraryStorage, type Version } from './storage';
 
@@ -14,7 +14,6 @@ const MAX_VERSIONS = 3;
 const UNSAVED_KEY = 'keys.unsaved';
 /** Ordinary edits add to the history at most this often, so ten versions span a useful time. */
 const SNAPSHOT_EVERY_MS = 10 * 60_000;
-const REMIND_AFTER_MS = 7 * 24 * 3600_000;
 /** A failed save is tried once more after this, on a fresh database connection. */
 const SAVE_RETRY_MS = 1000;
 
@@ -32,7 +31,6 @@ export class LibraryStore {
   problem: string | null = null;
   loaded = false;
 
-  private changedSince: number | null = null;
   private revision = 0;
   private dirty = false;
   private saving: Promise<void> | null = null;
@@ -41,10 +39,6 @@ export class LibraryStore {
 
   get presets(): readonly Preset[] {
     return this.library.presets;
-  }
-
-  get needsBackup(): boolean {
-    return this.changedSince !== null && this.presets.length > 0 && Date.now() - this.changedSince > REMIND_AFTER_MS;
   }
 
   /** Also the Grand Piano, which every bank has but none stores. */
@@ -58,12 +52,11 @@ export class LibraryStore {
       this.versions = parseVersions(versions);
       if (current) {
         this.revision = current.revision;
-        this.changedSince = current.changedSince;
         this.library = this.readCurrent(current.library);
       }
     } catch (error) {
       console.warn('Loading the library failed', error);
-      this.problem = 'Presets can\'t be saved in this browser. Export a backup before you close Keys.';
+      this.problem = 'Presets can\'t be saved in this browser. Sync them to the cloud before you close Keys.';
     }
     this.loaded = true;
     this.recoverUnsaved();
@@ -327,26 +320,14 @@ export class LibraryStore {
     });
   }
 
-  // --- backup and history ---------------------------------------------------
+  // --- sync and history ---------------------------------------------------
 
-  exportJson(): string {
-    // Through the parser, so the file never holds references to deleted presets.
-    return toBackup(parseLibrary(this.library));
-  }
-
-  markExported(): void {
-    this.changedSince = null;
-    this.persist();
-  }
-
-  /** Throws LibraryFormatError with a message for the user; nothing changes in that case. */
-  importJson(json: string, mode: 'add' | 'replace'): MergeResult {
-    const incoming = parseBackup(json);
-    const result = mode === 'add'
-      ? mergeLibraries(this.library, incoming)
-      : { library: incoming, added: incoming.presets.length, updated: 0, unchanged: 0 };
-    this.commit(result.library, 'Before importing a backup');
-    return result;
+  /** Takes the library as merged with the cloud. `currentSetlistId` and when each preset was last played stay this device's. */
+  applySynced(incoming: Library, reason = 'Before syncing'): void {
+    const used = new Map(this.presets.map((p) => [p.id, p.lastUsedAt]));
+    const presets = incoming.presets.map((p) => ({ ...p, lastUsedAt: used.get(p.id) ?? p.lastUsedAt }));
+    const currentSetlistId = incoming.setlists.some((l) => l.id === this.library.currentSetlistId) ? this.library.currentSetlistId : null;
+    this.commit({ ...incoming, presets, currentSetlistId }, reason);
   }
 
   restore(version: Version): void {
@@ -363,7 +344,6 @@ export class LibraryStore {
     const due = now - (this.versions[0]?.savedAt ?? 0) >= SNAPSHOT_EVERY_MS;
     if ((snapshotReason || due) && this.presets.length + this.library.setlists.length > 0) this.snapshot(snapshotReason ?? 'Before editing', now);
     this.library = { ...this.library, ...patch };
-    this.changedSince ??= now;
     this.persist();
   }
 
@@ -386,7 +366,7 @@ export class LibraryStore {
       const expected = this.revision;
       try {
         await this.storage.save(
-          { library: this.library, revision: expected + 1, changedSince: this.changedSince }, this.versions, expected,
+          { library: this.library, revision: expected + 1 }, this.versions, expected,
         );
         this.revision = expected + 1;
         this.setProblem(null);
@@ -410,7 +390,7 @@ export class LibraryStore {
           continue;
         }
         console.warn('Saving the library failed', error);
-        this.setProblem('Your last change could not be saved. Export a backup before you close Keys.');
+        this.setProblem('Your last change could not be saved. Sync your presets before you close Keys.');
         return;
       }
     }

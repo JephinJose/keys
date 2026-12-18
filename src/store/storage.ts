@@ -12,7 +12,6 @@ export interface StoredCurrent {
   /** Counts saves, to notice a second window saving over us. */
   revision: number;
   /** First change since the last export, or null when everything is backed up. */
-  changedSince: number | null;
 }
 
 export interface LibraryStorage {

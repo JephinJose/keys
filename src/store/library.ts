@@ -60,21 +60,21 @@ const time = (v: unknown): number | null => (typeof v === 'number' && Number.isF
 /** Turns stored or imported data into a valid library, or throws LibraryFormatError. */
 export function parseLibrary(input: unknown): Library {
   if (!isObject(input) || !Array.isArray(input.presets) || typeof input.schema !== 'number') {
-    throw new LibraryFormatError('This is not a Keys backup.');
+    throw new LibraryFormatError('These are not Keys presets.');
   }
   let data = input;
   if ((data.schema as number) > SCHEMA) {
-    throw new LibraryFormatError('This backup was made by a newer version of Keys. Update Keys first.');
+    throw new LibraryFormatError('These presets were made by a newer version of Keys. Update Keys first.');
   }
   while ((data.schema as number) < SCHEMA) {
     const migrate = MIGRATIONS[data.schema as number];
-    if (!migrate) throw new LibraryFormatError('This backup format is not supported.');
+    if (!migrate) throw new LibraryFormatError('This preset format is not supported.');
     data = migrate(data);
   }
   const ids = new Set<string>();
   const presets: Preset[] = [];
   for (const raw of data.presets as unknown[]) {
-    if (!isObject(raw)) throw new LibraryFormatError('This backup is damaged.');
+    if (!isObject(raw)) throw new LibraryFormatError('These presets are damaged.');
     let id = text(raw.id, 100);
     if (!id || ids.has(id)) id = newId();
     ids.add(id);
@@ -95,7 +95,7 @@ export function parseLibrary(input: unknown): Library {
   const setlists: Setlist[] = [];
   const setlistIds = new Set<string>();
   for (const raw of Array.isArray(data.setlists) ? data.setlists : []) {
-    if (!isObject(raw)) throw new LibraryFormatError('This backup is damaged.');
+    if (!isObject(raw)) throw new LibraryFormatError('These presets are damaged.');
     let id = text(raw.id, 100);
     if (!id || setlistIds.has(id)) id = newId();
     setlistIds.add(id);
@@ -133,55 +133,5 @@ function prune(library: Library): Library {
     currentSetlistId: library.setlists.some((s) => s.id === library.currentSetlistId) ? library.currentSetlistId : null,
     favorites: [...new Set(library.favorites)].filter((id) => known.has(id)).slice(0, MAX_FAVORITES),
     favoriteSounds: [...new Set(library.favoriteSounds)].filter((key) => findSound(key)),
-  };
-}
-
-export function parseBackup(json: string): Library {
-  let data: unknown;
-  try {
-    data = JSON.parse(json);
-  } catch {
-    throw new LibraryFormatError('This file is not a Keys backup.');
-  }
-  return parseLibrary(data);
-}
-
-export const toBackup = (library: Library, now = new Date()): string =>
-  JSON.stringify({ app: 'keys', exportedAt: now.toISOString(), ...library }, null, 2);
-
-export interface MergeResult {
-  library: Library;
-  added: number;
-  updated: number;
-  unchanged: number;
-}
-
-/** Where both sides have the same thing, the most recently edited one wins. */
-function mergeById<T extends { id: string; updatedAt: number }>(mine: T[], theirs: T[]) {
-  const incoming = new Map(theirs.map((x) => [x.id, x]));
-  let updated = 0;
-  const kept = mine.map((x) => {
-    const other = incoming.get(x.id);
-    incoming.delete(x.id);
-    if (!other || other.updatedAt <= x.updatedAt) return x;
-    updated++;
-    return other;
-  });
-  return { items: [...kept, ...incoming.values()], added: incoming.size, updated };
-}
-
-/** Adds imported presets and setlists to the ones already here. The counts are about presets. */
-export function mergeLibraries(mine: Library, theirs: Library): MergeResult {
-  const { items, added, updated } = mergeById(mine.presets, theirs.presets);
-  return {
-    library: prune({
-      schema: SCHEMA,
-      presets: items,
-      setlists: mergeById(mine.setlists, theirs.setlists).items,
-      currentSetlistId: mine.currentSetlistId ?? theirs.currentSetlistId,
-      favorites: [...mine.favorites, ...theirs.favorites],
-      favoriteSounds: [...mine.favoriteSounds, ...theirs.favoriteSounds],
-    }),
-    added, updated, unchanged: theirs.presets.length - added - updated,
   };
 }

@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 import { capturePreset, newPreset, button, lit, nav, newEmpty, newSound, noSidewaysScroll, openDemoLab, pad, pads, pill, test, toMain, closeSounds, allSounds, editChosen, deletePreset, setName, expectName, keep } from './helpers';
 
@@ -153,7 +152,7 @@ test('a change made on the piano can be kept', async ({ page }) => {
   await expect(page.getByText('Changed on piano')).toBeVisible();
 });
 
-test('duplicate, delete, undo and older versions', async ({ page }) => {
+test('duplicate, delete and undo', async ({ page }) => {
   // Every pad in one bank: this is about the presets, not the paging.
   await page.setViewportSize({ width: 1180, height: 820 });
   await page.goto('/');
@@ -168,41 +167,7 @@ test('duplicate, delete, undo and older versions', async ({ page }) => {
   await expect(pads(page)).toHaveCount(1);
   await button(page, 'Undo').click();
   await expect(pads(page)).toHaveCount(2);
-  await pad(page, 'Keep me copy').click();
-  await editChosen(page);
-  await deletePreset(page);
-  await nav(page, 'Settings');
-  await expect(page.getByText(/Before deleting Keep me copy/).first()).toBeVisible();
-  await button(page, 'Restore').first().click();
-  await toMain(page);
-  await expect(pads(page)).toHaveCount(2);
   await noSidewaysScroll(page);
-});
-
-test('export a backup and import it on a clean device', async ({ page, browser, baseURL }, info) => {
-  await page.goto('/');
-  await newEmpty(page, 'Travels well');
-  await toMain(page);
-  await nav(page, 'Settings');
-  const [download] = await Promise.all([page.waitForEvent('download'), button(page, 'Export backup').click()]);
-  expect(download.suggestedFilename()).toMatch(/^keys-backup-\d{4}-\d\d-\d\d\.json$/);
-  const file = info.outputPath('backup.json');
-  await download.saveAs(file);
-  expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ app: 'keys', schema: 4 });
-
-  const other = await (await browser.newContext()).newPage();
-  await other.goto(baseURL!);
-  await toMain(other);
-  await nav(other, 'Settings');
-  await other.getByLabel('Import backup').setInputFiles(file);
-  await button(other, 'Add to my presets').click();
-  await expect(other.getByText('1 preset added, 0 updated, 0 already up to date.')).toBeVisible();
-  await toMain(other);
-  await expect(pads(other)).toContainText('Travels well');
-  await nav(other, 'Settings');
-  await other.getByLabel('Import backup').setInputFiles({ name: 'photo.json', mimeType: 'application/json', buffer: Buffer.from('nope') });
-  await button(other, 'Add to my presets').click();
-  await expect(other.getByText('This file is not a Keys backup.')).toBeVisible();
 });
 
 test('presets can be used offline', async ({ page, context }) => {
