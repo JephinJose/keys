@@ -206,7 +206,8 @@ export function coach(s: Summary, o: Pick<Options, 'tempo' | 'mode'>): string[] 
   const tips: string[] = [];
   if (s.hardestBars.length) {
     const bars = s.hardestBars.length > 1 ? `bars ${s.hardestBars.slice(0, -1).join(', ')} and ${s.hardestBars.at(-1)}` : `bar ${s.hardestBars[0]}`;
-    tips.push(`Most slips were in ${bars}. Loop them at ${Math.max(25, Math.round(o.tempo * 100) - 20)}% until they feel easy.`);
+    const one = s.hardestBars.length === 1;
+    tips.push(`Most slips were in ${bars}. Loop ${one ? 'it' : 'them'} at ${Math.max(25, Math.round(o.tempo * 100) - 20)}% until ${one ? 'it feels' : 'they feel'} easy.`);
   }
   if (o.mode === 'play' && Math.abs(s.meanOffsetMs) >= 40) {
     tips.push(s.meanOffsetMs < 0

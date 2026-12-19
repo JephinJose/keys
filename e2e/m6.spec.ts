@@ -225,6 +225,19 @@ test('after 30 s without playing the screen goes black, and a touch only wakes i
   await expect(page.locator('.home')).toBeVisible();
 });
 
+test('the tap after waking still works, as on iOS where the black screen gets no click', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/');
+  await toMain(page);
+  await page.clock.fastForward(32_000);
+  await expect(page.locator('.sleep')).toBeVisible();
+  // iOS fires no click for a tap on a plain element: only the pointer events reach the page.
+  await page.locator('.sleep').dispatchEvent('pointerdown');
+  await expect(page.locator('.sleep')).toHaveCount(0);
+  await nav(page, 'Settings');
+  await expect(page.locator('main.settings')).toBeVisible();
+});
+
 test('recording shows in the top bar until stopped', async ({ page }) => {
   await starters(page);
   await nav(page, 'Record');

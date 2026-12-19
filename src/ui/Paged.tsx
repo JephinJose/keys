@@ -11,10 +11,17 @@ export function usePager<T extends HTMLElement = HTMLElement>() {
   const attach = (node: T | null) => { ref.current = node; if (node !== el) setEl(node); };
   const [page, setPage] = useState(0);
   const [pages, setPages] = useState(1);
-  const step = (el: HTMLElement) => el.clientWidth + (parseFloat(getComputedStyle(el).columnGap) || 0);
+  /** One page: the columns' box, which leaves out the padding, and the gap to the next column. */
+  const step = (el: HTMLElement) => {
+    const style = getComputedStyle(el);
+    const padding = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+    return el.clientWidth - padding + (parseFloat(style.columnGap) || 0);
+  };
   useLayoutEffect(() => {
     if (!el) return;
-    const measure = () => setPages(Math.max(1, Math.round((el.scrollWidth + step(el) - el.clientWidth) / step(el))));
+    // Safari's scrollWidth ends where the text of the last column ends, not at the column's edge,
+    // so a last page that is less than half full must still count: round up, past a pixel or two.
+    const measure = () => setPages(1 + Math.max(0, Math.ceil((el.scrollWidth - el.clientWidth - 2) / step(el))));
     measure();
     const size = new ResizeObserver(measure);
     size.observe(el);

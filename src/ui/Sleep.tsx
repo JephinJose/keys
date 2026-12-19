@@ -19,13 +19,18 @@ export function Sleep({ app, awake, paused = false }: { app: KeysApp; awake: Scr
   useEffect(() => awake.start(), [awake]);
   useEffect(() => {
     let last = Date.now();
-    let swallow = false;
+    // Only the waking touch's own click is eaten. iOS sends no click for a tap on the black
+    // screen, so a flag left standing would eat the next real tap: it lapses, and any new touch clears it.
+    let swallowUntil = 0;
     const wake = () => { last = Date.now(); if (sleeping.current) setAsleep(false); };
     const touch = (e: Event) => {
-      if (sleeping.current) { e.preventDefault(); e.stopPropagation(); swallow = true; }
+      if (sleeping.current) { e.preventDefault(); e.stopPropagation(); swallowUntil = Date.now() + 1000; }
+      else if (e.type === 'pointerdown') swallowUntil = 0;
       wake();
     };
-    const click = (e: Event) => { if (swallow) { swallow = false; e.preventDefault(); e.stopPropagation(); } };
+    const click = (e: Event) => {
+      if (Date.now() < swallowUntil) { swallowUntil = 0; e.preventDefault(); e.stopPropagation(); }
+    };
     const stop = keys.onChange(wake);
     const tick = setInterval(() => {
       if (pausedRef.current) last = Date.now();
