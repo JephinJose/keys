@@ -6,9 +6,10 @@ import { useChanges } from './hooks';
 
 const REPO = 'https://github.com/JephinJose/keys';
 
-export function Settings({ app, openLab, openHelp, openConnect }: {
+export function Settings({ app, openLab, openPractice, openHelp, openConnect }: {
   app: KeysApp;
   openLab: () => void;
+  openPractice: () => void;
   openHelp: () => void;
   openConnect: () => void;
 }) {
@@ -25,6 +26,7 @@ export function Settings({ app, openLab, openHelp, openConnect }: {
       )}
       <div class="tiles">
         <button type="button" onClick={openConnect}>Piano connection</button>
+        <button type="button" onClick={openPractice}>Piano Practice</button>
         <button type="button" onClick={openHelp}>Help</button>
       </div>
       <CloudVersions app={app} />

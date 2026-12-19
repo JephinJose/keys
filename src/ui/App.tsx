@@ -17,9 +17,10 @@ import { GRAND_ID } from '../presets/preset';
 import { Settings } from './Settings';
 import { Record } from './Record';
 import { Sleep } from './Sleep';
+import { LazyPractice } from './practice/LazyPractice';
 
 type Screen =
-  | { name: 'main' | 'connect' | 'presets' | 'record' | 'settings' | 'lab' }
+  | { name: 'main' | 'connect' | 'presets' | 'record' | 'settings' | 'lab' | 'practice' }
   | { name: 'help'; from: 'connect' | 'settings' }
   | { name: 'editor'; id: string; from: 'main' | 'presets' | 'new'; fresh?: boolean };
 
@@ -82,7 +83,7 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
 
   /** The tab that is lit, also on the screens behind it. */
   const places: { [N in Screen['name']]?: Place } = { main: 'main', presets: 'presets', record: 'record' };
-  const parent = screen.name === 'help' ? screen.from : screen.name === 'editor' ? (screen.from === 'new' ? 'main' : screen.from) : screen.name === 'lab' ? 'settings' : 'main';
+  const parent = screen.name === 'help' ? screen.from : screen.name === 'editor' ? (screen.from === 'new' ? 'main' : screen.from) : screen.name === 'lab' || screen.name === 'practice' ? 'settings' : 'main';
   const back = () => {
     if (screen.name === 'connect') app.settings.set({ introSeen: true }); // once is enough
     go({ name: parent } as Screen);
@@ -112,11 +113,12 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
           <PresetsScreen app={app} edit={edit} notice={notice} setNotice={setNotice} />
         )}
         {screen.name === 'settings' && (
-          <Settings app={app} openLab={() => go({ name: 'lab' })} openHelp={() => go({ name: 'help', from: 'settings' })}
+          <Settings app={app} openLab={() => go({ name: 'lab' })} openPractice={() => go({ name: 'practice' })} openHelp={() => go({ name: 'help', from: 'settings' })}
             openConnect={() => go({ name: 'connect' })} />
         )}
         {screen.name === 'record' && <Record app={app} />}
         {screen.name === 'lab' && <Lab app={app} />}
+        {screen.name === 'practice' && <LazyPractice app={app} />}
         {screen.name === 'help' && <Help />}
       </ErrorBoundary>
       <NavBar place={(screen.name === 'editor' ? screen.from : places[screen.name]) ?? (screen.name === 'connect' ? null : 'settings')}
