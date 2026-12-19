@@ -31,6 +31,21 @@ document.addEventListener('touchstart', () => {}, { passive: true });
 
 // Landscape only. Browsers that can lock do; the rest get a turn-the-device card (style.css).
 void (screen.orientation as unknown as { lock?: (o: string) => Promise<void> })?.lock?.('landscape')?.catch(() => {});
+// iPad Split View and Slide Over: the window is upright while the iPad lies sideways, so turning
+// it would not help. The card asks for a wider window instead.
+const rotateCard = document.querySelector('.rotate');
+const screenSideways = (): boolean => {
+  const type = screen.orientation?.type;
+  if (type) return type.startsWith('landscape');
+  const angle = (window as unknown as { orientation?: number }).orientation;
+  return typeof angle === 'number' && Math.abs(angle) === 90;
+};
+const labelRotateCard = () => {
+  if (rotateCard) rotateCard.textContent = screenSideways() ? 'Make Keys wider' : 'Turn to landscape';
+};
+labelRotateCard();
+window.addEventListener('resize', labelRotateCard);
+screen.orientation?.addEventListener?.('change', labelRotateCard);
 
 const awake = new ScreenAwake();
 /** Outside every screen's own boundary: never a blank page, and never a piano left silent. */

@@ -64,9 +64,25 @@ export function Player({ app, practice, metronome, onEnd }: {
     const play = (cues: Cue[]) => { for (const c of cues) sound(c.midi, c.on); };
     send.current = play;
     let click: AudioContext | null = null;
+    const clickContext = (): AudioContext | null => {
+      try {
+        click ??= new (window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+      } catch { /* no Web Audio here */ }
+      return click;
+    };
+    // iPad and iPhone start sound only inside a tap, and this screen opens after one: the next
+    // tap anywhere (Play, a key) wakes the metronome and the built-in piano voice.
+    const unlock = () => {
+      const c = metronome ? clickContext() : null;
+      if (c && c.state !== 'running') void c.resume().catch(() => {});
+      if (!pianoReady()) speaker.start();
+    };
+    addEventListener('pointerdown', unlock, true);
+    addEventListener('keydown', unlock, true);
     const tick = (accent: boolean) => {
       try {
-        click ??= new AudioContext();
+        click = clickContext();
+        if (!click) return;
         const o = click.createOscillator();
         const g = click.createGain();
         o.frequency.value = accent ? 1600 : 1000;
@@ -193,13 +209,14 @@ export function Player({ app, practice, metronome, onEnd }: {
       }
       ctx.fillStyle = '#ff9f0a';
       ctx.fillRect(0, kbTop - 2, w, 2);
-      ctx.fillStyle = '#fff';
+      ctx.fillStyle = '#6e6e73'; // on the white keys
       ctx.font = '600 13px sans-serif';
       for (const c of [36, 48, 60, 72, 84]) ctx.fillText(`C${c / 12 - 1}`, keyBox(c)[0] * unit + 2, h - 6);
 
       const age = now - state.flash.at;
       if (state.flash.text && age < 600) {
         ctx.globalAlpha = 1 - age / 600;
+        ctx.fillStyle = '#fff';
         ctx.font = '700 22px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(state.flash.text, w / 2, kbTop - 18);
@@ -216,6 +233,8 @@ export function Player({ app, practice, metronome, onEnd }: {
       for (const t of events) el.removeEventListener(t, pointer);
       removeEventListener('keydown', key);
       removeEventListener('keyup', key);
+      removeEventListener('pointerdown', unlock, true);
+      removeEventListener('keydown', unlock, true);
       if (practice) play(practice.pause());
       for (const n of state.held.keys()) sound(n, false);
       state.held.clear();
