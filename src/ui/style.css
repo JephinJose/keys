@@ -1137,40 +1137,9 @@ button.folder { display: flex; align-items: center; gap: 12px; margin: 0; min-he
 @keyframes sync-pulse { from { opacity: 1; } to { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .presets-top .sync[data-busy='true'] svg { animation: none; opacity: 0.5; } }
 
-/* Piano Practice */
-main.practice.wide { max-width: none; }
-.practice-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.practice-stats div { padding: 10px 12px; border-radius: 14px; background: var(--panel); display: flex; flex-direction: column; }
-.practice-stats strong { font-size: 28px; } .practice-stats small { color: var(--muted); }
-.practice-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 16px 0; }
-.practice-filters input[type='search'] { flex: 1 1 12rem; }
-.practice input[type='search'], .practice select { min-height: 48px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); color: var(--ink); font: inherit; }
-.practice-songs { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; padding: 0; list-style: none; }
-.practice-songs li { display: flex; gap: 6px; margin: 0; }
-.practice-songs button { margin: 0; text-align: left; display: flex; flex-direction: column; justify-content: center; }
-.practice-songs small { color: var(--muted); font-size: 15px; font-weight: 500; }
-.practice-songs .star { width: 64px; flex: none; align-items: center; font-size: 24px; }
-.practice .segmented { display: flex; gap: 6px; margin: 12px 0; padding: 0; border: 0; flex-wrap: wrap; }
-.practice .segmented legend { width: 100%; margin-bottom: 6px; color: var(--muted); font-size: 16px; }
-.practice .segmented label { flex: 1; }
-.practice .segmented label span, .practice .tabs button { display: flex; align-items: center; justify-content: center; min-height: 52px; margin: 0; border-radius: 12px; background: var(--fill); font-weight: 600; text-align: center; }
-.practice .segmented input { position: absolute; opacity: 0; }
-.practice .segmented input:checked + span, .practice .tabs [aria-selected='true'] { background: var(--right); color: #000; }
-.practice .segmented input:focus-visible + span { outline: 4px solid #4da3ff; outline-offset: 2px; }
-.practice .field { display: block; margin: 16px 0; } .practice .field input { width: 100%; }
-.practice .start { margin-top: 24px; font-size: 22px; }
-.practice-player { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }
-.practice-canvas { width: 100%; height: calc(100dvh - var(--nav) - 230px); min-height: 240px; border-radius: 12px; background: #0b0b0d; touch-action: none; }
-.practice-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.practice-controls button { width: auto; min-width: 110px; margin: 0; min-height: 52px; }
-.practice-controls input[type='range'] { flex: 1 1 200px; }
 .chip { align-self: flex-start; margin: 0; padding: 4px 12px; border-radius: 999px; background: var(--fill); font-size: 15px; }
 .chip.ok { background: rgb(48 209 88 / 22%); }
-.practice-chart { width: 100%; height: 140px; border-radius: 12px; background: var(--panel); }
 
-/* Piano Practice is a page of its own, longer than a screen: it scrolls, though the rest of the app does not. */
-#app > main.practice { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
-.practice .tabs button { flex: 1; width: auto; }
 
 /* Home, iPad: with no effects to show, the dials take some of the height instead of leaving it empty. */
 @media (orientation: landscape) and (min-height: 501px) {
@@ -1190,8 +1159,158 @@ main.practice.wide { max-width: none; }
   .keyboard { height: 210px; } .chord, .sustain { height: 210px; }
   .chord { width: 140px; } .chord output { font-size: 38px; }
 }
-/* Practice, playing: the notes and keys take all the height the screen has, on any iPad or iPhone. */
-#app > main.practice.wide { display: flex; flex-direction: column; overflow: hidden; }
-main.practice.wide > .practice-player { flex: 1; min-height: 0; }
-main.practice.wide > button { flex: none; margin: 8px 0 0; min-height: 52px; }
-.practice-player .practice-canvas { flex: 1; height: auto; min-height: 200px; }
+
+/* Piano Practice: one screen each, like Record. What to do on the left, the songs or the settings on the right. */
+#app > main.practice { display: flex; flex-direction: column; gap: 8px; max-width: none; padding: 4px 12px 8px; overflow: hidden; }
+.practice-split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(260px, 2fr) minmax(0, 3fr); gap: 8px; }
+.practice-side, .practice-main { min-height: 0; min-width: 0; border-radius: 16px; background: var(--panel); padding: 12px; }
+.practice-side { display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.practice-main { display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+.practice-gap { flex: 1; min-height: 0; }
+.practice h1 { margin: 0; font-size: 28px; line-height: 1.15; overflow-wrap: anywhere; }
+.practice h2 { margin: 0; font: 700 13px var(--panel-text); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.practice .hint { margin: 0; font-size: 15px; line-height: 1.3; }
+.practice button { margin: 0; }
+.practice-side > button, .practice-side > .button { flex: none; min-height: 52px; font-size: 17px; }
+.practice-side > .start { min-height: 60px; font-size: 20px; font-weight: 700; }
+.practice-error { margin: 0; font-size: 14px; }
+
+/* Songs: a page of them at a time, the pages turning along the bottom as in Sounds. */
+.practice-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.practice-stats div { display: flex; flex-direction: column; padding: 6px 10px; border-radius: 12px; background: var(--raised); }
+.practice-stats strong { font-size: 24px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.practice-stats small { font: 700 11px var(--panel-text); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.practice-side input[type='search'] { flex: none; width: 100%; min-height: 48px; margin: 0; }
+.practice-levels { flex: none; gap: 4px; }
+.practice-levels button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 6px; font-size: 15px; }
+.practice-levels button.fav { flex: 0 0 48px; font-size: 20px; }
+.practice-levels button.fav[aria-pressed='true'] { background: var(--right); color: #000; }
+.practice-songs { flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; column-width: 260px; column-gap: 8px; column-fill: balance; }
+.practice-songs li { display: flex; gap: 6px; margin: 0 0 8px; break-inside: avoid; }
+.practice-songs button { min-height: 60px; padding: 6px 12px; border-radius: 12px; background: var(--raised); color: var(--ink); }
+.practice-songs li > button:first-child { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; text-align: left; }
+.practice-songs strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 17px; line-height: 1.2; overflow-wrap: anywhere; }
+.practice-songs small { color: var(--muted); font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.practice-songs .star { flex: none; width: 52px; padding: 0; font-size: 22px; }
+.practice-songs .star[aria-pressed='true'] { color: var(--right); }
+.practice-main > .pager { position: static; inset: auto; transform: none; align-self: center; flex: none; margin: 0; }
+
+/* Setup: each choice a row of keys, two to a line. */
+.practice-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: min-content; align-content: center; gap: 14px 12px; }
+.practice fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.practice legend { padding: 0; margin-bottom: 6px; font: 700 12px var(--panel-text); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.practice .segmented { display: flex; gap: 4px; }
+.practice .segmented legend { width: 100%; }
+.practice .segmented label { flex: 1 1 0; min-width: 0; margin: 0; }
+.practice .segmented input { position: absolute; opacity: 0; pointer-events: none; }
+.practice .segmented label span, .practice .tabs button, .tempo-row button, .tempo-row output, .loop-row button, .loop-row select {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 52px; margin: 0; padding: 2px 6px;
+  border: 0; border-radius: 12px; background: var(--raised); color: var(--ink); font-size: 16px; font-weight: 600; line-height: 1.15; text-align: center; cursor: pointer; }
+.practice .segmented small, .tempo-row small { font-size: 12px; font-weight: 500; color: var(--muted); }
+.practice .segmented input:checked + span, .practice .tabs [aria-selected='true'], .loop-row button[aria-pressed='true'] { background: var(--right); color: #000; }
+.practice .segmented input:checked + span small { color: #3a2a00; }
+.practice .segmented input:focus-visible + span { outline: 4px solid #4da3ff; outline-offset: 2px; }
+.practice .tabs { flex: none; padding: 3px; border-radius: 14px; background: var(--raised); }
+.practice .tabs button { flex: 1; width: auto; min-height: 44px; background: none; color: var(--muted); }
+.practice .tabs [aria-selected='true'] { background: var(--ink); color: #000; }
+.tempo-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) 56px; gap: 4px; }
+.tempo-row button { width: auto; padding: 0; font-size: 26px; }
+.tempo-row output { cursor: default; background: none; font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.loop-row { display: flex; align-items: center; gap: 6px; }
+.loop-row button { flex: none; width: auto; min-width: 84px; padding: 2px 16px; }
+.loop-row select { flex: 1; min-width: 0; width: auto; padding: 0 8px; appearance: none; -webkit-appearance: none; }
+.loop-row span { color: var(--muted); }
+
+/* Report: the timing chart takes what height there is. */
+.practice .score { display: flex; align-items: baseline; gap: 10px; font-size: 56px; line-height: 1; }
+.practice .score small { font: 700 14px var(--panel-text); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.practice-counts { display: flex; flex-wrap: wrap; gap: 6px; }
+.practice-counts span { padding: 4px 10px; border-radius: 10px; background: var(--raised); font-size: 14px; color: var(--muted); }
+.practice-counts strong { color: var(--ink); font-size: 16px; }
+.practice-counts .good strong { color: var(--ok); } .practice-counts .early strong { color: var(--left); }
+.practice-counts .late strong { color: var(--right); } .practice-counts .miss strong { color: var(--danger); }
+.practice-chart { flex: 1; width: 100%; min-height: 80px; border-radius: 12px; background: var(--raised); }
+.practice-tips { flex: none; margin: 0; padding-left: 1.2em; font-size: 15px; line-height: 1.3; }
+.practice-tips li { margin: 0 0 4px; }
+
+/* Playing: the notes and keys take the screen, the controls one row under them. */
+#app > main.practice.wide { gap: 0; }
+.practice-player { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.practice-canvas { flex: 1; min-height: 160px; width: 100%; border-radius: 12px; background: #0b0b0d; touch-action: none; }
+.practice-controls { flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.practice-controls .chip { flex: 0 1 auto; align-self: center; max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.practice-controls button { flex: none; width: auto; min-width: 96px; min-height: 52px; padding: 0 16px; font-size: 17px; }
+.practice-controls button.plain { background: var(--fill); color: var(--ink); }
+.practice-controls input[type='range'] { flex: 1 1 120px; min-width: 80px; min-height: 44px; margin: 0; padding: 0; background: none; accent-color: var(--right); }
+.practice-controls .where { flex: none; min-width: 6.5em; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* iPhone, lying down: the same, every pixel of the height counted. */
+@media (orientation: landscape) and (max-height: 500px) {
+  #app > main.practice { padding: 2px 8px 6px; gap: 6px; }
+  .practice-split { grid-template-columns: minmax(230px, 2fr) minmax(0, 3fr); gap: 6px; }
+  .practice-side, .practice-main { padding: 8px; border-radius: 14px; }
+  .practice-side { gap: 6px; }
+  .practice h1 { font-size: 20px; } .practice .hint { font-size: 13px; }
+  .practice-stats strong { font-size: 18px; } .practice-stats small { font-size: 9px; } .practice-stats div { padding: 3px 8px; border-radius: 10px; }
+  .practice-side input[type='search'] { min-height: 38px; padding: 4px 10px; font-size: 15px; }
+  .practice-levels button { min-height: 36px; font-size: 13px; } .practice-levels button.fav { flex-basis: 40px; font-size: 17px; }
+  .practice-side > button, .practice-side > .button { min-height: 42px; padding: 4px 12px; font-size: 15px; }
+  .practice-side > .start { min-height: 48px; font-size: 18px; }
+  .practice-side > p.hint:last-child { display: none; }
+  .practice-songs { column-width: 210px; column-gap: 6px; }
+  .practice-songs li { margin-bottom: 6px; gap: 4px; }
+  .practice-songs button { min-height: 46px; padding: 3px 10px; border-radius: 10px; }
+  .practice-songs strong { font-size: 15px; } .practice-songs small { font-size: 12px; } .practice-songs .star { width: 42px; font-size: 18px; }
+  .practice-options { gap: 6px 8px; }
+  .practice legend { margin-bottom: 3px; font-size: 10px; }
+  .practice .segmented label span, .practice .tabs button, .tempo-row button, .tempo-row output, .loop-row button, .loop-row select { min-height: 40px; border-radius: 10px; font-size: 14px; }
+  .practice .segmented small, .tempo-row small { font-size: 10px; }
+  .practice .tabs button { min-height: 34px; }
+  .tempo-row { grid-template-columns: 44px minmax(0, 1fr) 44px; } .tempo-row button { font-size: 22px; } .tempo-row output { font-size: 17px; }
+  .loop-row button { min-width: 64px; padding: 2px 10px; }
+  .practice .score { font-size: 40px; } .practice-counts span { padding: 2px 8px; font-size: 12px; } .practice-counts strong { font-size: 14px; }
+  .practice-tips { font-size: 13px; }
+  .practice-player { gap: 4px; }
+  .practice-canvas { min-height: 120px; border-radius: 10px; }
+  .practice-controls { gap: 5px; }
+  .practice-controls .chip { font-size: 12px; padding: 3px 8px; max-width: 22%; }
+  .practice-controls button { min-width: 0; min-height: 40px; padding: 0 12px; font-size: 15px; }
+  .practice-controls .where { min-width: 5.5em; font-size: 13px; }
+}
+/* The big iPad: more room, bigger keys. */
+@media (orientation: landscape) and (min-height: 900px) {
+  .practice h1 { font-size: 36px; }
+  .practice-songs { column-width: 300px; } .practice-songs button { min-height: 72px; } .practice-songs strong { font-size: 19px; }
+}
+.loop-row button:only-child { flex: 1; }
+/* iPad: the settings spread over the panel, with keys big enough to hit while seated at the piano. */
+@media (orientation: landscape) and (min-height: 501px) {
+  .practice-options { align-content: center; gap: 28px 16px; padding: 16px; }
+  .practice .segmented label span, .tempo-row button, .tempo-row output, .loop-row button, .loop-row select { min-height: 64px; font-size: 18px; }
+  .practice legend { margin-bottom: 8px; font-size: 13px; }
+  .tempo-row { grid-template-columns: 64px minmax(0, 1fr) 64px; } .tempo-row output { font-size: 24px; }
+}
+@media (orientation: landscape) and (min-height: 900px) {
+  .practice .segmented label span, .tempo-row button, .tempo-row output, .loop-row button, .loop-row select { min-height: 80px; font-size: 20px; }
+  .practice-options { gap: 40px 20px; }
+}
+.practice .tempo-row button { font-size: 28px; font-weight: 500; }
+.practice-about { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--raised); font-size: 15px; line-height: 1.35; color: var(--muted); }
+.practice-about strong { color: var(--ink); }
+@media (orientation: landscape) and (max-height: 500px) { .practice .tempo-row button { font-size: 22px; } .practice-about { padding: 6px 8px; font-size: 12px; line-height: 1.25; } }
+.loop-row select { display: block; height: 52px; line-height: 52px; min-height: 0; align-items: normal; justify-content: normal; padding: 0 10px; text-align: center; text-align-last: center; font-variant-numeric: tabular-nums; }
+@media (orientation: landscape) and (min-height: 501px) { .loop-row select { height: 64px; line-height: 64px; } }
+@media (orientation: landscape) and (min-height: 900px) { .loop-row select { height: 80px; line-height: 80px; } }
+@media (orientation: landscape) and (max-height: 500px) { .loop-row select { height: 40px; line-height: 40px; } }
+.practice-side > .practice-add { display: flex; align-items: center; justify-content: center; margin: 0; }
+@media (orientation: landscape) and (min-height: 900px) { .practice .hint, .practice-about, .practice-tips { font-size: 17px; } .practice .tabs button { min-height: 56px; font-size: 18px; } .practice-side > button, .practice-side > .button { min-height: 60px; font-size: 19px; } .practice-side > .start { min-height: 72px; font-size: 22px; } }
+@media (orientation: landscape) and (max-height: 380px) { .practice-about { display: none; } }
+.practice .segmented label span, .practice .segmented small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+/* Small iPhones lying down: the settings get the width. */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 760px) {
+  .practice-split { grid-template-columns: minmax(180px, 1fr) minmax(0, 1.9fr); }
+  .practice h1 { font-size: 18px; }
+  .practice .segmented label span, .tempo-row output, .loop-row button, .loop-row select { font-size: 13px; padding: 2px 3px; }
+  .practice .segmented { gap: 3px; } .practice-options { gap: 6px; }
+  .tempo-row { grid-template-columns: 38px minmax(0, 1fr) 38px; }
+}

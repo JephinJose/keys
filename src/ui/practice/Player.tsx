@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { KeysApp } from '../../app';
 import { PhoneSpeaker } from '../../piano/phoneSpeaker';
@@ -32,12 +33,14 @@ export function usePianoStatus(app: KeysApp): string {
  * Notes fall onto 88 keys. Played keys come from the piano over MIDI, from touches, or from the
  * computer keyboard. Drawn on a canvas once a frame, past Preact.
  */
-export function Player({ app, practice, metronome, onEnd }: {
+export function Player({ app, practice, metronome, onEnd, children }: {
   app: KeysApp;
   /** Null for free play: just the keys. */
   practice: Practice | null;
   metronome: boolean;
   onEnd?: () => void;
+  /** More buttons at the end of the row under the keys. */
+  children?: ComponentChildren;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [, redraw] = useState(0);
@@ -113,10 +116,12 @@ export function Player({ app, practice, metronome, onEnd }: {
       else if (kind === 0x80 || kind === 0x90) up(m[1], true);
     });
 
+    /** Where the keys start, down the canvas. Free play has nothing falling: the keys take most of it. */
+    const keysFrom = practice ? 0.78 : 0.35;
     // Touch: the black keys are on top, in the upper part of the keyboard.
     const keyAt = (x: number, y: number): number | null => {
       const box = el.getBoundingClientRect();
-      const top = box.height * 0.78;
+      const top = box.height * keysFrom;
       if (y - box.top < top) return null;
       const u = ((x - box.left) / box.width) * WHITES.length;
       if ((y - box.top - top) / (box.height - top) < 0.62) {
@@ -157,7 +162,7 @@ export function Player({ app, practice, metronome, onEnd }: {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
       const unit = w / WHITES.length;
-      const kbTop = h * 0.78;
+      const kbTop = h * keysFrom;
 
       if (practice) {
         const wasPlaying = practice.playing;
@@ -246,22 +251,24 @@ export function Player({ app, practice, metronome, onEnd }: {
   const p = practice;
   return (
     <div class="practice-player">
-      <p class={`chip ${status.endsWith('connected') ? 'ok' : ''}`} role="status">{status}</p>
       <canvas ref={canvas} class="practice-canvas" aria-label="Falling notes and keyboard. Tap keys to play." />
-      {p && (
-        <div class="practice-controls">
-          <button type="button" onClick={() => { if (p.playing) send.current(p.pause()); else p.play(performance.now()); redraw((x) => x + 1); }}>
+      <div class="practice-controls">
+        <p class={`chip ${status.endsWith('connected') || status === 'Demo piano' ? 'ok' : ''}`} role="status" title={status}>{status}</p>
+        {p && <>
+          <button type="button" class="play" onClick={() => { if (p.playing) send.current(p.pause()); else p.play(performance.now()); redraw((x) => x + 1); }}>
             {p.playing ? 'Pause' : p.time > 0 ? 'Resume' : 'Play'}
           </button>
           <button type="button" class="plain" onClick={() => { send.current(p.restart()); redraw((x) => x + 1); }}>Restart</button>
           <input type="range" aria-label="Position in the song" min={0} max={p.end} step={0.1} value={Math.max(0, p.time)}
             onInput={(e) => send.current(p.seek(Number(e.currentTarget.value)))} />
-          <span class="hint" aria-live="polite">
-            {p.waiting ? 'Waiting for you…' : `Bar ${Math.max(1, p.barAt(Math.max(0, p.time)) + 1)} of ${p.bars}`}
+          <span class="hint where" aria-live="polite">
+            {p.waiting ? 'Your turn…' : `Bar ${Math.max(1, p.barAt(Math.max(0, p.time)) + 1)} of ${p.bars}`}
           </span>
           {onEnd && <button type="button" class="plain" onClick={onEnd}>Finish</button>}
-        </div>
-      )}
+        </>}
+        {!p && <span class="practice-gap" />}
+        {children}
+      </div>
     </div>
   );
 }

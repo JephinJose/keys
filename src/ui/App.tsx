@@ -127,7 +127,8 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
           if (place === 'new') tone();
           else go({ name: place });
         }} />
-      <Sleep app={app} awake={awake} />
+      {/* Practice is read and thought over, not played through a set: it never goes black. */}
+      <Sleep app={app} awake={awake} paused={screen.name === 'practice'} />
     </>
   );
 }

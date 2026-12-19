@@ -9,10 +9,12 @@ const IDLE_MS = 30_000;
  * so after 30 s without a key, a pedal or a touch the screen goes black, which on OLED
  * is the same as off. A key, a pedal or a touch brings it back; that touch does nothing else.
  */
-export function Sleep({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
+export function Sleep({ app, awake, paused = false }: { app: KeysApp; awake: ScreenAwake; paused?: boolean }) {
   const [asleep, setAsleep] = useState(false);
   const sleeping = useRef(false);
   sleeping.current = asleep;
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
   const { keys } = app.rig;
   useEffect(() => awake.start(), [awake]);
   useEffect(() => {
@@ -25,7 +27,10 @@ export function Sleep({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
     };
     const click = (e: Event) => { if (swallow) { swallow = false; e.preventDefault(); e.stopPropagation(); } };
     const stop = keys.onChange(wake);
-    const tick = setInterval(() => { if (!sleeping.current && Date.now() - last > IDLE_MS) setAsleep(true); }, 1000);
+    const tick = setInterval(() => {
+      if (pausedRef.current) last = Date.now();
+      else if (!sleeping.current && Date.now() - last > IDLE_MS) setAsleep(true);
+    }, 1000);
     window.addEventListener('pointerdown', touch, true);
     window.addEventListener('keydown', touch, true);
     window.addEventListener('click', click, true);

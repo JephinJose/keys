@@ -1,29 +1,68 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { button, nav, noSidewaysScroll, startDemo, test } from './helpers';
 
-test('Piano Practice: every song and Start can be reached, and the keys fill the screen', async ({ page }) => {
+/** One screen: nothing scrolls and nothing spills out of its panel. */
+async function fitsOneScreen(page: Page) {
+  await noSidewaysScroll(page);
+  const spill = await page.evaluate(() => {
+    const main = document.querySelector('main')!;
+    const out: string[] = main.scrollHeight > main.clientHeight + 1 ? ['main scrolls'] : [];
+    for (const panel of document.querySelectorAll('.practice-side, .practice-main, .practice-controls')) {
+      const box = panel.getBoundingClientRect();
+      for (const el of panel.querySelectorAll('*')) {
+        const b = el.getBoundingClientRect();
+        if (b.height && !el.closest('.paged') && (b.bottom > box.bottom + 1 || b.right > box.right + 1)) out.push(`${el.tagName}.${el.className}`);
+      }
+    }
+    return out;
+  });
+  expect(spill).toEqual([]);
+}
+
+test('Piano Practice: songs, setup, playing and the report each fit one screen, split left and right', async ({ page }) => {
   await startDemo(page);
   await nav(page, 'Settings');
   await button(page, 'Piano Practice').click();
-  // The list is longer than the screen: it scrolls to the last button.
-  const add = page.getByText('Add a MIDI file');
-  await add.scrollIntoViewIfNeeded();
-  await expect(add).toBeInViewport();
-  await page.locator('.practice-songs button').first().click();
-  // Learn and Free play sit side by side.
+  await fitsOneScreen(page);
+  await expect(page.locator('.practice-side')).toBeInViewport();
+  await expect(page.locator('.practice-main')).toBeInViewport();
+  // The songs turn in pages: the last one is reached with ›, not by scrolling.
+  const next = page.getByRole('button', { name: 'Next page' });
+  while (await next.isVisible() && await next.isEnabled()) await next.click();
+  await expect(page.locator('.practice-songs li').last()).toBeInViewport();
+
+  await page.locator('.practice-songs li > button:first-child').first().click();
+  await fitsOneScreen(page);
   const [learn, free] = [await page.getByRole('tab', { name: 'Learn' }).boundingBox(), await page.getByRole('tab', { name: 'Free play' }).boundingBox()];
   expect(Math.abs(learn!.y - free!.y)).toBeLessThan(2);
-  const start = button(page, 'Start');
-  await start.scrollIntoViewIfNeeded();
-  await expect(start).toBeInViewport();
-  await start.click();
+  await page.getByRole('button', { name: 'Off' }).first().click(); // loop a section
+  await expect(page.getByLabel('From bar')).toBeInViewport();
+  await fitsOneScreen(page);
+  await expect(button(page, 'Start')).toBeInViewport();
+
+  await button(page, 'Start').click();
   await expect(button(page, 'Play')).toBeInViewport();
-  const canvas = await page.locator('.practice-canvas').boundingBox();
+  await fitsOneScreen(page);
   const controls = await page.locator('.practice-controls').boundingBox();
-  const height = page.viewportSize()!.height;
-  expect(controls!.y + controls!.height).toBeLessThanOrEqual(height);
-  // No empty band under the keys.
-  expect(height - (controls!.y + controls!.height)).toBeLessThan(24);
-  expect(canvas!.height).toBeGreaterThan(200);
-  await noSidewaysScroll(page);
+  expect(page.viewportSize()!.height - (controls!.y + controls!.height)).toBeLessThan(24);
+  expect((await page.locator('.practice-canvas').boundingBox())!.height).toBeGreaterThan(200);
+
+  await button(page, 'Finish').click();
+  await expect(button(page, 'Play again')).toBeInViewport();
+  await fitsOneScreen(page);
+  await button(page, 'Back to songs').click();
+
+  await button(page, 'Free play').click();
+  await fitsOneScreen(page);
+  await expect(button(page, 'Back to songs')).toBeInViewport();
+});
+
+test('Piano Practice never lets the screen go black', async ({ page }) => {
+  await page.clock.install();
+  await startDemo(page);
+  await nav(page, 'Settings');
+  await button(page, 'Piano Practice').click();
+  await page.clock.fastForward(20_000);
+  await page.clock.fastForward(20_000);
+  await expect(page.locator('.sleep')).toHaveCount(0);
 });
