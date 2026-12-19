@@ -49,7 +49,7 @@ export function Help() {
         </details>
         <details>
           <summary>The page-turner pedal does nothing</summary>
-          <p>It works on the main screen and in Stage view, not while you edit. Check its buttons in Settings with Learn. In MIDIWeb, turn off Musical Typing.</p>
+          <p>It steps through the presets on Home and on the Presets page, not while you edit. It has to send the arrow keys, Page Up, Page Down or Space. In MIDIWeb, turn off Musical Typing.</p>
         </details>
         <details>
           <summary>Some sounds are grey</summary>
@@ -72,9 +72,9 @@ export function Help() {
           <li>Set Auto-Lock to Never in the iOS display settings.</li>
           <li>Turn on Do Not Disturb, and charge or plug in this device.</li>
           <li>Open Keys once while you are online, then check that it opens in flight mode.</li>
-          <li>Export a backup in Settings.</li>
+          <li>Sync your presets with the cloud from the Presets page.</li>
           <li>Tap through all the presets you will use.</li>
-          <li>Open Stage view. It keeps the screen on. Home, beside it, takes you back.</li>
+          <li>Leave Keys on Home. It keeps this device awake; after 30 seconds without playing the screen goes black, and a key, the pedal or a touch brings it back.</li>
         </ul>
       </section>
 
