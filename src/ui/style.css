@@ -1344,3 +1344,7 @@ button.folder { display: flex; align-items: center; gap: 12px; margin: 0; min-he
   background-repeat: no-repeat; background-position: right 10px center; background-size: 12px 8px; padding-right: 28px;
 }
 @media (orientation: landscape) and (max-width: 760px) and (max-height: 500px) { .loop-row select { background-position: right 5px center; background-size: 9px 6px; padding-right: 16px; } }
+
+/* Lab: the speaker switch search, one line per write. */
+.search-log { margin: 8px 0 0; padding-left: 2.4em; font-size: 12px; line-height: 1.4; }
+.search-log li { margin: 2px 0; }

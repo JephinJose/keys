@@ -3,6 +3,7 @@ import { KeysApp } from '../src/app';
 import { GS_SOUNDS } from '../src/data/sounds';
 import { detectHost, midiWebLink } from '../src/host';
 import { roundTrip, summarize, tuneGap } from '../src/lab/timing';
+import { SPEAKER_CANDIDATES, findSpeakerSwitch } from '../src/lab/speakerSearch';
 import { applyAndVerify } from '../src/piano/recall';
 import { toHex } from '../src/protocol/bytes';
 import type { FakeOptions } from '../src/sim/fakeFp30';
@@ -203,3 +204,60 @@ describe('host detection', () => {
     expect(midiWebLink('https://a.io/keys/')).toBe('midiweb://open-url?url=https%3A%2F%2Fa.io%2Fkeys%2F&fullscreen=1'));
 });
 
+
+describe('finding the speaker switch', () => {
+  /** Records the writes the piano gets, and lets one address act as the switch. */
+  const withSwitch = (piano: DemoTransport['piano'], at?: number, kind: 'toggle' | 'value' = 'toggle') => {
+    const writes: number[] = [];
+    const fake = piano as unknown as { write: (address: number, data: Uint8Array) => void };
+    const original = fake.write.bind(piano);
+    fake.write = (address, data) => {
+      writes.push(address);
+      if (address !== at) return original(address, data);
+      piano.panelSet('speakerMode', kind === 'toggle' ? 1 - piano.get('speakerMode') : data[0]);
+    };
+    return writes;
+  };
+
+  it('tries every likely address, safest first, and leaves the speakers as they were', async () => {
+    const { session, piano } = await connected();
+    const writes = withSwitch(piano);
+    const result = await run(findSpeakerSwitch(session, new AbortController().signal));
+    expect(result.found).toBeNull();
+    expect(result.restored).toBe(true);
+    expect(piano.get('speakerMode')).toBe(1);
+    expect(writes.filter((a) => SPEAKER_CANDIDATES.some((c) => c.address === a))[0]).toBe(0x01000110);
+    expect(new Set(writes)).toEqual(new Set(SPEAKER_CANDIDATES.map((c) => c.address)));
+    expect(result.log.at(-1)).toBe('None of these changed the speakers.');
+  });
+
+  it('stops at the first write that works, and switches the speakers back', async () => {
+    const { session, piano } = await connected();
+    const writes = withSwitch(piano, 0x0100050d);
+    const result = await run(findSpeakerSwitch(session, new AbortController().signal));
+    expect(result.found).toEqual({ address: 0x0100050d, kind: 'toggle' });
+    expect([result.restored, piano.get('speakerMode')]).toEqual([true, 1]);
+    expect(writes).not.toContain(0x0100050e);
+    expect(writes.filter((a) => a === 0x0100050d)).toHaveLength(2);
+  });
+
+  it('a write-only twin is set back with the old value', async () => {
+    const { session, piano } = await connected();
+    withSwitch(piano, 0x0100030e, 'value');
+    const result = await run(findSpeakerSwitch(session, new AbortController().signal));
+    expect(result.found).toEqual({ address: 0x0100030e, kind: 'write' });
+    expect([result.restored, piano.get('speakerMode')]).toEqual([true, 1]);
+  });
+
+  it('can be stopped', async () => {
+    const { session, piano } = await connected();
+    const writes = withSwitch(piano);
+    const abort = new AbortController();
+    const search = findSpeakerSwitch(session, abort.signal);
+    await tick(1500);
+    abort.abort();
+    const result = await run(search);
+    expect(result.log.at(-1)).toBe('Stopped.');
+    expect(writes.length).toBeLessThan(SPEAKER_CANDIDATES.length);
+  });
+});
