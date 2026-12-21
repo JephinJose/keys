@@ -3,8 +3,9 @@ import { EFFECTS, type ExpandedSetup } from '../presets/expanded';
 import { byFamily } from '../presets/family';
 import { toHidden } from '../presets/convert';
 import { hiddenReady } from '../link';
-import { PRESET_FIELDS, captureValues, createPreset, valuesToSend, type Outgoing, type Preset, type PresetField, type PresetValues, GRAND_ID } from '../presets/preset';
 import { sameValue } from '../piano/recall';
+import { paramDef } from '../protocol/params';
+import { PRESET_FIELDS, captureValues, createPreset, valuesToSend, type Outgoing, type Preset, type PresetField, type PresetValues, GRAND_ID } from '../presets/preset';
 import type { SettingsStore, StepAction } from '../settings';
 import type { KeyValueStore } from '../util/storage';
 import { Listeners } from '../util/listeners';
@@ -422,16 +423,28 @@ export class Stage {
       this.changes.emit();
     });
     rig.player.onChange(() => this.changes.emit());
-    rig.session.state.onChange(() => {
-      const { tone } = rig.session.state.values;
-      // Another sound was chosen on the piano while the app plays its sound for it.
-      if (this.app.rig === rig && !this.selected && rig.player.playing && rig.recaller.last?.presetId === PIANO && tone && !sameValue(tone, this.panel.tone)) {
-        this.panel = { ...this.panel, tone };
-        this.refresh();
-      }
-      this.changes.emit();
+    rig.session.state.onChange(() => this.changes.emit());
+    rig.session.onReport(({ address }) => {
+      if (this.app.rig === rig && address === paramDef('tone').address) this.toneButton();
     });
     rig.recaller.onChange(() => this.changes.emit());
+  }
+
+  /**
+   * A tone button on the piano was pressed while the app plays the sound. The piano has
+   * already picked the tone (the last one used in that group), so it gets its keys and
+   * its own sound back. Transposed, the app plays that tone's hidden twin instead.
+   */
+  private toneButton(): void {
+    const { player, recaller, session } = this.app.rig;
+    if (!player.playing || recaller.last?.status === 'sending') return;
+    this.selected = false;
+    this.guest = null;
+    this.live = null;
+    // Hidden sounds play on one plain keyboard, so that is how the piano is set now.
+    this.panel = captureValues(session.state.values);
+    this.save();
+    this.apply();
   }
 
   private save(): void {

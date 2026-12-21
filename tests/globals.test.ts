@@ -202,6 +202,51 @@ describe('transpose belongs to the keyboard', () => {
     expect([piano.localControl, piano.get('transpose'), globals.transpose]).toEqual([true, 2, 2]);
   });
 
+  it('a tone button on the piano ends the hidden sound and plays the tone it chose', async () => {
+    const { stage, piano, connect, play, notes } = await start(['H', {}, hidden()]);
+    await connect();
+    await play(0);
+    expect(piano.localControl).toBe(false);
+    piano.panelSet('tone', { category: 1, index: 2 });
+    await tick(700);
+    expect([piano.localControl, stage.selected, stage.throughApp]).toEqual([true, false, false]);
+    expect(piano.get('tone')).toEqual({ category: 1, index: 2 });
+    piano.keyDown(60);
+    await tick(10);
+    expect(notes()).toEqual([]); // the piano plays it itself
+  });
+
+  it('also when the button picks the tone the piano already had', async () => {
+    const { stage, piano, connect, play } = await start(['H', {}, hidden()]);
+    await connect();
+    await play(0);
+    piano.panelSet('tone', piano.get('tone'));
+    await tick(700);
+    expect([piano.localControl, stage.selected]).toEqual([true, false]);
+  });
+
+  it('transposed, the tone a button chose is played by the app, still transposed', async () => {
+    const { stage, globals, piano, connect, play, pitch } = await start(['H', {}, hidden()]);
+    await connect();
+    globals.setTranspose(2);
+    await tick(800);
+    await play(0);
+    piano.panelSet('tone', { category: 1, index: 0 });
+    await tick(700);
+    expect([stage.selected, stage.throughApp, piano.get('tone')]).toEqual([false, true, { category: 1, index: 0 }]);
+    expect(await pitch(60)).toBe(62);
+  });
+
+  it("the app's own reads of the tone do not count as a button", async () => {
+    const { app, stage, piano, connect, play } = await start(['H', {}, hidden()]);
+    await connect();
+    await play(0);
+    const read = app.rig.session.readParam('tone');
+    await tick(700);
+    expect(await read).toEqual(piano.get('tone'));
+    expect([piano.localControl, stage.selected]).toEqual([false, true]);
+  });
+
   it('switching the piano off and on does not change the key of the song', async () => {
     const { globals, piano, link, connect, play } = await start(['A', TONE]);
     await connect();

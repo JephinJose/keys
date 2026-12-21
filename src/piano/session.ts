@@ -80,9 +80,12 @@ export class PianoSession {
   private readonly changes = new Listeners<SessionSnapshot>();
   private readonly messages = new Listeners<Bytes>();
   private readonly traffic = new Listeners<TrafficEvent>();
+  private readonly reports = new Listeners<{ address: number; data: Bytes }>();
   readonly onChange = this.changes.add;
   /** Every message from the piano, after the live state has been updated. */
   readonly onMessage = this.messages.add;
+  /** A setting the piano announced by itself, such as a tone chosen with its own buttons. Never an answer to a read. */
+  readonly onReport = this.reports.add;
   readonly onTraffic = this.traffic.add;
 
   private snap: SessionSnapshot = {
@@ -349,7 +352,13 @@ export class PianoSession {
       if ((msg.address & 0x7f) === 0 && msg.data.length >= MIN_AREA_REPLY) this.areasSeen |= areaBit(msg.address);
       this.state.apply(msg.address, msg.data);
     }
-    for (const waiter of [...this.waiters]) if (waiter.test(bytes)) waiter.resolve(bytes);
+    let answered = false;
+    for (const waiter of [...this.waiters]) {
+      if (!waiter.test(bytes)) continue;
+      answered = true;
+      waiter.resolve(bytes);
+    }
+    if (msg?.type === 'dt1' && !answered) this.reports.emit({ address: msg.address, data: msg.data });
     this.messages.emit(bytes);
   }
 
