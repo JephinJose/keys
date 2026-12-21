@@ -3,9 +3,11 @@ import type { KeysGuard } from '../piano/keysGuard';
 import type { KeyTracker } from '../piano/keyTracker';
 import { applyAndVerify, sameValue } from '../piano/recall';
 import type { PianoSession } from '../piano/session';
-import { INIT_AREAS } from '../protocol/params';
+import { INIT_AREAS, PARAMS } from '../protocol/params';
+import { buildDt1 } from '../protocol/sysex';
+import { DARK_TONE, isDarkTone, isKnownTone, type Tone } from '../protocol/tones';
 import { Listeners } from '../util/listeners';
-import { PRESET_FIELDS, captureValues, valuesToSend, type Outgoing, type PresetField, type PresetValues } from './preset';
+import { GRAND, PRESET_FIELDS, captureValues, valuesToSend, type Outgoing, type PresetField, type PresetValues } from './preset';
 
 export interface Recall {
   presetId: string;
@@ -41,6 +43,8 @@ export class Recaller {
   last: Recall | null = null;
   private sent: PresetValues = {};
   private running: Run | null = null;
+  /** The player's tone, while the tone buttons are dark for hidden sounds. */
+  private lit: Tone | null = null;
 
   constructor(
     private readonly session: PianoSession,
@@ -49,6 +53,10 @@ export class Recaller {
     private readonly player: ExpandedPlayer,
   ) {
     player.onChange(() => this.changes.emit(this.last));
+    // Whenever the keys go back to the piano, so does its tone. A recall that is
+    // under way sets a tone itself, so this waits until the release is over.
+    guard.onChange((active) => { if (!active) queueMicrotask(() => void this.relight()); });
+    session.onChange((s) => { if (s.status === 'ready') queueMicrotask(() => void this.relight()); });
   }
 
   /** The hidden-sound preset under the player's fingers, if any. */
@@ -76,6 +84,7 @@ export class Recaller {
     this.running = null;
     const recall: Recall = { ...base, ...outcome, ms: performance.now() - started };
     this.set(recall);
+    void this.relight(); // a hidden preset that did not start leaves the keys to the piano
     return recall;
   }
 
@@ -95,6 +104,8 @@ export class Recaller {
 
   private async sendPanel(values: PresetValues, fields: PresetField[], run: Run): Promise<Pick<Recall, 'status' | 'failed'>> {
     this.guard.release();
+    // A preset that leaves the tone as is still needs one the buttons can show.
+    if (values.tone === undefined && this.dark) values = { ...values, tone: this.litTone() };
     const result = await this.send(values, run);
     const failed = fields.filter((f) => result.failed.includes(f));
     if (failed.length > 0) return { status: failed.length < fields.length ? 'partial' : 'failed', failed };
@@ -120,6 +131,10 @@ export class Recaller {
       this.guard.release();
       return { status: 'failed', failed };
     }
+    // Before the keys are taken, so the dark tone cannot touch the sounds the app sets up.
+    // A twin is one of the piano's own sounds, so its button stays lit.
+    if (!preset.twin) await this.darken();
+    if (signal.aborted) return { status: 'failed', failed: [] };
     const started = await this.player.start(preset.expanded!, signal, deadline, preset.values.transpose);
     // An answer now means everything sent before it has arrived too.
     const ask = async () => (await this.session.readParam('keyboardMode')) !== null;
@@ -149,6 +164,33 @@ export class Recaller {
     this.sent = values;
     // No second try: by then there may be a newer edit.
     if (edits.length > 0) void applyAndVerify(this.session, Object.fromEntries(edits.map((f) => [f, values[f]])), { retries: 0 });
+  }
+
+  /** The piano has the tone that lights no button. */
+  private get dark(): boolean {
+    return isDarkTone(this.session.state.values.tone);
+  }
+
+  /** The tone to light up again: the player's own, or the first grand when it was forgotten. */
+  private litTone(): Tone {
+    const tone = this.lit ?? GRAND.values.tone!;
+    this.lit = null;
+    return tone;
+  }
+
+  /** Turns the tone buttons off while hidden sounds play, and remembers the player's tone. */
+  private async darken(): Promise<void> {
+    if (this.dark) return;
+    const { tone } = this.session.state.values;
+    if (tone && isKnownTone(tone)) this.lit = tone;
+    const { address, length } = PARAMS.tone;
+    if (await this.session.queue.send(buildDt1(address, [DARK_TONE.category, 0, DARK_TONE.index]))) await this.session.read(address, length);
+  }
+
+  /** The keys are the piano's again: so is its tone, and the light of its button. */
+  private async relight(): Promise<void> {
+    if (!this.dark || this.running || this.guard.active || this.session.snapshot.status !== 'ready') return;
+    await this.session.writeParam('tone', this.litTone());
   }
 
   /** Give the keys back to the piano, also when hidden sounds were only just being prepared. */

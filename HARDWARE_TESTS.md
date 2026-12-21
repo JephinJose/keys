@@ -166,6 +166,10 @@ New, then pick Wurly 200 (E-piano, with the USB sign). It plays straight away.
 | L6 | Open Keys for the first time on a device | Three short steps lead to the connect screen | [ ] | [ ] | [ ] | [ ] |
 | L7 | Try each FUNCTION key listed in Help, except Bluetooth off if you are using Bluetooth | Each does what Help says | [ ] | n/a | n/a | n/a |
 | L8 | On Home, tap the speaker. Hold FUNCTION and press the highest F♯, then the highest F, with headphones in | Each time the sheet says which one is set, without closing it. Write down if it only changes after closing and opening it again | [ ] | [ ] | [ ] | [ ] |
+| L9 | Choose E-Piano on the piano, then tap a hidden-sound preset | No tone button is lit, and the hidden sound plays | [ ] | [ ] | [ ] | [ ] |
+| L10 | From there, tap a built-in preset; then a hidden one again and hold Panic | The built-in preset's button lights up. After Panic, E.Piano is lit and the keys play E-Piano | [ ] | [ ] | [ ] | [ ] |
+| L11 | Play a hidden preset and press the Piano button on the piano | Piano lights up and plays its last piano tone, and the app lets go of the keys | [ ] | [ ] | [ ] | [ ] |
+| L12 | Transpose +2, then tap a built-in preset | Its button stays lit, and it sounds two semitones up | [ ] | [ ] | [ ] | [ ] |
 
 ## G. Optional: unverified addresses
 

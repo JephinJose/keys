@@ -3,6 +3,7 @@ import { CC, controlChange, noteOff, noteOn } from '../protocol/channel';
 import { FP30_IDENTITY, IDENTITY_REQUEST } from '../protocol/identity';
 import { PARAM_NAMES, PARAMS, decodeParam, encodeParam, paramDef, type ParamName, type ParamValue } from '../protocol/params';
 import { addressAdd, buildDt1, parseRoland } from '../protocol/sysex';
+import { isDarkTone } from '../protocol/tones';
 import { sameBytes } from '../protocol/bytes';
 
 export interface FakeOptions {
@@ -185,8 +186,10 @@ export class FakeFP30 {
       this.violations.push(`Bad write to ${where}`);
       return;
     }
+    // The real piano takes a tone in no group, and then lights no button.
+    const dark = name === 'tone' && isDarkTone(decodeParam('tone', data));
     try {
-      encodeParam(name, decodeParam(name, data));
+      if (!dark) encodeParam(name, decodeParam(name, data));
     } catch {
       this.violations.push(`Out of range write to ${where}`);
       return;

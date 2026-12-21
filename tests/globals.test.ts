@@ -5,6 +5,7 @@ import { TEMPERAMENTS, TEMPERAMENT_NAMES, centsFor } from '../src/presets/temper
 import type { PresetValues } from '../src/presets/preset';
 import { scaleTuning } from '../src/protocol/gs';
 import { toHex } from '../src/protocol/bytes';
+import { parseRoland } from '../src/protocol/sysex';
 import { parseLibrary } from '../src/store/library';
 import { LibraryStore } from '../src/store/libraryStore';
 import type { DemoTransport } from '../src/transport/demo';
@@ -216,13 +217,14 @@ describe('transpose belongs to the keyboard', () => {
     expect(notes()).toEqual([]); // the piano plays it itself
   });
 
-  it('also when the button picks the tone the piano already had', async () => {
+  it('also when the button picks the tone the piano had before', async () => {
     const { stage, piano, connect, play } = await start(['H', {}, hidden()]);
     await connect();
+    const before = piano.get('tone');
     await play(0);
-    piano.panelSet('tone', piano.get('tone'));
+    piano.panelSet('tone', before);
     await tick(700);
-    expect([piano.localControl, stage.selected]).toEqual([true, false]);
+    expect([piano.localControl, stage.selected, piano.get('tone')]).toEqual([true, false, before]);
   });
 
   it('transposed, the tone a button chose is played by the app, still transposed', async () => {
@@ -338,6 +340,77 @@ describe('changes while playing', () => {
     await tick(900);
     expect([piano.localControl, piano.gsEffect, stage.soundStatus().kind]).toEqual([true, '0000', 'applied']);
     expect(piano.violations).toEqual([]);
+  });
+});
+
+describe('the tone buttons go dark while hidden sounds play', () => {
+  const DARK = { category: 3, index: 0 };
+  const EP = { category: 1, index: 2 };
+  const ORGAN = { category: 2, index: 3 };
+  /** The player chose E-Piano 3 on the piano before using the app. */
+  const ready = async (...songs: Parameters<typeof start>) => {
+    const setup = await start(...songs);
+    setup.piano.panelSet('tone', EP);
+    await setup.connect();
+    return setup;
+  };
+
+  it('a hidden preset turns the lights off before the app takes the keys', async () => {
+    const { piano, play } = await ready(['H', {}, hidden()]);
+    await play(0);
+    expect([piano.get('tone'), piano.localControl]).toEqual([DARK, false]);
+    const dark = piano.received.findIndex((m) => {
+      const msg = parseRoland(m);
+      return msg?.type === 'dt1' && msg.address === 0x01000207 && msg.data.join() === '3,0,0';
+    });
+    const keysTaken = piano.received.findIndex((m) => toHex(m) === toHex(Uint8Array.of(0xb0, 122, 0)));
+    expect(dark).toBeGreaterThanOrEqual(0);
+    expect(dark).toBeLessThan(keysTaken);
+  });
+
+  it('a preset that leaves the tone alone brings the player tone back', async () => {
+    const { piano, play } = await ready(['H', {}, hidden()], ['Room', { ambience: 1 }]);
+    await play(0);
+    await play(1);
+    expect([piano.get('tone'), piano.localControl]).toEqual([EP, true]);
+  });
+
+  it('a preset with its own tone lights that one, also after two hidden presets', async () => {
+    const { piano, play } = await ready(['H', {}, hidden()], ['H2', {}, hidden({}, DRUMS)], ['Organ', { tone: ORGAN }]);
+    await play(0);
+    await play(1);
+    expect(piano.get('tone')).toEqual(DARK);
+    await play(2);
+    expect(piano.get('tone')).toEqual(ORGAN);
+  });
+
+  it('panic and leaving the app give the tone back with the keys', async () => {
+    const { app, piano, play } = await ready(['H', {}, hidden()]);
+    await play(0);
+    app.panic();
+    await tick(500);
+    expect([piano.get('tone'), piano.localControl]).toEqual([EP, true]);
+    await play(0);
+    expect(piano.get('tone')).toEqual(DARK);
+    app.leave();
+    await tick(500);
+    expect([piano.get('tone'), piano.localControl]).toEqual([EP, true]);
+  });
+
+  it('a built-in sound the app transposes keeps its light', async () => {
+    const { globals, piano, play } = await ready(['A', TONE]);
+    globals.setTranspose(2);
+    await tick(800);
+    await play(0);
+    expect([piano.get('tone'), piano.localControl]).toEqual([TONE.tone, false]);
+  });
+
+  it('a dark piano found on connecting gets the first grand back', async () => {
+    const { piano, connect } = await start();
+    (piano as unknown as { store: (name: string, bytes: number[]) => void }).store('tone', [3, 0, 0]);
+    await connect();
+    await tick(500);
+    expect(piano.get('tone')).toEqual({ category: 0, index: 0 });
   });
 });
 

@@ -15,6 +15,13 @@ export const TONE_NAMES: readonly (readonly string[])[] = [
   ],
 ];
 
+/**
+ * A tone in no group. The FP-30 takes it and lights none of its tone buttons (tried on a
+ * real one), so the buttons stay dark while the app plays hidden sounds.
+ */
+export const DARK_TONE: Tone = { category: 3, index: 0 };
+export const isDarkTone = (t: Tone | undefined): boolean => t !== undefined && t.category === DARK_TONE.category && t.index === DARK_TONE.index;
+
 export const isKnownTone = (t: Tone): boolean => TONE_NAMES[t.category]?.[t.index] !== undefined;
 
 export const toneName = (t: Tone): string =>
