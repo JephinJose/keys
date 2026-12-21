@@ -12,7 +12,7 @@ function offline(): Plugin {
     enforce: 'post',
     generateBundle(_options, bundle) {
       const template = readFileSync('src/sw.js', 'utf8');
-      const publicFiles = ['icon.svg', 'manifest.webmanifest'];
+      const publicFiles = ['icon.svg', 'favicon.svg', 'favicon-32.png', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'manifest.webmanifest'];
       const hash = createHash('sha256').update(template);
       for (const file of publicFiles) hash.update(readFileSync(`public/${file}`));
       for (const item of Object.values(bundle)) hash.update(item.type === 'chunk' ? item.code : item.source);
