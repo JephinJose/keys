@@ -4,6 +4,8 @@ import { GS_SOUNDS } from '../src/data/sounds';
 import { detectHost, midiWebLink } from '../src/host';
 import { roundTrip, summarize, tuneGap } from '../src/lab/timing';
 import { SPEAKER_CANDIDATES, findSpeakerSwitch } from '../src/lab/speakerSearch';
+import { LIGHT_CANDIDATES, currentTone, restoreTone, tryLight } from '../src/lab/lightTest';
+import { isKnownTone } from '../src/protocol/tones';
 import { applyAndVerify } from '../src/piano/recall';
 import { toHex } from '../src/protocol/bytes';
 import type { FakeOptions } from '../src/sim/fakeFp30';
@@ -259,5 +261,22 @@ describe('finding the speaker switch', () => {
     const result = await run(search);
     expect(result.log.at(-1)).toBe('Stopped.');
     expect(writes.length).toBeLessThan(SPEAKER_CANDIDATES.length);
+  });
+});
+
+describe('tone lights off', () => {
+  it('sends only tones that are in no group, and puts the player tone back', async () => {
+    const { session, piano } = await connected();
+    piano.panelSet('tone', { category: 1, index: 2 });
+    await tick(50);
+    const own = await run(currentTone(session));
+    expect(own).toEqual({ category: 1, index: 2 });
+    for (const candidate of LIGHT_CANDIDATES) {
+      const [category, , index] = candidate.bytes;
+      expect(isKnownTone({ category, index })).toBe(false);
+      expect(await run(tryLight(session, candidate))).toMatch(/^\d+ \d+ \d+$/);
+      expect(await run(restoreTone(session, own!))).toBe(true);
+      expect(piano.get('tone')).toEqual(own);
+    }
   });
 });

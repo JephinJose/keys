@@ -5,6 +5,8 @@ import { addressAdd } from '../../protocol/sysex';
 import { useChanges, useJob } from '../hooks';
 import { hexAddress } from './LiveTable';
 import { SPEAKER_CANDIDATES, findSpeakerSwitch, hex } from '../../lab/speakerSearch';
+import { LIGHT_CANDIDATES, currentTone, restoreTone, tryLight } from '../../lab/lightTest';
+import { toneName, type Tone } from '../../protocol/tones';
 
 const UNVERIFIED = PARAM_NAMES.filter((n) => !paramDef(n).verified);
 
@@ -89,6 +91,73 @@ function SpeakerSearch({ app }: { app: KeysApp }) {
   );
 }
 
+const SEEN = ['No button lit', 'The same button', 'Another button', 'Blinking, or something else'] as const;
+
+/** Sends tones that are in no group, one at a time, and asks what the tone buttons show. */
+function LightTest({ app }: { app: KeysApp }) {
+  const { session } = app.rig;
+  const { busy, error, run } = useJob();
+  const [own, setOwn] = useState<Tone | null>(null);
+  /** The try on the piano now, waiting for an answer. */
+  const [step, setStep] = useState<number | null>(null);
+  const [readsBack, setReadsBack] = useState('');
+  const [log, setLog] = useState<string[]>([]);
+  const note = (line: string) => { setLog((lines) => [...lines, line]); app.findings.notes.push(`Tone lights: ${line}`); };
+
+  const send = async (i: number) => {
+    setStep(i);
+    setReadsBack('');
+    setReadsBack(await tryLight(session, LIGHT_CANDIDATES[i]));
+  };
+  const start = () => run(async () => {
+    const tone = await currentTone(session);
+    if (!tone) throw new Error('The piano did not say which tone it has. Try again.');
+    setOwn(tone);
+    setLog([]);
+    await send(0);
+  });
+  const putBack = async (tone: Tone) => {
+    if (!(await restoreTone(session, tone))) throw new Error(`The piano did not take ${toneName(tone)} back. Press a tone button on the piano.`);
+  };
+  const answer = (seen: string) => run(async () => {
+    const i = step!;
+    const { label, bytes } = LIGHT_CANDIDATES[i];
+    note(`${label} (${bytes.join(' ')}): ${seen}. Reads back ${readsBack}.`);
+    await putBack(own!);
+    if (i + 1 < LIGHT_CANDIDATES.length) await send(i + 1);
+    else { setStep(null); note(`Done. ${toneName(own!)} is back.`); }
+  });
+  const stop = () => run(async () => {
+    setStep(null);
+    await putBack(own!);
+    note(`Stopped. ${toneName(own!)} is back.`);
+  });
+
+  return (
+    <section>
+      <h2>Tone lights off</h2>
+      <p>
+        The tone buttons light the group of the piano's own tone. This sends {LIGHT_CANDIDATES.length} tones that are in no group, one at a
+        time. After each, look at the tone buttons, play a key, and tap what you see. Your tone goes back before the next one.
+      </p>
+      <p class="hint">Untested: the piano may refuse a tone, go quiet, or need switching off and on. Write down anything odd.</p>
+      {error && <p role="alert">{error}</p>}
+      {step === null ? (
+        <div class="row"><button type="button" disabled={busy} onClick={start}>Start the light test</button></div>
+      ) : (
+        <div role="group" aria-label="What the tone buttons show">
+          <p><strong>{step + 1} of {LIGHT_CANDIDATES.length}: {LIGHT_CANDIDATES[step].label}.</strong> The piano reads back: <span class="mono">{busy && !readsBack ? '…' : readsBack}</span>. What do the tone buttons show?</p>
+          <div class="row">
+            {SEEN.map((seen) => <button type="button" key={seen} disabled={busy} onClick={() => answer(seen)}>{seen}</button>)}
+          </div>
+          <div class="row"><button type="button" class="plain" disabled={busy} onClick={stop}>Stop and put my tone back</button></div>
+        </div>
+      )}
+      {log.length > 0 && <ol class="mono search-log" aria-label="Light test log">{log.map((line, i) => <li key={i}>{line}</li>)}</ol>}
+    </section>
+  );
+}
+
 export function Addresses({ app }: { app: KeysApp }) {
   const { session } = app.rig;
   const { state } = session;
@@ -110,6 +179,7 @@ export function Addresses({ app }: { app: KeysApp }) {
   return (
     <>
       <SpeakerSearch app={app} />
+      <LightTest app={app} />
       <section>
         <h2>Watch for changes</h2>
         <p>Tap Start fresh, change one thing on the piano, then tap Read again. Only what moved is listed.</p>
