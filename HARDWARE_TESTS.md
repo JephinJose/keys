@@ -165,6 +165,7 @@ New, then pick Wurly 200 (E-piano, with the USB sign). It plays straight away.
 | L5 | Go from a preset with an effect to one without, then back to a normal preset | No trace of the effect. The piano's own sound is the same as before | [ ] | [ ] | [ ] | [ ] |
 | L6 | Open Keys for the first time on a device | Three short steps lead to the connect screen | [ ] | [ ] | [ ] | [ ] |
 | L7 | Try each FUNCTION key listed in Help, except Bluetooth off if you are using Bluetooth | Each does what Help says | [ ] | n/a | n/a | n/a |
+| L8 | On Home, tap the speaker. Hold FUNCTION and press the highest F♯, then the highest F, with headphones in | Each time the sheet says which one is set, without closing it. Write down if it only changes after closing and opening it again | [ ] | [ ] | [ ] | [ ] |
 
 ## G. Optional: unverified addresses
 

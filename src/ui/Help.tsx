@@ -10,6 +10,8 @@ const COMBINATIONS: [what: string, key: string][] = [
   ['Bluetooth for turning pages. Keys cannot connect', 'Lowest C (C1)'],
   ['Give the keys their own sound back', 'Lowest F (F1)'],
   ['Transpose back to 0', 'Middle C (C4)'],
+  ['Speakers off when headphones are in', 'Highest F (F7)'],
+  ['Speakers on with headphones too', 'Highest F♯ (F♯7)'],
   ['Never switch off by itself', 'Highest key (C8)'],
 ];
 

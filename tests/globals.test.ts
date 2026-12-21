@@ -247,6 +247,15 @@ describe('transpose belongs to the keyboard', () => {
     expect([piano.localControl, stage.selected]).toEqual([false, true]);
   });
 
+  it('the speakers setting follows FUNCTION and the highest F or F sharp', async () => {
+    const { app, piano, connect } = await start();
+    await connect();
+    expect(app.rig.session.state.values.speakerMode).toBe(1);
+    piano.panelSet('speakerMode', 0);
+    await tick(50);
+    expect(app.rig.session.state.values.speakerMode).toBe(0);
+  });
+
   it('switching the piano off and on does not change the key of the song', async () => {
     const { globals, piano, link, connect, play } = await start(['A', TONE]);
     await connect();

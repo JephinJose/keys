@@ -15,7 +15,7 @@ import { linkType } from '../link';
 import { starters } from './NewPreset';
 import { NoticeBar } from './NoticeBar';
 import { Pads } from './Pads';
-import { MetronomeTray } from './Metronome';
+import { MetronomeTray, SpeakerTray } from './Metronome';
 import { EffectKeys, ToneDials, TransposeDial, VolumeSlider } from './PlayControls';
 import { canResend } from './SoundState';
 
@@ -135,6 +135,7 @@ function Display({ app, edit, setNotice }: {
         <h1>{!preset ? "The piano's own sound" : saved && otherSounds(saved, preset) ? soundLine(preset) : preset.name || 'Untitled'}</h1>
       </div>
       <div class="actions">
+        <SpeakerTray app={app} />
         <MetronomeTray app={app} />
         {again && <button type="button" onClick={() => stage.apply()}>{status.kind === 'released' ? 'Play again' : 'Send again'}</button>}
         {again && status.kind === 'differs' && !preset.expanded && <button type="button" class="change" disabled={busy} onClick={keepChange}>Save the change</button>}

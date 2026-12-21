@@ -991,6 +991,13 @@ img, svg { -webkit-user-drag: none; }
 .tray > button { width: 52px; min-height: 40px; margin: 0; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 12px; background: var(--fill); color: var(--ink); }
 .tray > button[aria-pressed='true'] { background: var(--right); color: #000; }
 .sheet.metronome { display: grid; gap: 10px; }
+.sheet.speakers { display: grid; gap: 8px; }
+.sheet.speakers p { margin: 0; }
+.sheet.speakers .state { font-weight: 700; }
+.sheet.speakers table { width: 100%; border-collapse: collapse; }
+.sheet.speakers td { padding: 8px 4px; border-top: 1px solid var(--fill); }
+.sheet.speakers td:last-child { text-align: right; white-space: nowrap; }
+.sheet.speakers tr[data-now='true'] td { color: var(--right); }
 .sheet.metronome .choice small { display: block; margin-bottom: 4px; font: 700 11px var(--panel-text); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
 .sheet.metronome .chips button { flex: 1; min-height: 44px; }
 

@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
 import { CHOICES } from './labels';
 import { useChanges } from './hooks';
-import { MetronomeIcon, PlayIcon, StopIcon } from './icons';
+import { MetronomeIcon, PlayIcon, SpeakerIcon, StopIcon } from './icons';
 import { Dial } from './PlayControls';
 
 const BEATS = CHOICES.metronomeBeat!;
@@ -40,6 +40,44 @@ export function MetronomeTray({ app }: { app: KeysApp }) {
               ))}
             </div>
           </div>
+          <button type="button" class="plain" onClick={() => setOpen(false)}>Done</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Home: whether the speakers keep playing when headphones are plugged in. The FP-30
+ * reports this setting but does not take it from an app, so the sheet says which keys set it.
+ */
+export function SpeakerTray({ app }: { app: KeysApp }) {
+  const { session } = app.rig;
+  useChanges(session.onChange, session.state.onChange);
+  const [open, setOpen] = useState(false);
+  const ready = session.snapshot.status === 'ready';
+  const mode = session.state.values.speakerMode;
+  const on = mode === 0;
+  const show = () => {
+    // Look again: the piano may not announce a change made with its own keys.
+    if (!open && ready) void session.readParam('speakerMode');
+    setOpen(!open);
+  };
+  const state = mode === undefined ? 'Speakers with headphones: not known yet'
+    : on ? 'Speakers stay on with headphones' : 'Speakers go quiet with headphones';
+  return (
+    <div class="tray" role="group" aria-label="Speakers">
+      <button type="button" aria-label={state} aria-pressed={open} disabled={!ready} onClick={show}><SpeakerIcon on={mode !== 1} /></button>
+      {open && (
+        <div class="sheet speakers" role="dialog" aria-label="Speakers with headphones">
+          <p class="state" role="status">{state}.</p>
+          <p>The piano sets this itself. Hold FUNCTION, then press:</p>
+          <table>
+            <tbody>
+              <tr data-now={mode === 0}><td>Speakers on with headphones</td><td><strong>Highest F♯ (F♯7)</strong></td></tr>
+              <tr data-now={mode === 1}><td>Speakers off with headphones</td><td><strong>Highest F (F7)</strong></td></tr>
+            </tbody>
+          </table>
           <button type="button" class="plain" onClick={() => setOpen(false)}>Done</button>
         </div>
       )}
