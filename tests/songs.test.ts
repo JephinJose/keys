@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KeysApp } from '../src/app';
 import { stickName } from '../src/piano/songPlayer';
+import { encodeWav } from '../src/piano/wav';
 import type { DemoTransport } from '../src/transport/demo';
 import type { KeyValueStore } from '../src/util/storage';
 
@@ -181,4 +182,20 @@ describe('songs on the USB stick', () => {
     await tick(5000);
     expect(piano.get('recorderPlay')).toBe(0);
   });
+});
+
+describe('files for the stick', () => {
+  const samples = (wav: ArrayBuffer) => [...new Int16Array(wav, 44)];
+  it('are 44.1 kHz, 16-bit and stereo', () => {
+    const wav = encodeWav([Float32Array.of(0, 0.5, -1), Float32Array.of(0.25, -0.5, 1)]);
+    const view = new DataView(wav);
+    const text = (at: number) => String.fromCharCode(...new Uint8Array(wav, at, 4));
+    expect([text(0), text(8), text(12), text(36)]).toEqual(['RIFF', 'WAVE', 'fmt ', 'data']);
+    expect([view.getUint32(4, true), view.getUint16(20, true), view.getUint16(22, true), view.getUint32(24, true), view.getUint32(28, true), view.getUint16(32, true), view.getUint16(34, true), view.getUint32(40, true)])
+      .toEqual([wav.byteLength - 8, 1, 2, 44100, 176400, 4, 16, 12]);
+    expect(samples(wav)).toEqual([0, 8192, 16384, -16384, -32768, 32767]);
+  });
+  it('play one channel on both sides', () => expect(samples(encodeWav([Float32Array.of(0.5)]))).toEqual([16384, 16384]));
+  it('are turned down when too loud, not clipped', () =>
+    expect(samples(encodeWav([Float32Array.of(2, 1, -2)]))).toEqual([32767, 32767, 16384, 16384, -32768, -32768]));
 });

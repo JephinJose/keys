@@ -23,10 +23,9 @@ export async function copyText(text: string): Promise<boolean> {
  * iOS share sheet where available, otherwise a download. Resolves false if the
  * user closed the sheet, so nothing was kept.
  */
-export async function exportText(text: string, name: string, type = 'text/plain'): Promise<boolean> {
-  // Some browsers only share plain text files; the name still says .json.
-  for (const t of new Set([type, 'text/plain'])) {
-    const file = new File([text], name, { type: t });
+export async function exportFile(content: BlobPart, name: string, types: string[]): Promise<boolean> {
+  for (const type of new Set(types)) {
+    const file = new File([content], name, { type });
     if (!navigator.canShare?.({ files: [file] })) continue;
     try {
       await navigator.share({ files: [file] });
@@ -36,7 +35,7 @@ export async function exportText(text: string, name: string, type = 'text/plain'
       break; // sharing is blocked here: fall back to a download
     }
   }
-  const url = URL.createObjectURL(new Blob([text], { type }));
+  const url = URL.createObjectURL(new Blob([content], { type: types[0] }));
   const link = document.createElement('a');
   link.href = url;
   link.download = name;
@@ -44,3 +43,6 @@ export async function exportText(text: string, name: string, type = 'text/plain'
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
   return true;
 }
+
+/** Some browsers only share plain text files; the name still says .json. */
+export const exportText = (text: string, name: string, type = 'text/plain') => exportFile(text, name, [type, 'text/plain']);

@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
 import { MAX_SONGS, stickName } from '../piano/songPlayer';
+import { convertSong } from '../piano/wav';
 import { useChanges } from './hooks';
 import { PlayIcon } from './icons';
 import { usePager } from './Paged';
+import { exportFile } from './share';
 
 /** How often the piano is asked whether the song still plays. */
 const CHECK_MS = 2000;
@@ -63,7 +65,7 @@ function Deck({ app, connected, asking, known, editing, find, cancel }: {
   }, [since]);
   const live = connected && playing;
   const state = !connected ? 'Not connected' : busy ? 'Working' : playing ? 'Playing' : 'Stopped';
-  const hint = editing ? `Name the files on the stick ${stickName(0)}, ${stickName(1)} and so on, without gaps and not in folders. They must be WAV files of 44.1 kHz and 16-bit.`
+  const hint = editing ? `Plug the stick into this device. Choose a file for each song, then save it on the stick, not in a folder. Keep the name Keys gives it, ${stickName(0)} for song 1. Files already on the stick only need a title.`
     : !connected ? 'Connect the piano to play the songs on its USB stick.'
     : asking ? 'On the piano, hold the play button and press C♯7, the C♯ near the right end. Without that it plays its own recording. Then tap the song you hear.'
     : null;
@@ -134,21 +136,54 @@ function EditList({ app }: { app: KeysApp }) {
   }, [titles.length]);
   return (
     <div class="paged record-list" ref={ref}>{pager}
-      {titles.length === 0 && <p class="hint">Add a song for each file, in the order of their numbers, and give it a title.</p>}
+      {titles.length === 0 && <p class="hint">Tap Add a song, then choose any song on this device. Keys makes a file of it that the piano can play.</p>}
       <ol>{titles.map((_, i) => <TitleRow key={i} app={app} index={i} />)}</ol>
     </div>
   );
 }
 
+/** A song's file on its way to the stick. */
+type Conversion = { state: 'none' | 'working' } | { state: 'ready' | 'saved'; wav: ArrayBuffer };
+
 function TitleRow({ app, index }: { app: KeysApp; index: number }) {
+  const { songs } = app;
   // Its own copy: the page redraws while you type, and the stored title has no spaces at its ends.
-  const [text, setText] = useState(app.songs.titles[index]);
+  const [text, setText] = useState(songs.titles[index]);
+  const [file, setFile] = useState<Conversion>({ state: 'none' });
+  const [error, setError] = useState('');
+  const rename = (title: string) => { setText(title); songs.rename(index, title); };
+  const convert = async (chosen: File | undefined) => {
+    if (!chosen) return;
+    setError('');
+    setFile({ state: 'working' });
+    try {
+      const wav = await convertSong(chosen);
+      setFile({ state: 'ready', wav });
+      if (!songs.titles[index]) rename(chosen.name.replace(/\.[^.]+$/, ''));
+    } catch (e) {
+      setFile({ state: 'none' });
+      setError((e as Error).message);
+    }
+  };
+  // A tap of its own: the share sheet only opens straight from one, and converting takes a while.
+  const save = async (wav: ArrayBuffer) => {
+    if (await exportFile(wav, stickName(index), ['audio/wav'])) setFile({ state: 'saved', wav });
+  };
   return (
     <li class="take">
       <span class="song-number">{index + 1}</span>
       <input type="text" aria-label={`Title of song ${index + 1}`} value={text} placeholder={stickName(index)} autoComplete="off"
-        onInput={(e) => { setText(e.currentTarget.value); app.songs.rename(index, e.currentTarget.value); }}
-        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+        onInput={(e) => rename(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+      {'wav' in file
+        ? <button type="button" class={`small ${file.state === 'ready' ? 'save' : ''}`} aria-label={`Save ${stickName(index)}`} onClick={() => void save(file.wav)}>{file.state === 'ready' ? 'Save' : 'Save again'}</button>
+        : (
+          <label class="button small" aria-busy={file.state === 'working'}>
+            {file.state === 'working' ? 'Converting…' : 'Choose file'}
+            <input type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.aif,.aiff,.flac" class="sr-only" aria-label={`File for song ${index + 1}`} disabled={file.state === 'working'}
+              onChange={(e) => { void convert(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
+          </label>
+        )}
+      {error && <p role="alert">{error}</p>}
     </li>
   );
 }

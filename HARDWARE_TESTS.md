@@ -46,6 +46,8 @@ song while none plays, and only stop a playing one. Writing the song number does
 Files named R068_00N take place N; other names work too and come after them. The hidden `._` files that iPhone and Mac add seem to take places
 too, and are silent. A WAV of 48 kHz and 24-bit takes a place but does not play.
 2026-12-22, version 7bc7a92: without C♯7 first, the switch plays the recording in the piano's own memory instead of the stick.
+2026-12-22, iPhone, Songs page: switching between songs 1 and 4 many times always played the right one, so 0.4 s between steps is
+enough. A song stops at its end, and the piano does not go on to the next.
 Still open: the live state table, and most of the rest on iPhone and iPad.
 
 ## Before you start
@@ -199,11 +201,12 @@ Can Keys run the WAV files on a stick in the piano? Formatting erases the stick,
 | G1 | Play all three songs from the piano | They play in the order of their numbers. **Write down if not** | [ ] | [ ] | [ ] |
 | G2 | Lab, Addresses, Start the WAV test. Start Song 2 from the piano as it asks, then leave the piano alone | It stops and starts the song by itself | [ ] | [ ] | [ ] |
 | G3 | Tap the song you hear after each command, and tap at the first sound when it times the start | It ends with "Done." and the song is stopped. **Copy the report from Lab, Overview: it says if Next, Previous and the song number work** | [ ] | [ ] | [ ] |
-| G4 | Songs: add four titles, start a song on the piano, tap the one you hear, then tap song 4 and song 1 in turn, ten times | The right song plays each time. **If not, the piano misses quick steps: write down which song played** | [ ] | [ ] | [ ] |
+| G4 | Songs: add four titles, start a song on the piano, tap the one you hear, then tap song 4 and song 1 in turn, ten times | The right song plays each time. **If not, the piano misses quick steps: write down which song played** | [ ] | [x] | [ ] |
 | G5 | Stop a song halfway, wait, and play it again from Songs | **Write down if it goes on where it was or starts over** | [ ] | [ ] | [ ] |
-| G6 | Let a song play to its end with Songs open | It says Stopped within two seconds. **Write down if the piano goes on to the next song** | [ ] | [ ] | [ ] |
+| G6 | Let a song play to its end with Songs open | It says Stopped within two seconds. **Write down if the piano goes on to the next song** | [ ] | [x] | [ ] |
 | G7 | Switch the piano off and on, open Songs, then hold play and press C♯7 as it asks | It plays a song from the stick, and Songs plays nothing before you tap the one you hear | [ ] | [ ] | [ ] |
 | G8 | Play the recording in the piano's memory (just press play after switching on). Lab, Addresses, Start the WAV test, tap Song 2 plays, then stop the test | **Copy line 1 of the log.** If the song number is not 0 0 0, Keys can tell the recording from the stick | [ ] | [ ] | [ ] |
+| G9 | On the iPhone, with the stick in it: Songs, Edit list, Add a song, Choose file, pick an MP3 or M4A, then Save and choose the stick. Put the stick in the piano and play it | Keys saves R068_00N.wav, and the piano plays the whole song at the right speed and pitch. **Write down if the share sheet does not open** | n/a | [ ] | [ ] |
 
 ## M. Piano and organ pads
 

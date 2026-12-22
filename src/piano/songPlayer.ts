@@ -6,7 +6,7 @@ import type { PianoSession } from './session';
 
 const KEY = 'keys.songs';
 export const MAX_SONGS = 99;
-/** Between two steps through the songs. A guess on the safe side: a step the piano misses would put the count off. */
+/** Between two steps through the songs. Reliable on a real FP-30; a step the piano misses would put the count off. */
 const STEP_MS = 400;
 /** How long the piano may take to say that a song started or stopped. */
 const SWITCH_MS = 2500;

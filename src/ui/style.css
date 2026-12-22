@@ -1131,6 +1131,10 @@ button.song[aria-current] .row-words { color: var(--right); }
 .deck-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .songs .record-deck .small { min-height: 40px; margin: auto 0 0; padding: 4px 12px; font-size: 15px; }
 .songs .record-list .small { margin: 0; }
+.songs .record-list li:has(> [role='alert']) { flex-wrap: wrap; }
+.songs .record-list li > [role='alert'] { flex-basis: 100%; margin: 0; font-size: 14px; }
+.songs .record-list label.small { flex: none; width: auto; display: grid; place-items: center; background: var(--fill); color: var(--ink); }
+.songs .record-list .save { background: var(--right); color: #000; }
 
 /* Playhead, after Apple's own players: a thin track that firms up under the finger, times in tabular figures. */
 .pause-bars { width: 12px; height: 15px; border-inline: 4px solid currentColor; }

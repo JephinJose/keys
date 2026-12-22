@@ -4,7 +4,7 @@ A stage controller for the Roland FP-30 (the original, not the FP-30X), for iPho
 
 The presets are the app: piano and organ pads, one tap each, with the sound that plays shown above them as on a keyboard. Transpose, volume, brightness and effects are always at hand, and the drawn keyboard lights the keys you play. Transpose belongs to the keyboard, unless a preset has its own. Stage view shows the same presets big, with the usual places beside it. The Presets page is where they are edited, starred and put in order.
 
-The Songs page plays the WAV files on a USB stick in the piano, under your own titles.
+The Songs page plays the WAV files on a USB stick in the piano, under your own titles. It also turns songs on your device into WAV files the piano can play.
 
 Sounds marked with a USB sign are in the FP-30 but not on its panel. Only an app can play them, so they need a cable. They also allow what the panel does not: an equalizer, effects, temperaments, and two sounds on the right with another on the left.
 
