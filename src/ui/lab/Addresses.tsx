@@ -8,8 +8,8 @@ import { hexAddress } from './LiveTable';
 import { SPEAKER_CANDIDATES, findSpeakerSwitch, hex } from '../../lab/speakerSearch';
 import { LIGHT_CANDIDATES, currentTone, restoreTone, tryLight } from '../../lab/lightTest';
 import {
-  DELAY_TRIES, SONG_STEPS, STICK_NAMES, answersFor, comparePair, describeDelays, describeSong, readSong, runSongStep, skipReason,
-  startTimed, stopSong, watchStatus, type Answers, type AskedStep, type Heard, type SongReading, type SongStep, type StepResult,
+  DELAY_TRIES, SONG_STEPS, STICK_NAMES, answersFor, describeDelays, describeSong, describeStep, needsSwitch, runSongStep, setPlaying,
+  startTimed, type AskedStep, type Heard, type SongStep, type StepResult,
 } from '../../lab/usbSongs';
 import { toneName, type Tone } from '../../protocol/tones';
 
@@ -194,68 +194,69 @@ function StartDelay({ app, onDone }: { app: KeysApp; onDone: (line: string) => v
 function UsbSongTest({ app, show }: LabProps) {
   const { session } = app.rig;
   const { busy, error, run } = useJob();
-  /** The songs started from the piano so far; null when the test is not running. */
-  const [songs, setSongs] = useState<SongReading[] | null>(null);
-  const [answers, setAnswers] = useState<Answers>({});
+  const [running, setRunning] = useState(false);
+  /** The song heard last, to compare the next one with. */
+  const [song, setSong] = useState<Heard>('Song 2');
+  /** The switch stopped the song, so steps that need silence can run. */
+  const [switchWorks, setSwitchWorks] = useState(true);
   /** The step waiting for the player. The start delay has no result to ask about. */
   const [step, setStep] = useState<{ name: AskedStep; result: StepResult } | { name: 'delay' } | null>(null);
+  /** The step to send next, kept so a step that failed can be tried again. */
+  const [next, setNext] = useState<{ after: SongStep | null; works: boolean } | null>(null);
   const [log, setLog] = useState<string[]>([]);
   const note = (line: string) => { setLog((lines) => [...lines, line]); app.findings.notes.push(`USB WAV files: ${line}`); };
 
   // Each step changes the length of the text, which moves the test to another page: turn along.
   const shown = useRef(false);
   useLayoutEffect(() => {
-    if (songs || shown.current) show(songs ? '.wav-test .together' : '.wav-test');
-    shown.current = songs !== null;
-  }, [songs, step]);
+    if (running || shown.current) show(running ? '.wav-test .together' : '.wav-test');
+    shown.current = running;
+  }, [running, step, busy]);
 
   const finish = async (line: string) => {
-    setSongs(null);
+    setRunning(false);
     setStep(null);
+    setNext(null);
     note(line);
-    await stopSong(session);
+    await setPlaying(session, false);
   };
-  /** Goes on to the next step that can tell us something. */
-  const goOn = async (after: SongStep | null, [first, second]: SongReading[], heard: Answers) => {
+  /** Goes on to the step after this one that can run. */
+  const goOn = async (after: SongStep | null, works: boolean) => {
     setStep(null);
-    for (const name of SONG_STEPS.slice(after ? SONG_STEPS.indexOf(after) + 1 : 0)) {
-      const skipped = skipReason(name, heard, { first, second });
-      if (skipped) note(skipped);
-      else return setStep(name === 'delay' ? { name } : { name, result: await runSongStep(session, name, { first, second }) });
-    }
-    await finish('Done.');
+    setNext({ after, works });
+    const name = SONG_STEPS.slice(after ? SONG_STEPS.indexOf(after) + 1 : 0).find((s) => works || !needsSwitch(s));
+    if (!name) return finish('Done.');
+    setStep(name === 'delay' ? { name } : { name, result: await runSongStep(session, name) });
   };
-  const start = () => { setLog([]); setAnswers({}); setSongs([]); };
-  const plays = () => run(async () => {
-    const reading = await readSong(session);
-    const next = [...songs!, reading];
-    note(`${next.length === 1 ? 'First' : 'Second'} song, started on the piano: ${describeSong(reading)}.`);
-    setSongs(next);
-    if (next.length < 2) return;
-    note(comparePair({ first: next[0], second: next[1] }));
-    note(await watchStatus(session));
-    await goOn(null, next, {});
+  const start = () => { setLog([]); setSong('Song 2'); setSwitchWorks(true); setStep(null); setNext(null); setRunning(true); };
+  const begin = () => run(async () => {
+    note(`Song 2 started on the piano: ${await describeSong(session)}.`);
+    await goOn(null, true);
   });
   const answer = (name: AskedStep, result: StepResult, heard: Heard) => run(async () => {
-    note(`${result.sent}. ${result.question} ${heard}. Now ${describeSong(result.reading)}.`);
-    const all = { ...answers, [name]: heard };
-    setAnswers(all);
-    await goOn(name, songs!, all);
+    note(describeStep(name, result, song, heard));
+    let works = switchWorks;
+    if (name === 'stop') {
+      works = heard === 'Yes';
+      setSwitchWorks(works);
+      if (!works) note('Skipped every step that needs the switch.');
+    } else setSong(heard);
+    await goOn(name, works);
   });
-  const timed = (line: string) => run(async () => { note(line); await goOn('delay', songs!, answers); });
+  const timed = (line: string) => run(async () => { note(line); await goOn('delay', switchWorks); });
 
   return (
     <section class="wav-test">
       <h2>WAV files on a USB stick</h2>
       {/* Out of the way while the test runs, so a question and its buttons share a page. */}
-      {songs === null && (
+      {!running && (
         <>
           <p>
-            The piano plays WAV files from a USB stick by itself. This tests whether an app can stop, start and choose them, and how
-            long they take to start.
+            The piano plays WAV files from a USB stick by itself, and an app can stop them. This tests whether an app can also start
+            and choose them, and how long they take to start.
           </p>
           <p>
-            Format the stick on the piano. Then put three songs on it, not in folders, named {STICK_NAMES[0]}, {STICK_NAMES[1]} and {STICK_NAMES[2]}.
+            Format the stick on the piano. Then put at least three songs on it, not in folders, named {STICK_NAMES[0]}, {STICK_NAMES[1]} and {STICK_NAMES[2]}.
             They must be 44.1 kHz and 16-bit. Pick songs you can tell apart that start straight away.
           </p>
           <p class="hint">
@@ -265,7 +266,7 @@ function UsbSongTest({ app, show }: LabProps) {
         </>
       )}
       {error && <p role="alert">{error}</p>}
-      {songs === null ? (
+      {!running ? (
         <div class="row"><button type="button" disabled={busy} onClick={start}>Start the WAV test</button></div>
       ) : (
         <div class="together" role="group" aria-label="WAV test">
@@ -278,12 +279,15 @@ function UsbSongTest({ app, show }: LabProps) {
                 ))}
               </div>
             </>
-          ) : songs.length === 2 ? <p>{busy ? 'Working. Let the song play…' : 'The test was interrupted. Tap Stop the test, then start again.'}</p> : (
+          ) : busy ? <p>Working. Leave the piano alone and listen…</p> : next ? (
+            <div class="row"><button type="button" onClick={() => run(() => goOn(next.after, next.works))}>Try this step again</button></div>
+          ) : (
             <>
-              <p><strong>{songs.length === 0
-                ? 'On the piano, hold the play button and press C♯7, the C♯ near the right end.'
-                : 'Now hold the play button and press the white key just above C♯7, for the next song.'}</strong></p>
-              <div class="row"><button type="button" disabled={busy} onClick={plays}>{songs.length === 0 ? 'A song from the stick plays' : 'The next song plays'}</button></div>
+              <p><strong>
+                Play Song 2 on the piano: hold the play button and press C♯7, the C♯ near the right end. Then hold it again and press
+                the white key just above. After this, leave the piano alone.
+              </strong></p>
+              <div class="row"><button type="button" onClick={begin}>Song 2 plays</button></div>
             </>
           )}
           <div class="row"><button type="button" class="plain" disabled={busy} onClick={() => run(() => finish('Stopped.'))}>Stop the test</button></div>

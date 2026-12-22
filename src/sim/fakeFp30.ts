@@ -198,6 +198,7 @@ export class FakeFP30 {
     else if (name === 'pushNotifications') this.pushEnabled = data[1] === 1;
     else if (!this.remoteEnabled) return; // documented: settings are ignored until remote control is on
     else if (name === 'metronomeToggle') this.store('metronomeOn', [this.get('metronomeOn') ? 0 : 1]);
+    else if (name === 'songToggle') this.store('recorderPlay', [this.get('recorderPlay') ? 0 : 1]);
     else if (!this.stuck.has(READ_AS[name] ?? name)) this.store(READ_AS[name] ?? name, data);
   }
 

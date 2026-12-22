@@ -18,6 +18,7 @@ function DemoControls({ transport }: { transport: DemoTransport }) {
       <h2>Demo piano controls</h2>
       <div class="row">
         <button type="button" onClick={() => piano.panelSet('ambience', (piano.get('ambience') + 1) % 5)}>Change ambience</button>
+        <button type="button" onClick={() => piano.panelSet('recorderPlay', piano.get('recorderPlay') ? 0 : 1)}>Play or stop a song</button>
         <button type="button" onClick={() => piano.panelSet('tone', { category: 1, index: (piano.get('tone').index + 1) % 7 })}>Change tone</button>
         <button type="button" onClick={() => { piano.keyDown(60); setTimeout(() => piano.keyUp(60), 400); }}>Press a key</button>
         <button type="button" aria-pressed={chord} onClick={() => {

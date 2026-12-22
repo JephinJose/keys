@@ -38,7 +38,10 @@ If the piano ever stays silent, switch it off and on again.
 round trip 1.8 ms median and 4.1 ms worst, every send gap 18 of 18, Local Control works, GS sounds work.
 Version f41d3ae: transpose from the app moves the hidden sounds, but the FP-30 does not move its own. Since then, Keys plays the
 hidden twin of a built-in sound while transpose is not 0 (N5 and N8).
-Still open: the live state table, and everything on iPhone and iPad.
+2026-12-22, iPhone over USB, version 50ea19e: WAV files named R068_001.wav and on play from a stick. The play/stop switch (01000505)
+stops them, and the piano says whether one plays. Writing 01000103 = 0 does not stop them, the position stays at 1, and the song number is
+0 0 0 for every song. Previous (0100050A) and Next (0100050B) did nothing, but were only sent while no song played.
+Still open: the live state table, and most of the rest on iPhone and iPad.
 
 ## Before you start
 
@@ -189,8 +192,8 @@ Can Keys run the WAV files on a stick in the piano? Formatting erases the stick,
 | # | Do this | You should see or hear | USB Mac | USB iOS | Bluetooth iOS |
 |---|---|---|---|---|---|
 | G1 | Play all three songs from the piano | They play in the order of their numbers. **Write down if not** | [ ] | [ ] | [ ] |
-| G2 | Lab, Addresses, Start the WAV test. Start two songs from the piano as it asks | **Write down if the song number changed, and if anything moved while the song played** | [ ] | [ ] | [ ] |
-| G3 | Answer what you hear after each command, and tap at the first sound when it times the start | It ends with "Done." and the song is stopped. Copy the report from Lab, Overview | [ ] | [ ] | [ ] |
+| G2 | Lab, Addresses, Start the WAV test. Start Song 2 from the piano as it asks, then leave the piano alone | It stops and starts the song by itself | [ ] | [ ] | [ ] |
+| G3 | Tap the song you hear after each command, and tap at the first sound when it times the start | It ends with "Done." and the song is stopped. **Copy the report from Lab, Overview: it says if Next, Previous and the song number work** | [ ] | [ ] | [ ] |
 | G4 | Add a fourth WAV with an ordinary name, such as `test.wav` | **Write down if the piano plays it** | [ ] | n/a | n/a |
 
 ## M. Piano and organ pads

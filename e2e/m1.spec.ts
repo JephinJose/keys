@@ -71,39 +71,51 @@ test('unverified addresses can be written and read back', async ({ page }, info)
   await page.screenshot({ path: info.outputPath('addresses.png'), fullPage: true });
 });
 
-test('the WAV test asks after each command, times the start, and logs it all', async ({ page }, info) => {
+test('the WAV test asks which song plays after each command, times the start, and logs it all', async ({ page }, info) => {
   await page.goto('/');
   await openDemoLab(page);
+  await button(page, 'Play or stop a song').click();
   await button(page, 'Addresses').click();
   await button(page, 'Start the WAV test').click();
   await page.waitForTimeout(400);
-  await expect(button(page, 'A song from the stick plays')).toBeInViewport();
-  await button(page, 'A song from the stick plays').click();
-  await button(page, 'The next song plays').click();
+  await expect(button(page, 'Song 2 plays')).toBeInViewport();
+  await button(page, 'Song 2 plays').click();
   const test = page.getByRole('group', { name: 'WAV test' });
   const log = page.getByRole('list', { name: 'WAV test log' });
-  await expect(test).toContainText('Did the song stop?', { timeout: 15_000 });
+  await expect(test).toContainText('Did the song stop?', { timeout: 10_000 });
   await button(page, 'Yes').click();
-  await expect(test).toContainText('Does the same song from the stick play again?', { timeout: 10_000 });
-  await button(page, 'Yes').click();
-  await expect(log).toContainText('Play/stop switch: not needed');
+  await expect(test).toContainText('Which song plays now?', { timeout: 10_000 });
+  await button(page, 'Song 2').click();
   for (let i = 1; i <= 3; i++) {
     await expect(test).toContainText(`Try ${i} of 3`);
     await button(page, 'Start the song').click();
     await button(page, 'I hear it').click();
   }
   await expect(log).toContainText('Start delay:');
-  await expect(test).toContainText('Did it go to the song before', { timeout: 10_000 });
+  await expect(test).toContainText('Which song plays now?', { timeout: 10_000 });
   // The question and every answer are on one page, or each command would need a page turn.
-  const [question, last] = await Promise.all([test.getByText('Did it go to the song before'), button(page, 'Stop the test')].map((x) => x.boundingBox()));
-  expect(Math.abs(question!.x - last!.x)).toBeLessThan(5);
-  expect(last!.y).toBeGreaterThan(question!.y);
-  await expect(button(page, 'Yes')).toBeInViewport();
+  await expect(test.getByText('Which song plays now?')).toBeInViewport();
+  for (const name of ['Song 1', 'Something else', 'Stop the test']) await expect(button(page, name)).toBeInViewport();
   await noSidewaysScroll(page);
   await page.screenshot({ path: info.outputPath('wav-test.png') });
+  await button(page, 'Song 3').click();
+  await expect(log).toContainText('Next on a playing song. Song 2 before, Song 3 after.');
+  await expect(test).toContainText('Which song plays now?', { timeout: 10_000 });
   await button(page, 'Stop the test').click();
   await expect(button(page, 'Start the WAV test')).toBeInViewport();
   await expect(log.getByRole('listitem').last()).toHaveText('Stopped.');
+});
+
+test('a WAV test step that fails can be tried again', async ({ page }) => {
+  await page.goto('/');
+  await openDemoLab(page);
+  await button(page, 'Addresses').click();
+  await button(page, 'Start the WAV test').click();
+  await button(page, 'Song 2 plays').click(); // but the demo piano plays nothing
+  await expect(page.getByRole('alert')).toContainText('No song plays');
+  await expect(button(page, 'Try this step again')).toBeInViewport();
+  await button(page, 'Stop the test').click();
+  await expect(button(page, 'Start the WAV test')).toBeInViewport();
 });
 
 test('reconnects after a drop', async ({ page }) => {
