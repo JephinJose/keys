@@ -146,6 +146,32 @@ test('several songs chosen at once become rows of their own', async ({ page }) =
   await expect(button(page, 'Save R068_003.wav')).toBeInViewport();
 });
 
+test('a song that Keys made has a playhead, until a jump leaves the place unknown', async ({ page }, info) => {
+  await page.addInitScript(() => localStorage.setItem('keys.songs', JSON.stringify({ titles: ['Misty', 'Wave'], lengths: [8000, null], at: 0 })));
+  await startDemo(page);
+  await nav(page, 'Songs');
+  await button(page, 'Still on Misty').click();
+  const head = page.getByRole('progressbar', { name: 'Playhead' });
+  await expect(head).toHaveAttribute('aria-valuetext', '0:00 of 0:08');
+  await button(page, 'Play Misty').click();
+  await expect(head).toHaveAttribute('aria-valuenow', '3');
+  for (const name of ['Pause', 'Forward', 'Wrong song?']) await expect(button(page, name)).toBeInViewport({ ratio: 1 });
+  await noSidewaysScroll(page);
+  await page.screenshot({ path: info.outputPath('songs-playhead.png') });
+  await button(page, 'Forward').click();
+  await expect(head).toHaveAttribute('aria-valuetext', 'Not known after a jump');
+  await button(page, 'Stop').click();
+  await expect(head).toHaveAttribute('aria-valuenow', '0');
+  await button(page, 'Next').click();
+  await expect(head).toHaveCount(0); // Keys never had this one's file
+
+  await button(page, 'Edit list').click();
+  await page.getByLabel('File for song 2', { exact: true }).setInputFiles({ name: 'Wave.wav', mimeType: 'audio/wav', buffer: studioWav() });
+  await expect(button(page, 'Save R068_002.wav')).toBeVisible();
+  await button(page, 'Done').click();
+  await expect(head).toHaveCount(1);
+});
+
 test('a copied song file can be pasted, into its row or as new songs', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('keys.settings', JSON.stringify({ introSeen: true })));
   await page.goto('/');

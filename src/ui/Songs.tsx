@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
 import { isIos } from '../host';
 import { MAX_SONGS, stickName, type SongPlayer } from '../piano/songPlayer';
-import { convertSong } from '../piano/wav';
+import { convertSong, wavLength } from '../piano/wav';
 import { useChanges } from './hooks';
 import { ForwardIcon, NextIcon, PlayIcon, PreviousIcon, RewindIcon } from './icons';
 import { VolumeSlider } from './PlayControls';
@@ -66,7 +66,7 @@ function Deck({ app, connected, asking, known, editing, find, cancel }: {
     return () => clearInterval(id);
   }, [since]);
   const state = !connected ? 'Not connected' : winding ? (winding === 1 ? 'Forward' : 'Rewind') : busy ? 'Working' : playing ? 'Playing' : paused ? 'Paused' : 'Stopped';
-  const hint = editing ? `Plug the stick into this device. ${canPaste ? 'Choose or paste' : 'Choose'} your songs, one or several at once. Save each on the stick, not in a folder. Keep the names Keys gives them, like ${stickName(0)}. Files already on the stick only need a title.`
+  const hint = editing ? `With the stick in this device, ${canPaste ? 'choose or paste' : 'choose'} songs and save each on it, not in a folder, under the name Keys gives, like ${stickName(0)}. For one already there, a title is enough. Choose its file too to see the playhead.`
     : !connected ? 'Connect the piano to play the songs on its USB stick.'
     : asking ? 'On the piano, hold play and press C♯7, near the right end. Without that it plays its own recording. Then tap the song you hear.'
     : null;
@@ -77,6 +77,7 @@ function Deck({ app, connected, asking, known, editing, find, cancel }: {
         <span class="deck-state">{state}</span>
         <strong class="deck-title">{asking ? 'Which song?' : at === null ? 'Songs' : songs.name(at)}</strong>
         <span class="deck-time" aria-label="Time played">{connected && !asking && songs.moved ? '-:--' : length(connected && !asking ? songs.elapsed() : 0)}</span>
+        {!asking && !editing && at !== null && <Playhead total={songs.lengthOf(at)} at={!connected ? 0 : songs.moved ? null : songs.elapsed()} />}
       </div>
       {asking || editing ? (
         <div class="deck-buttons">
@@ -107,6 +108,21 @@ function Deck({ app, connected, asking, known, editing, find, cancel }: {
           ? <button type="button" class="small plain" onClick={cancel}>{songs.sure ? 'Cancel' : `Still on ${songs.name(at!)}`}</button>
           : <button type="button" class="small plain" onClick={find}>Wrong song?</button>)}
     </aside>
+  );
+}
+
+/** Where the song is. Not for dragging: the piano cannot be sent to a place. After a jump nobody knows, and only the length shows. */
+function Playhead({ total, at }: { total: number | null; at: number | null }) {
+  if (total === null) return null;
+  const now = at === null ? undefined : Math.min(at, total);
+  return (
+    <div class="deck-progress">
+      <span class="deck-track" role="progressbar" aria-label="Playhead" aria-valuemin={0} aria-valuemax={Math.round(total / 1000)}
+        aria-valuenow={now === undefined ? undefined : Math.round(now / 1000)} aria-valuetext={now === undefined ? 'Not known after a jump' : `${length(now)} of ${length(total)}`}>
+        {now !== undefined && <span style={{ width: `${(now / total) * 100}%` }} />}
+      </span>
+      <span aria-label="Length">{length(total)}</span>
+    </div>
   );
 }
 
@@ -246,6 +262,7 @@ function TitleRow({ app, index, hidden, incoming, choose, paste, fail }: {
     try {
       const wav = await convertSong(chosen);
       setFile({ state: 'ready', wav });
+      songs.setLength(index, wavLength(wav));
       if (!songs.titles[index]) rename(chosen.name.replace(/\.[^.]+$/, ''));
     } catch (e) {
       setFile({ state: 'none' });

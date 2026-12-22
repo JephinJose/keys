@@ -32,6 +32,8 @@ export const stickName = (index: number): string => `R068_${String(index + 1).pa
 export class SongPlayer {
   /** By place on the stick. An empty title is allowed. */
   titles: string[] = [];
+  /** In ms, by place. The piano does not say, so only for songs whose file went through Keys. */
+  private lengths: (number | null)[] = [];
   /** The chosen song, or null when nobody knows. */
   at: number | null = null;
   /** The player confirmed the song, and the piano has not been away since. */
@@ -60,6 +62,7 @@ export class SongPlayer {
     try {
       const raw = JSON.parse(store.get(KEY) ?? '{}');
       if (Array.isArray(raw.titles)) this.titles = raw.titles.slice(0, MAX_SONGS).map((t: unknown) => (typeof t === 'string' ? t : ''));
+      if (Array.isArray(raw.lengths)) this.lengths = this.titles.map((_, i) => (raw.lengths[i] > 0 ? Number(raw.lengths[i]) : null));
       if (Number.isInteger(raw.at) && raw.at >= 0 && raw.at < this.titles.length) this.at = raw.at;
     } catch { /* unreadable: start with an empty list */ }
   }
@@ -77,6 +80,11 @@ export class SongPlayer {
     return this.titles[index] || `Song ${index + 1}`;
   }
 
+  /** How long the song is, in ms, or null when Keys never had its file. */
+  lengthOf(index: number): number | null {
+    return this.lengths[index] ?? null;
+  }
+
   // --- the list ---------------------------------------------------------------
 
   add(): void {
@@ -89,9 +97,16 @@ export class SongPlayer {
     this.save();
   }
 
+  /** From the file that goes on the stick at this place. */
+  setLength(index: number, ms: number): void {
+    this.lengths = this.titles.map((_, i) => (i === index ? Math.round(ms) : this.lengthOf(i)));
+    this.save();
+  }
+
   /** Only the last one: the others are tied to their file's number. */
   removeLast(): void {
     this.titles = this.titles.slice(0, -1);
+    this.lengths = this.lengths.slice(0, this.titles.length);
     if (this.at !== null && this.at >= this.titles.length) this.at = null;
     this.save();
   }
@@ -290,7 +305,7 @@ export class SongPlayer {
   }
 
   private save(): void {
-    this.store.set(KEY, JSON.stringify({ titles: this.titles, at: this.at }));
+    this.store.set(KEY, JSON.stringify({ titles: this.titles, lengths: this.lengths, at: this.at }));
     this.changes.emit();
   }
 }

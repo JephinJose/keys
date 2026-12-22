@@ -33,6 +33,9 @@ export function encodeWav(channels: Float32Array[]): ArrayBuffer {
   return buffer;
 }
 
+/** How long a WAV from encodeWav plays, in ms. */
+export const wavLength = (wav: ArrayBuffer): number => ((wav.byteLength - HEADER) / (WAV_RATE * 4)) * 1000;
+
 let last: Promise<unknown> = Promise.resolve();
 /** Any song this browser can read, as a WAV the piano plays. One at a time: a whole song in memory is a lot for a phone. */
 export function convertSong(file: Blob): Promise<ArrayBuffer> {

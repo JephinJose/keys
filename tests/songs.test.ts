@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KeysApp } from '../src/app';
 import { MOVE_STEPS, describeMove, runMove } from '../src/lab/songMoves';
 import { stickName } from '../src/piano/songPlayer';
-import { encodeWav } from '../src/piano/wav';
+import { encodeWav, wavLength } from '../src/piano/wav';
 import type { DemoTransport } from '../src/transport/demo';
 import type { KeyValueStore } from '../src/util/storage';
 
@@ -275,6 +275,17 @@ describe('songs on the USB stick', () => {
     expect([songs.at, songs.sure]).toEqual([1, false]);
   });
 
+  it('remembers how long a song is, where its file went through Keys', async () => {
+    const { store, songs } = await ready(3);
+    songs.setLength(1, wavLength(encodeWav([new Float32Array(44_100 * 3)])));
+    const again = new KeysApp('demo', store).songs;
+    expect([0, 1, 2, 9].map((i) => again.lengthOf(i))).toEqual([null, 3000, null, null]);
+    again.removeLast();
+    again.removeLast();
+    again.add();
+    expect(again.lengthOf(1)).toBeNull(); // another song now
+  });
+
   it('forgets the place when its song is removed', async () => {
     const { songs } = await ready(2);
     await run(songs.play(1));
@@ -283,7 +294,7 @@ describe('songs on the USB stick', () => {
   });
 
   it('starts empty from storage it cannot read', () => {
-    for (const json of ['{', 'null', '[]', '{"titles":5}', '{"titles":[1],"at":4}']) {
+    for (const json of ['{', 'null', '[]', '{"titles":5}', '{"titles":[1],"at":4}', '{"titles":["a"],"lengths":{"0":"x"}}']) {
       const { songs } = new KeysApp('demo', { get: (k) => (k === 'keys.songs' ? json : null), set: () => {} });
       expect(songs.at).toBeNull();
     }
