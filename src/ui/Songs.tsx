@@ -2,10 +2,10 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
 import { isIos } from '../host';
-import { MAX_SONGS, stickName } from '../piano/songPlayer';
+import { MAX_SONGS, stickName, type SongPlayer } from '../piano/songPlayer';
 import { convertSong } from '../piano/wav';
 import { useChanges } from './hooks';
-import { PlayIcon } from './icons';
+import { ForwardIcon, NextIcon, PlayIcon, PreviousIcon, RewindIcon } from './icons';
 import { VolumeSlider } from './PlayControls';
 import { useRowPages } from './RowPages';
 import { exportFile } from './share';
@@ -57,14 +57,15 @@ function Deck({ app, connected, asking, known, editing, find, cancel }: {
   app: KeysApp; connected: boolean; asking: boolean; known: boolean; editing: boolean; find: () => void; cancel: () => void;
 }) {
   const { songs } = app;
-  const { at, playing, paused, busy, since } = songs;
+  const { at, playing, paused, since, winding } = songs;
+  const busy = songs.busy && !songs.onlyWinds; // another tap may cut in on a wind
   const [, tick] = useState(0);
   useEffect(() => {
     if (since === null) return;
     const id = setInterval(() => tick((n) => n + 1), 500);
     return () => clearInterval(id);
   }, [since]);
-  const state = !connected ? 'Not connected' : busy ? 'Working' : playing ? 'Playing' : paused ? 'Paused' : 'Stopped';
+  const state = !connected ? 'Not connected' : winding ? (winding === 1 ? 'Forward' : 'Rewind') : busy ? 'Working' : playing ? 'Playing' : paused ? 'Paused' : 'Stopped';
   const hint = editing ? `Plug the stick into this device. ${canPaste ? 'Choose or paste' : 'Choose'} your songs, one or several at once. Save each on the stick, not in a folder. Keep the names Keys gives them, like ${stickName(0)}. Files already on the stick only need a title.`
     : !connected ? 'Connect the piano to play the songs on its USB stick.'
     : asking ? 'On the piano, hold play and press C♯7, near the right end. Without that it plays its own recording. Then tap the song you hear.'
@@ -75,7 +76,7 @@ function Deck({ app, connected, asking, known, editing, find, cancel }: {
       <div class="deck-display">
         <span class="deck-state">{state}</span>
         <strong class="deck-title">{asking ? 'Which song?' : at === null ? 'Songs' : songs.name(at)}</strong>
-        <span class="deck-time" aria-label="Time played">{length(connected && !asking ? songs.elapsed() : 0)}</span>
+        <span class="deck-time" aria-label="Time played">{connected && !asking && songs.moved ? '-:--' : length(connected && !asking ? songs.elapsed() : 0)}</span>
       </div>
       {asking || editing ? (
         <div class="deck-buttons">
@@ -88,8 +89,12 @@ function Deck({ app, connected, asking, known, editing, find, cancel }: {
             {connected && playing ? pause
               : <button type="button" disabled={!connected || busy || at === null} onClick={() => void songs.start()}><span class="play-tri" />Play</button>}
             <button type="button" class="plain" disabled={!connected || (!playing && !paused)} onClick={() => void songs.stop()}><span class="deck-square" />Stop</button>
-            <button type="button" class="plain" disabled={!connected || busy || !at} onClick={() => void songs.step(-1)}>Previous</button>
-            <button type="button" class="plain" disabled={!connected || busy || at === null || at >= songs.titles.length - 1} onClick={() => void songs.step(1)}>Next</button>
+          </div>
+          <div class="deck-buttons deck-moves">
+            <button type="button" class="plain" aria-label="Previous" disabled={!connected || busy || !at} onClick={() => void songs.step(-1)}><PreviousIcon /></button>
+            <WindButton songs={songs} by={-1} disabled={!connected || at === null} />
+            <WindButton songs={songs} by={1} disabled={!connected || at === null} />
+            <button type="button" class="plain" aria-label="Next" disabled={!connected || busy || at === null || at >= songs.titles.length - 1} onClick={() => void songs.step(1)}><NextIcon /></button>
           </div>
           <VolumeSlider app={app} />
         </>
@@ -102,6 +107,20 @@ function Deck({ app, connected, asking, known, editing, find, cancel }: {
           ? <button type="button" class="small plain" onClick={cancel}>{songs.sure ? 'Cancel' : `Still on ${songs.name(at!)}`}</button>
           : <button type="button" class="small plain" onClick={find}>Wrong song?</button>)}
     </aside>
+  );
+}
+
+/** Winds for as long as it is held; a tap is one jump. */
+function WindButton({ songs, by, disabled }: { songs: SongPlayer; by: 1 | -1; disabled: boolean }) {
+  const release = () => { if (songs.winding === by) songs.release(); };
+  useEffect(() => release, []);
+  return (
+    <button type="button" class="plain" aria-label={by === 1 ? 'Forward' : 'Rewind'} disabled={disabled} data-held={songs.winding === by}
+      onPointerDown={(e) => { if (e.button === 0) void songs.wind(by); }}
+      onPointerUp={release} onPointerCancel={release} onPointerLeave={release} onContextMenu={(e) => e.preventDefault()}
+      onClick={(e) => { if (e.detail === 0) { void songs.wind(by); release(); } }}>
+      {by === 1 ? <ForwardIcon /> : <RewindIcon />}
+    </button>
   );
 }
 

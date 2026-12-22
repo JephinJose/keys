@@ -76,6 +76,8 @@ export class FakeFP30 {
   /** The USB stick: how many places it has, helper files included, and the chosen one. They go round in a loop. */
   songSlots = 8;
   songSlot = 0;
+  /** Presses forward less presses back since the start of the song. */
+  songMoves = 0;
 
   private memory = new Map<number, number>();
   private random: () => number;
@@ -206,7 +208,15 @@ export class FakeFP30 {
     else if (name === 'songNext' || name === 'songPrevious') {
       // As on the real one: a playing song only stops.
       if (this.get('recorderPlay')) this.store('recorderPlay', [0]);
-      else this.songSlot = (this.songSlot + (name === 'songNext' ? 1 : this.songSlots - 1)) % this.songSlots;
+      else {
+        this.songSlot = (this.songSlot + (name === 'songNext' ? 1 : this.songSlots - 1)) % this.songSlots;
+        this.songMoves = 0;
+      }
+    } else if (name === 'songForward') this.songMoves++;
+    else if (name === 'songRewind') this.songMoves = Math.max(0, this.songMoves - 1);
+    else if (name === 'songReset') {
+      this.songMoves = 0;
+      this.store('recorderPlay', [0]);
     } else if (!this.stuck.has(READ_AS[name] ?? name)) this.store(READ_AS[name] ?? name, data);
   }
 

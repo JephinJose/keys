@@ -11,6 +11,8 @@ const STEP_MS = 400;
 /** How long the piano may take to say that a song started or stopped. */
 const SWITCH_MS = 2500;
 const LOOK_MS = 150;
+/** As a held button on the piano repeats. The piano took ten in a row at this pace. */
+const REPEAT_MS = 100;
 
 /** With this name a WAV keeps its place on the stick, whatever else is on it. */
 export const stickName = (index: number): string => `R068_${String(index + 1).padStart(3, '0')}.wav`;
@@ -20,6 +22,8 @@ export const stickName = (index: number): string => `R068_${String(index + 1).pa
  *
  * Known from a real FP-30: a switch plays and pauses the song, and the piano says whether one plays.
  * Next and Previous choose a song, but only while none plays: on a playing song they just pause it.
+ * Rewind and Forward move within the song, playing or paused, and Reset goes back to its start.
+ * The piano never says where in the song it is, so after a move the time is not known.
  * The piano never says which song is chosen, so this counts along, and `here` puts the count right.
  * Until the player holds play and presses C♯7, the switch plays the recording in the piano's own memory, and Keys
  * knows no way to press that for them. So after the piano has been away, nothing plays before the player confirms.
@@ -37,6 +41,12 @@ export class SongPlayer {
   since: number | null = null;
   /** What had played before that, in ms: more than 0 while paused. */
   private played = 0;
+  /** Moved within the song by an unknown stretch: `elapsed` is wrong until it starts over. */
+  moved = false;
+  /** Being wound on (1) or back (-1) right now. */
+  winding: 1 | -1 | 0 = 0;
+  /** The newest command only winds, so another press may take over. */
+  onlyWinds = false;
   busy = false;
   error: string | null = null;
 
@@ -60,7 +70,7 @@ export class SongPlayer {
   }
 
   get paused(): boolean {
-    return !this.playing && this.played > 0;
+    return !this.playing && (this.played > 0 || this.moved);
   }
 
   name(index: number): string {
@@ -105,23 +115,39 @@ export class SongPlayer {
     return this.command((session) => this.switchTo(session, false));
   }
 
-  /** Back to the start, silent. The piano has only a pause, but it forgets where it was when another song is chosen. */
+  /** Back to the start, silent. */
   stop(): Promise<void> {
-    return this.command(async (session, current) => {
+    return this.command(async (session) => {
       await this.switchTo(session, false);
-      if (!current() || this.at === null || !this.sure) return;
-      try {
-        await this.send(session, 'songNext');
-        await delay(STEP_MS);
-        await this.send(session, 'songPrevious'); // whatever came in between, or the count would be off
-      } catch (e) {
-        this.at = null;
-        throw e;
-      }
-      this.played = 0;
-      this.changes.emit();
-      await delay(STEP_MS);
+      await this.send(session, 'songReset');
+      this.fromStart();
     });
+  }
+
+  /** Winds the song on or back until `release`: at least one press, then repeats as from a held button. */
+  wind(by: 1 | -1): Promise<void> {
+    const name = by === 1 ? 'songForward' : 'songRewind';
+    if (this.busy && !this.onlyWinds) return Promise.resolve(); // a song is being chosen or started
+    this.winding = by;
+    const job = this.command(async (session, current) => {
+      await this.send(session, name);
+      this.moved = true;
+      this.changes.emit();
+      for (;;) {
+        await delay(REPEAT_MS);
+        if (this.winding !== by || !current()) return;
+        await this.send(session, name, 1);
+      }
+    });
+    this.onlyWinds = true;
+    return job.finally(() => {
+      if (!this.busy && this.winding) this.release(); // the piano went away
+    });
+  }
+
+  release(): void {
+    this.winding = 0;
+    this.changes.emit();
   }
 
   /** One song on or back. A playing song makes way for the other; without one, it is only chosen. */
@@ -180,6 +206,7 @@ export class SongPlayer {
   /** One command at a time. A newer one waits until the older one has let go, so the switch is never pressed twice. */
   private command(job: (session: PianoSession, current: () => boolean) => Promise<void>): Promise<void> {
     const mine = ++this.latest;
+    this.onlyWinds = false;
     const current = () => mine === this.latest;
     this.busy = true;
     this.error = null;
@@ -209,8 +236,7 @@ export class SongPlayer {
       const by = index > this.at ? 1 : -1;
       await this.send(session, by === 1 ? 'songNext' : 'songPrevious');
       this.at += by;
-      this.played = 0;
-      this.changes.emit();
+      this.fromStart();
       await delay(STEP_MS);
     }
     return current();
@@ -222,9 +248,10 @@ export class SongPlayer {
     await this.send(session, 'songToggle');
     const sent = Date.now();
     const played = this.elapsed(sent);
+    const moved = this.moved;
     while (Date.now() - sent < SWITCH_MS) {
       await delay(LOOK_MS);
-      if ((await this.ask(session)) === on) return this.heard(on, played, sent);
+      if ((await this.ask(session)) === on) return this.heard(on, played, sent, moved);
     }
     throw new Error(on ? 'The song did not start. It must be a WAV of 44.1 kHz and 16-bit, on a stick in the piano.' : 'The song did not pause. Press play on the piano.');
   }
@@ -242,16 +269,24 @@ export class SongPlayer {
   }
 
   /** A change Keys did not make: most likely the song ended, so the next one counts from 0. */
-  private heard(playing: boolean, played = 0, since = Date.now()): void {
+  private heard(playing: boolean, played = 0, since = Date.now(), moved = false): void {
     if (playing === this.playing) return;
     this.playing = playing;
     this.played = played;
+    this.moved = moved;
     this.since = playing ? since : null;
     this.changes.emit();
   }
 
-  private async send(session: PianoSession, name: Extract<ParamName, 'songToggle' | 'songNext' | 'songPrevious'>): Promise<void> {
-    if (!(await session.queue.send(buildParamWrite(name, 0)))) throw new Error('The piano went away.');
+  /** Another song, or this one from its start. */
+  private fromStart(): void {
+    this.played = 0;
+    this.moved = false;
+    this.changes.emit();
+  }
+
+  private async send(session: PianoSession, name: Extract<ParamName, `song${string}`>, value: 0 | 1 = 0): Promise<void> {
+    if (!(await session.queue.send(buildParamWrite(name, value)))) throw new Error('The piano went away.');
   }
 
   private save(): void {

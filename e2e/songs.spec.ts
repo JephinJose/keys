@@ -30,13 +30,23 @@ test('songs on the stick: give titles, find the place, and tap to play', async (
   await expect(page.locator('.deck-state')).toHaveText('Playing');
   await expect(page.locator('.deck-title')).toHaveText('Misty');
   await expect(page.getByLabel('Time played')).not.toHaveText('0:00');
-  for (const name of ['Pause', 'Stop', 'Previous', 'Next', 'Wrong song?', 'Play Wave']) await expect(button(page, name)).toBeInViewport({ ratio: 1 });
+  for (const name of ['Pause', 'Stop', 'Previous', 'Rewind', 'Forward', 'Next', 'Wrong song?', 'Play Wave']) await expect(button(page, name)).toBeInViewport({ ratio: 1 });
   const volume = page.getByRole('slider', { name: 'Volume' });
   await expect(volume).toBeInViewport({ ratio: 1 });
   await volume.fill('30');
   await expect(page.locator('.volume output')).toHaveText('30');
   await noSidewaysScroll(page);
   await page.screenshot({ path: info.outputPath('songs.png') });
+
+  const forward = (await button(page, 'Forward').boundingBox())!;
+  await page.mouse.move(forward.x + 10, forward.y + 10);
+  await page.mouse.down();
+  await expect(page.locator('.deck-state')).toHaveText('Forward');
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: info.outputPath('songs-forward.png') });
+  await page.mouse.up();
+  await expect(page.locator('.deck-state')).toHaveText('Playing');
+  await expect(page.getByLabel('Time played')).toHaveText('-:--'); // the piano does not say where it went
 
   await button(page, 'Next').click();
   await expect(button(page, 'Pause Wave')).toBeVisible();

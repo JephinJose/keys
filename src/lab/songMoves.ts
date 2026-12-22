@@ -6,8 +6,10 @@ import { setPlaying } from './usbSongs';
 /**
  * Can the app move within a WAV on the USB stick? evanraalte/RolandPiano and the FP-30X notes list
  * rewind, forward and back-to-start buttons: 0 for a press, 1 for each repeat while it is held.
- * Nobody has confirmed them on an FP-30, or with a WAV. The piano does not say where it is, so
- * the player listens to a track that speaks its own time.
+ *
+ * Answered on a real FP-30, and used by piano/songPlayer.ts: all three work, playing and paused. How far
+ * one press goes is still open. The piano does not say where it is, so the player listens to a track
+ * that speaks its own time. The test stays for that, and for other pianos and firmware.
  */
 type Button = Extract<ParamName, 'songRewind' | 'songForward' | 'songReset'>;
 export interface MoveStep { name: string; button: Button; times: number; paused: boolean }

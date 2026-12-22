@@ -32,8 +32,8 @@ const ready = async (count = 4) => {
   for (let i = 0; i < count; i++) app.songs.add();
   app.songs.here(0);
   piano.received.length = 0;
-  /** What the app sent to the song switches: T, N and P. */
-  const sent = () => piano.received.map((m) => ({ '01 00 05 05': 'T', '01 00 05 0b': 'N', '01 00 05 0a': 'P' })[
+  /** What the app sent to the song switches: T, N and P, R for back to start, F and B for a move, f and b for its repeats. */
+  const sent = () => piano.received.map((m) => ({ '01 00 05 05': 'T', '01 00 05 0b': 'N', '01 00 05 0a': 'P', '01 00 05 02': 'R', '01 00 05 01': m[12] ? 'f' : 'F', '01 00 05 00': m[12] ? 'b' : 'B' })[
     m[7] === 0x12 ? [...m.slice(8, 12)].map((b) => b.toString(16).padStart(2, '0')).join(' ') : ''] ?? '').join('');
   return { app, store, songs: app.songs, piano, sent };
 };
@@ -151,16 +151,76 @@ describe('songs on the USB stick', () => {
     expect(songs.elapsed()).toBeLessThan(at + 20_500);
   });
 
-  it('stop pauses, then goes one song on and back to load it afresh', async () => {
+  it('stop pauses, then goes back to the start of the same song', async () => {
     const { songs, piano, sent } = await ready();
     await run(songs.play(2));
     piano.received.length = 0;
     await run(songs.stop());
-    expect(sent()).toBe('TNP');
+    expect(sent()).toBe('TR');
     expect([piano.songSlot, songs.at, piano.get('recorderPlay'), songs.elapsed(), songs.paused]).toEqual([2, 2, 0, 0, false]);
   });
 
-  it('a stop on the last song comes back through the loop, and a tap during it cannot upset the count', async () => {
+  it('a tap moves once, and a held button goes on until it is let go', async () => {
+    const { songs, piano, sent } = await ready();
+    await run(songs.play(0));
+    piano.received.length = 0;
+    const tap = songs.wind(1);
+    songs.release();
+    await run(tap);
+    expect(sent()).toBe('F');
+    expect([songs.playing, songs.moved, songs.busy]).toEqual([true, true, false]);
+    piano.received.length = 0;
+    const hold = songs.wind(-1);
+    await tick(1050);
+    expect([songs.winding, songs.busy]).toEqual([-1, true]);
+    songs.release();
+    await run(hold);
+    expect(sent()).toMatch(/^Bb{6,10}$/);
+    expect(piano.violations).toEqual([]);
+  });
+
+  it('does not know the time after a move, until the song starts over', async () => {
+    const { songs } = await ready();
+    const tap = async () => { const job = songs.wind(1); songs.release(); await run(job); };
+    await tap(); // while silent
+    expect([songs.paused, songs.moved]).toEqual([true, true]);
+    await run(songs.start());
+    await run(songs.pause());
+    expect(songs.moved).toBe(true);
+    await run(songs.stop());
+    expect([songs.paused, songs.moved, songs.elapsed()]).toEqual([false, false, 0]);
+    await tap();
+    await run(songs.play(1));
+    expect(songs.moved).toBe(false);
+  });
+
+  it('does not break into a song being chosen, and quick taps all count', async () => {
+    const { songs, piano, sent } = await ready();
+    const playing = songs.play(2);
+    await tick(300);
+    await songs.wind(1);
+    await run(playing);
+    expect([sent(), songs.at, songs.winding]).toEqual(['NNT', 2, 0]);
+    piano.received.length = 0;
+    const taps = [];
+    for (let i = 0; i < 3; i++) { taps.push(songs.wind(1)); songs.release(); await tick(150); }
+    await run(Promise.all(taps).then(() => {}));
+    expect(sent()).toBe('FFF');
+  });
+
+  it('lets go when the piano goes away', async () => {
+    const { app, songs } = await ready();
+    await run(songs.play(0));
+    const hold = songs.wind(1);
+    await tick(300);
+    (app.rig.transport as DemoTransport).drop();
+    await tick(5000);
+    await hold;
+    expect([songs.winding, songs.busy]).toEqual([0, false]);
+    expect(songs.error).not.toBeNull();
+  });
+
+  it('a stop on the last song keeps its place, and a tap during it cannot upset the count', async () => {
     for (const ms of [0, 100, 200, 300, 500, 700, 900]) {
       const { songs, piano } = await ready();
       piano.songSlots = 4;

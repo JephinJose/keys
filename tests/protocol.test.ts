@@ -108,7 +108,7 @@ describe('parameters', () => {
 
   it('refuses every unverified address outside Lab', () => {
     const unverified = PARAM_NAMES.filter((n) => !PARAMS[n].verified);
-    expect(unverified).toHaveLength(10);
+    expect(unverified).toHaveLength(7);
     for (const name of unverified) {
       expect(() => buildParamWrite(name, 1 as never)).toThrow(/Lab/);
       expect(() => buildParamWrite(name, 1 as never, { lab: true })).not.toThrow();

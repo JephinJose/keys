@@ -330,9 +330,9 @@ function SongMoveTest({ app, show }: LabProps) {
       <h2>Rewind and forward in a WAV</h2>
       {!step && (
         <>
-          <p>Other Roland pianos can rewind and wind on in a song. This tests whether this one does so with a WAV from the stick.</p>
+          <p>Tests how far one press of rewind and forward goes in a WAV from the stick.</p>
           <p>Put the time check track on the stick and play it in Songs until it has passed 40 seconds. Then start the test here.</p>
-          <p class="hint">Untested: the piano might do something else. This test writes nothing to the stick.</p>
+          <p class="hint">Type the times you hear: without them the test cannot say how far it went. It writes nothing to the stick.</p>
         </>
       )}
       {error && <p role="alert">{error}</p>}

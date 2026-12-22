@@ -81,11 +81,11 @@ export const PARAMS = {
   songToggle: num(0x01000505, 0, 0, { access: 'w' }),
   songNext: num(0x0100050b, 0, 0, { access: 'w' }),
   songPrevious: num(0x0100050a, 0, 0, { access: 'w' }),
+  // Confirmed too, on a playing and on a paused song: 0 for a press, 1 for each repeat while held. Reset silences a playing song.
+  songRewind: num(0x01000500, 0, 1, { access: 'w' }),
+  songForward: num(0x01000501, 0, 1, { access: 'w' }),
+  songReset: num(0x01000502, 0, 1, { access: 'w' }),
 
-  // From RolandPiano and the FP-30X notes: 0 for a press, 1 for each repeat while held.
-  songRewind: num(0x01000500, 0, 1, { access: 'w', verified: false }),
-  songForward: num(0x01000501, 0, 1, { access: 'w', verified: false }),
-  songReset: num(0x01000502, 0, 1, { access: 'w', verified: false }),
   splitRightShift: unverified(0x01000216),
   dualTone1Shift: unverified(0x01000217),
   headphones3d: unverified(0x0100021b),

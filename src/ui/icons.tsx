@@ -36,6 +36,11 @@ export const MetronomeIcon = () => <Icon><path d="M8.5 4h7L19 20H5L8.5 4zM6.5 15
 export const SpeakerIcon = ({ on }: { on: boolean }) => (
   <Icon><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />{on ? <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" /> : <path d="M16 9.5l5 5M21 9.5l-5 5" />}</Icon>
 );
+const Solid = ({ d }: { d: string }) => <svg class="solid" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={d} /></svg>;
+export const PreviousIcon = () => <Solid d="M5 5h2.5v14H5zM19 5v14L8.5 12z" />;
+export const RewindIcon = () => <Solid d="M12 5.5v13L2.5 12zM21.5 5.5v13L12 12z" />;
+export const ForwardIcon = () => <Solid d="M12 5.5v13l9.5-6.5zM2.5 5.5v13L12 12z" />;
+export const NextIcon = () => <Solid d="M16.5 5H19v14h-2.5zM5 5v14l10.5-7z" />;
 export const PlayIcon = () => <Icon><path d="M8 5v14l11-7z" /></Icon>;
 export const StopIcon = () => <Icon><path d="M7 7h10v10H7z" /></Icon>;
 /** A cloud with two turning arrows: sync. */

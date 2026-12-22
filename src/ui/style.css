@@ -1132,6 +1132,10 @@ button.song .pause-bars { flex: none; margin-right: 6px; }
 button.song[aria-current] .row-words { color: var(--right); }
 .song-number { flex: none; width: 1.8em; text-align: center; font-size: 17px; font-variant-numeric: tabular-nums; color: var(--muted); }
 .deck-buttons.deck-pair { grid-template-columns: 1fr 1fr; }
+.deck-buttons.deck-moves { grid-template-columns: repeat(4, 1fr); }
+.deck-moves button { touch-action: none; }
+.deck-moves button svg { width: 24px; height: 24px; color: inherit; }
+.deck-moves button[data-held='true'] { background: var(--right); color: #000; }
 .songs .record-deck > .small { min-height: 40px; margin: auto 0 0; padding: 4px 12px; font-size: 15px; }
 .songs .record-deck label.volume:not(.button) { background: var(--raised); border-radius: 12px; }
 .songs .record-files > [role='alert'], .songs .record-files > .hint { flex: none; margin: 0 2px; font-size: 14px; }

@@ -208,7 +208,8 @@ Can Keys run the WAV files on a stick in the piano? Formatting erases the stick,
 | G8 | Play the recording in the piano's memory (just press play after switching on). Lab, Addresses, Start the WAV test, tap Song 2 plays, then stop the test | **Copy line 1 of the log.** If the song number is not 0 0 0, Keys can tell the recording from the stick | [ ] | [ ] | [ ] |
 | G9 | On the iPhone, with the stick in it: Songs, Edit list, Add a song, Choose file, pick an MP3 or M4A, then Save and choose the stick. Put the stick in the piano and play it | Keys saves R068_00N.wav, and the piano plays the whole song at the right speed and pitch. **Write down if the share sheet does not open** | n/a | [x] | [ ] |
 | G10 | Tap Stop halfway through a song, wait until it says Stopped, then tap Play. Do this for the first, a middle and the last song | The same song starts from its beginning. **Write down if it goes on where it was, or if another song plays** | [ ] | [ ] | [ ] |
-| G11 | Put a track that speaks its own time on the stick and play it past 40 seconds. Lab, Addresses, Start the rewind test, and answer its eight steps | **Copy the report from Lab, Overview: it says if the app can move within a song** | [ ] | [ ] | [ ] |
+| G11 | Put a track that speaks its own time on the stick and play it past 40 seconds. Lab, Addresses, Start the rewind test, and answer its eight steps | Rewind, forward and back to start all move the song, playing or paused | [ ] | [x] | [ ] |
+| G12 | Play that track in Songs. Tap Forward once and note the times spoken before and after, do it three times, then the same with Rewind. Then hold Forward for five seconds | It moves on while held and plays on when let go. **Write down how many seconds one tap skips, and if it is always the same** | [ ] | [ ] | [ ] |
 
 ## M. Piano and organ pads
 
