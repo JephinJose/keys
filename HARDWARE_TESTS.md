@@ -176,6 +176,17 @@ New, then pick Wurly 200 (E-piano, with the USB sign). It plays straight away.
 Lab, Addresses. Tap Start fresh, change one thing on the piano (for example metronome volume), tap Read again,
 then Add to report. Useful ones: metronome volume, metronome tone, and headphones 3D ambience.
 
+### Songs on a USB stick
+
+Can Keys run the songs on a stick in the piano? Put three songs you can tell apart (MIDI, or WAV at 44.1 kHz and 16-bit) on a stick,
+not in folders, and put it in the piano's USB MEMORY port. If the piano holds a recording you want to keep, save it first:
+hold FUNCTION and press the play button.
+
+| # | Do this | You should see or hear | USB Mac | USB iOS | Bluetooth iOS |
+|---|---|---|---|---|---|
+| G1 | Lab, Addresses, Start the USB song test. Start two songs from the piano as it asks | **Write down if the song number or the text changed between the two** | [ ] | [ ] | [ ] |
+| G2 | Answer what you hear after each command | It ends with "Done." and the song is stopped. Copy the report from Lab, Overview | [ ] | [ ] | [ ] |
+
 ## M. Piano and organ pads
 
 | # | Do this | You should see or hear | USB Mac | USB iOS | Bluetooth iOS |

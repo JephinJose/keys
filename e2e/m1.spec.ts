@@ -71,6 +71,27 @@ test('unverified addresses can be written and read back', async ({ page }, info)
   await page.screenshot({ path: info.outputPath('addresses.png'), fullPage: true });
 });
 
+test('the USB song test asks after each command, and logs the answers', async ({ page }, info) => {
+  await page.goto('/');
+  await openDemoLab(page);
+  await button(page, 'Addresses').click();
+  await button(page, 'Start the USB song test').click();
+  await button(page, 'A song from the stick plays').click();
+  await button(page, 'The next song plays').click();
+  const steps = page.getByRole('group', { name: 'USB song test' });
+  const log = page.getByRole('list', { name: 'USB song test log' });
+  await expect(steps).toContainText('Did the song stop?', { timeout: 10_000 });
+  await steps.scrollIntoViewIfNeeded();
+  await noSidewaysScroll(page);
+  await page.screenshot({ path: info.outputPath('usb-songs.png') });
+  await button(page, 'Nothing happened').click();
+  await expect(steps).toContainText('Did it go to the song before', { timeout: 10_000 });
+  await expect(log).toContainText('Play: skipped');
+  await button(page, 'Stop the test').click();
+  await expect(button(page, 'Start the USB song test')).toBeVisible();
+  await expect(log.getByRole('listitem').last()).toHaveText('Stopped.');
+});
+
 test('reconnects after a drop', async ({ page }) => {
   await page.goto('/');
   await openDemoLab(page);

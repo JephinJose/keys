@@ -6,6 +6,7 @@ import { useChanges, useJob } from '../hooks';
 import { hexAddress } from './LiveTable';
 import { SPEAKER_CANDIDATES, findSpeakerSwitch, hex } from '../../lab/speakerSearch';
 import { LIGHT_CANDIDATES, currentTone, restoreTone, tryLight } from '../../lab/lightTest';
+import { SONG_STEPS, comparePair, describeSong, readSong, runSongStep, stopSong, type SongReading, type StepResult } from '../../lab/usbSongs';
 import { toneName, type Tone } from '../../protocol/tones';
 
 const UNVERIFIED = PARAM_NAMES.filter((n) => !paramDef(n).verified);
@@ -158,6 +159,95 @@ function LightTest({ app }: { app: KeysApp }) {
   );
 }
 
+const HEARD = ['Yes', 'Nothing happened', 'A song from inside the piano', 'Something else'] as const;
+
+/** Tries to run the songs on a USB stick in the piano, one command at a time, and asks what plays. */
+function UsbSongTest({ app }: { app: KeysApp }) {
+  const { session } = app.rig;
+  const { busy, error, run } = useJob();
+  /** The songs started from the piano so far; null when the test is not running. */
+  const [songs, setSongs] = useState<SongReading[] | null>(null);
+  /** The command waiting for an answer. */
+  const [step, setStep] = useState<{ index: number; result: StepResult } | null>(null);
+  const [log, setLog] = useState<string[]>([]);
+  const note = (line: string) => { setLog((lines) => [...lines, line]); app.findings.notes.push(`USB songs: ${line}`); };
+
+  const finish = async (line: string) => {
+    setSongs(null);
+    setStep(null);
+    note(line);
+    await stopSong(session);
+  };
+  /** Sends the next command that can tell us something. */
+  const go = async (from: number, [first, second]: SongReading[]) => {
+    setStep(null);
+    for (let index = from; index < SONG_STEPS.length; index++) {
+      const result = await runSongStep(session, SONG_STEPS[index], { first, second });
+      if (result) return setStep({ index, result });
+      note('Song number: skipped, because it was the same for both songs or could not be read.');
+    }
+    await finish('Done.');
+  };
+  const start = () => { setLog([]); setSongs([]); };
+  const plays = () => run(async () => {
+    const reading = await readSong(session);
+    const next = [...songs!, reading];
+    note(`${next.length === 1 ? 'First' : 'Second'} song, started on the piano: ${describeSong(reading)}.`);
+    setSongs(next);
+    if (next.length < 2) return;
+    note(comparePair({ first: next[0], second: next[1] }));
+    await go(0, next);
+  });
+  const answer = (heard: (typeof HEARD)[number]) => run(async () => {
+    const { index, result } = step!;
+    note(`${result.sent}. ${result.question} ${heard}. Now ${describeSong(result.reading)}.`);
+    if (SONG_STEPS[index] === 'stop' && heard !== 'Yes') {
+      note('Play: skipped, because Stop did not work.');
+      return go(index + 2, songs!);
+    }
+    await go(index + 1, songs!);
+  });
+
+  return (
+    <section>
+      <h2>Songs on a USB stick</h2>
+      <p>
+        The piano plays MIDI and WAV files from a USB stick by itself. This tests whether an app can stop, start and choose them.
+        You need a stick in the piano with at least three songs that you can tell apart, not in folders.
+      </p>
+      <p class="hint">
+        Untested: the piano might do something else. If it holds a recording you want to keep, save it to the stick first: hold
+        FUNCTION and press the play button. This test writes nothing to the stick.
+      </p>
+      {error && <p role="alert">{error}</p>}
+      {songs === null ? (
+        <div class="row"><button type="button" disabled={busy} onClick={start}>Start the USB song test</button></div>
+      ) : (
+        <div role="group" aria-label="USB song test">
+          {step ? (
+            <>
+              <p><strong>{step.index + 1} of {SONG_STEPS.length}: {step.result.question}</strong></p>
+              <p class="hint">Sent: {step.result.sent}. The piano says: {describeSong(step.result.reading)}.</p>
+              <div class="row">
+                {HEARD.map((heard) => <button type="button" key={heard} disabled={busy} onClick={() => answer(heard)}>{heard}</button>)}
+              </div>
+            </>
+          ) : songs.length === 2 ? <p>{busy ? 'Sending…' : 'The test was interrupted. Tap Stop the test, then start again.'}</p> : (
+            <>
+              <p><strong>{songs.length === 0
+                ? 'On the piano, hold the play button and press C♯7, the C♯ near the right end.'
+                : 'Now hold the play button and press the white key just above C♯7, for the next song.'}</strong></p>
+              <div class="row"><button type="button" disabled={busy} onClick={plays}>{songs.length === 0 ? 'A song from the stick plays' : 'The next song plays'}</button></div>
+            </>
+          )}
+          <div class="row"><button type="button" class="plain" disabled={busy} onClick={() => run(() => finish('Stopped.'))}>Stop the test</button></div>
+        </div>
+      )}
+      {log.length > 0 && <ol class="mono search-log" aria-label="USB song test log">{log.map((line, i) => <li key={i}>{line}</li>)}</ol>}
+    </section>
+  );
+}
+
 export function Addresses({ app }: { app: KeysApp }) {
   const { session } = app.rig;
   const { state } = session;
@@ -180,6 +270,7 @@ export function Addresses({ app }: { app: KeysApp }) {
     <>
       <SpeakerSearch app={app} />
       <LightTest app={app} />
+      <UsbSongTest app={app} />
       <section>
         <h2>Watch for changes</h2>
         <p>Tap Start fresh, change one thing on the piano, then tap Read again. Only what moved is listed.</p>

@@ -5,6 +5,7 @@ import { detectHost, midiWebLink } from '../src/host';
 import { roundTrip, summarize, tuneGap } from '../src/lab/timing';
 import { SPEAKER_CANDIDATES, findSpeakerSwitch } from '../src/lab/speakerSearch';
 import { LIGHT_CANDIDATES, currentTone, restoreTone, tryLight } from '../src/lab/lightTest';
+import { SONG_STEPS, comparePair, describeSong, readSong, runSongStep, stopSong } from '../src/lab/usbSongs';
 import { isKnownTone } from '../src/protocol/tones';
 import { applyAndVerify } from '../src/piano/recall';
 import { toHex } from '../src/protocol/bytes';
@@ -278,5 +279,80 @@ describe('tone lights off', () => {
       expect(await run(restoreTone(session, own!))).toBe(true);
       expect(piano.get('tone')).toEqual(own);
     }
+  });
+});
+
+describe('songs on a USB stick', () => {
+  /** A piano with songs 1 to 3 on its stick that takes the commands of other Roland pianos. */
+  const withStick = (piano: DemoTransport['piano'], { numbered = true } = {}) => {
+    const fake = piano as unknown as { write: (address: number, data: Uint8Array) => void; memory: Map<number, number> };
+    const original = fake.write.bind(piano);
+    const stick = { song: 1, writes: [] as number[] };
+    const choose = (song: number) => {
+      stick.song = Math.min(3, Math.max(1, song));
+      if (numbered) [2, 0, stick.song].forEach((byte, i) => fake.memory.set(0x01000210 + i, byte));
+    };
+    const start = (song: number) => { choose(song); piano.panelSet('recorderPlay', 1); };
+    fake.write = (address, data) => {
+      stick.writes.push(address);
+      if (address === 0x0100050a) start(stick.song - 1);
+      else if (address === 0x0100050b) start(stick.song + 1);
+      else if (address === 0x01000210) choose(data[2]);
+      else if (address === 0x01000505) piano.panelSet('recorderPlay', 1 - piano.get('recorderPlay'));
+      else original(address, data);
+    };
+    return { stick, start };
+  };
+  const pairOf = async (session: Parameters<typeof readSong>[0], start: (song: number) => void) => {
+    start(1);
+    const first = await run(readSong(session));
+    start(2);
+    return { first, second: await run(readSong(session)) };
+  };
+
+  it('runs every command, and reads what the piano says after each', async () => {
+    const { session, piano } = await connected();
+    const { stick, start } = withStick(piano);
+    const pair = await pairOf(session, start);
+    expect(comparePair(pair)).toBe('Between the two songs, the song number changed and the text did not change.');
+    const seen: Record<string, [number, number | null]> = {};
+    for (const step of SONG_STEPS) {
+      const result = await run(runSongStep(session, step, pair));
+      seen[step] = [stick.song, result!.reading.playing];
+    }
+    expect(seen).toEqual({ stop: [2, 0], play: [2, 1], previous: [1, 1], next: [2, 1], number: [1, 1], switch: [1, 0] });
+  });
+
+  it('chooses the song that is not up, by a number the piano gave itself', async () => {
+    const { session, piano } = await connected();
+    const { stick, start } = withStick(piano);
+    const pair = await pairOf(session, start);
+    start(1);
+    const result = await run(runSongStep(session, 'number', pair));
+    expect(result).toMatchObject({ sent: 'Song number (01000210 = 2 0 2), then play', question: 'Does the second of your two songs play?' });
+    expect(stick.song).toBe(2);
+  });
+
+  it('sends no song number when both songs had the same one', async () => {
+    const { session, piano } = await connected();
+    const { stick, start } = withStick(piano, { numbered: false });
+    const pair = await pairOf(session, start);
+    stick.writes.length = 0;
+    expect(await run(runSongStep(session, 'number', pair))).toBeNull();
+    expect(stick.writes).toEqual([]);
+  });
+
+  it('stops the song', async () => {
+    const { session, piano } = await connected();
+    withStick(piano).start(1);
+    await run(stopSong(session));
+    expect(piano.get('recorderPlay')).toBe(0);
+  });
+
+  it('says what could not be read, and shows text as text', () => {
+    expect(describeSong({ playing: null, bar: null, number: null, text: null }))
+      .toBe('no answer, bar no answer, song number no answer, text no answer');
+    expect(describeSong({ playing: 1, bar: 4, number: [2, 0, 1], text: [0x41, 0x2e, 0x4d, 0, 0] }))
+      .toBe('playing, bar 4, song number 2 0 1, text "A.M"');
   });
 });
