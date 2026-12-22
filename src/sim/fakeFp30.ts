@@ -73,6 +73,9 @@ export class FakeFP30 {
   /** Cents for C to B on each channel. */
   readonly gsTunings = new Map<number, number[]>();
   panelPedal = false;
+  /** The USB stick: how many places it has, helper files included, and the chosen one. They go round in a loop. */
+  songSlots = 8;
+  songSlot = 0;
 
   private memory = new Map<number, number>();
   private random: () => number;
@@ -127,6 +130,7 @@ export class FakeFP30 {
     this.gsEffectSends.clear();
     this.gsTunings.clear();
     this.panelPedal = false;
+    this.songSlot = 0;
     this.loadDefaults();
   }
 
@@ -199,7 +203,11 @@ export class FakeFP30 {
     else if (!this.remoteEnabled) return; // documented: settings are ignored until remote control is on
     else if (name === 'metronomeToggle') this.store('metronomeOn', [this.get('metronomeOn') ? 0 : 1]);
     else if (name === 'songToggle') this.store('recorderPlay', [this.get('recorderPlay') ? 0 : 1]);
-    else if (!this.stuck.has(READ_AS[name] ?? name)) this.store(READ_AS[name] ?? name, data);
+    else if (name === 'songNext' || name === 'songPrevious') {
+      // As on the real one: a playing song only stops.
+      if (this.get('recorderPlay')) this.store('recorderPlay', [0]);
+      else this.songSlot = (this.songSlot + (name === 'songNext' ? 1 : this.songSlots - 1)) % this.songSlots;
+    } else if (!this.stuck.has(READ_AS[name] ?? name)) this.store(READ_AS[name] ?? name, data);
   }
 
   private channelMessage(bytes: Bytes): void {

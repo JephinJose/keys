@@ -8,19 +8,16 @@ import { delay } from '../util/time';
  * Can the app run WAV files on a USB stick in the piano? The piano plays them by itself
  * (hold play, press C♯7).
  *
- * Known from a real FP-30: the play/stop switch (songToggle) works and the piano says whether
- * a song plays. Stop as a setting (recorderPlay = 0) does nothing to a WAV, the position stays
- * at 1, and the song number is 0 0 0 for every song.
- *
- * Still open, and tested here: previous, next and the song number, from evanraalte/RolandPiano
- * for other Roland pianos. Only the player can hear which song plays, so every step asks.
+ * Answered on a real FP-30, and used by piano/songPlayer.ts: the play/stop switch works, Next and
+ * Previous choose a song while none plays, and the song number does nothing. The test stays for
+ * other pianos and firmware. Only the player can hear which song plays, so every step asks.
  * Nothing here writes to the stick.
  */
 const SONG_NUMBER = { address: 0x01000210, length: 3 };
 const PREVIOUS = 0x0100050a;
 const NEXT = 0x0100050b;
 
-/** The names the piano wants, according to tifrueh/roland-usb, which was made for the FP-30. */
+/** Other names play too, but only these keep their place when a file is added. */
 export const STICK_NAMES = ['R068_001.wav', 'R068_002.wav', 'R068_003.wav'] as const;
 
 /** The piano may have to load the song from the stick first. */

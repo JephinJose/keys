@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
-import { HomeIcon, ListIcon, NewIcon, RecordIcon, SettingsIcon } from './icons';
+import { HomeIcon, ListIcon, NewIcon, RecordIcon, SettingsIcon, SongsIcon } from './icons';
 
-export type Place = 'main' | 'new' | 'presets' | 'record' | 'settings';
+export type Place = 'main' | 'new' | 'presets' | 'record' | 'songs' | 'settings';
 
 /** Always in the same spot, within reach of a thumb. */
 export function NavBar({ place, go }: { place: Place | null; go: (place: Place) => void }) {
@@ -14,6 +14,7 @@ export function NavBar({ place, go }: { place: Place | null; go: (place: Place) 
       {item('new', 'Tone', <NewIcon />)}
       {item('presets', 'Presets', <ListIcon />)}
       {item('record', 'Record', <RecordIcon />)}
+      {item('songs', 'Songs', <SongsIcon />)}
       {item('settings', 'Settings', <SettingsIcon />)}
     </nav>
   );

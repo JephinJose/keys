@@ -23,7 +23,7 @@ export const noSidewaysScroll = async (page: Page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
 /** The bar of places, on every screen. */
-export const nav = (page: Page, name: 'Home' | 'Tone' | 'Presets' | 'Record' | 'Settings') =>
+export const nav = (page: Page, name: 'Home' | 'Tone' | 'Presets' | 'Record' | 'Songs' | 'Settings') =>
   page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true }).click();
 /** Every sound in one list: the chip behind ›. */
 export async function allSounds(page: Page) {

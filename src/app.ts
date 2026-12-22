@@ -8,6 +8,7 @@ import { KeyTracker } from './piano/keyTracker';
 import { panicMessages } from './protocol/channel';
 import { Recorder } from './piano/recorder';
 import { PianoSession } from './piano/session';
+import { SongPlayer } from './piano/songPlayer';
 import { captureValues, createPreset, type Preset } from './presets/preset';
 import { Recaller, type Recall } from './presets/recaller';
 import { LibraryStore } from './store/libraryStore';
@@ -75,6 +76,8 @@ export class KeysApp {
     },
     through: (bytes) => this.rig.player.playing && (this.rig.player.feed(bytes), true),
   }, new PhoneSpeaker());
+  /** The WAV files on the USB stick in the piano. */
+  readonly songs: SongPlayer;
   readonly stage: Stage;
   readonly globals: Globals;
   /** Unexpected errors, newest last, for the Lab report. */
@@ -92,6 +95,7 @@ export class KeysApp {
   ) {
     this.rig = this.build(kind);
     this.settings = new SettingsStore(store);
+    this.songs = new SongPlayer(() => this.rig.session, store);
     // Before the stage: it has to know the piano's transpose when the first preset goes out.
     this.globals = new Globals(this);
     this.stage = new Stage(this, this.settings, store);
@@ -103,6 +107,7 @@ export class KeysApp {
     if (kind === this.rig.kind) return this.rig;
     void this.disconnect();
     this.rig = this.build(kind);
+    this.songs.linkLost(); // another piano, another stick
     this.changes.emit(this.rig);
     return this.rig;
   }
@@ -156,6 +161,7 @@ export class KeysApp {
     const { recaller, session } = this.rig;
     // A take playing back would go on sending notes. First, so its settings go back before the keys do.
     this.recorder.stopPlaying();
+    if (this.songs.playing || this.songs.busy) void this.songs.stop();
     this.stage.letGo();
     recaller.letGo();
     if (session.transport.state !== 'connected') return false;
@@ -206,7 +212,7 @@ export class KeysApp {
       if (s.status === 'ready' && kind !== 'demo') this.store.set(LINK_KEY, kind);
       if (this.rig !== rig) return;
       if (s.status === 'ready') this.recorder.linkBack();
-      else if (s.status === 'reconnecting' || s.status === 'disconnected') this.recorder.linkLost();
+      else if (s.status === 'reconnecting' || s.status === 'disconnected') { this.recorder.linkLost(); this.songs.linkLost(); }
     });
     if (transport instanceof WebMidiTransport) {
       // The piano showed up after pairing or plugging in: connect without another tap.

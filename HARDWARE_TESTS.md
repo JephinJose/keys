@@ -41,6 +41,10 @@ hidden twin of a built-in sound while transpose is not 0 (N5 and N8).
 2026-12-22, iPhone over USB, version 50ea19e: WAV files named R068_001.wav and on play from a stick. The play/stop switch (01000505)
 stops them, and the piano says whether one plays. Writing 01000103 = 0 does not stop them, the position stays at 1, and the song number is
 0 0 0 for every song. Previous (0100050A) and Next (0100050B) did nothing, but were only sent while no song played.
+2026-12-22, iPhone over USB, version 6fd6a83: the switch also starts them, 0.6 to 0.8 s before the player taps. Next and Previous choose a
+song while none plays, and only stop a playing one. Writing the song number does nothing. From the piano: the songs go round in a loop.
+Files named R068_00N take place N; other names work too and come after them. The hidden `._` files that iPhone and Mac add seem to take places
+too, and are silent. A WAV of 48 kHz and 24-bit takes a place but does not play.
 Still open: the live state table, and most of the rest on iPhone and iPad.
 
 ## Before you start
@@ -186,7 +190,7 @@ Can Keys run the WAV files on a stick in the piano? Formatting erases the stick,
 1. Format the stick on the piano (manual, page 6).
 2. If the piano holds a recording you want to keep, save it to another stick: hold FUNCTION and press the play button.
 3. On a computer, put three WAV files on it, 44.1 kHz and 16-bit, not in folders. Name them `R068_001.wav`, `R068_002.wav` and
-   `R068_003.wav`: [roland-usb](https://github.com/tifrueh/roland-usb) says the FP-30 reads no other names. Pick songs that start straight away.
+   `R068_003.wav`: other names play too, but lose their place when a file is added. Pick songs that start straight away.
 4. Put the stick in the USB MEMORY port, then hold the play button and press C♯7.
 
 | # | Do this | You should see or hear | USB Mac | USB iOS | Bluetooth iOS |
@@ -194,7 +198,10 @@ Can Keys run the WAV files on a stick in the piano? Formatting erases the stick,
 | G1 | Play all three songs from the piano | They play in the order of their numbers. **Write down if not** | [ ] | [ ] | [ ] |
 | G2 | Lab, Addresses, Start the WAV test. Start Song 2 from the piano as it asks, then leave the piano alone | It stops and starts the song by itself | [ ] | [ ] | [ ] |
 | G3 | Tap the song you hear after each command, and tap at the first sound when it times the start | It ends with "Done." and the song is stopped. **Copy the report from Lab, Overview: it says if Next, Previous and the song number work** | [ ] | [ ] | [ ] |
-| G4 | Add a fourth WAV with an ordinary name, such as `test.wav` | **Write down if the piano plays it** | [ ] | n/a | n/a |
+| G4 | Songs: add four titles, start a song on the piano, tap the one you hear, then tap song 4 and song 1 in turn, ten times | The right song plays each time. **If not, the piano misses quick steps: write down which song played** | [ ] | [ ] | [ ] |
+| G5 | Stop a song halfway, wait, and play it again from Songs | **Write down if it goes on where it was or starts over** | [ ] | [ ] | [ ] |
+| G6 | Let a song play to its end with Songs open | It says Stopped within two seconds. **Write down if the piano goes on to the next song** | [ ] | [ ] | [ ] |
+| G7 | Switch the piano off and on, then tap a song in Songs | **Write down which song plays**, and if you have to press C♯7 first | [ ] | [ ] | [ ] |
 
 ## M. Piano and organ pads
 

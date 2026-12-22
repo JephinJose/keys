@@ -1121,6 +1121,17 @@ button.folder { display: flex; align-items: center; gap: 12px; margin: 0; min-he
 .record-files .chips .sync { display: grid; place-items: center; padding: 4px 12px; color: var(--muted); }
 .record-files .chips .sync svg { width: 28px; height: 28px; }
 
+/* Songs on the stick: the Record page's deck and list, with rows that are one big button. */
+.record-list ol { list-style: none; margin: 0; padding: 0; }
+.songs .record-list li:has(> .song) { padding: 0; }
+button.song { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; margin: 0; padding: 6px 14px 6px 8px; border-radius: 12px; background: none; color: var(--ink); text-align: left; }
+button.song .icon { flex: none; width: 24px; height: 24px; color: var(--muted); }
+button.song[aria-current] .row-words { color: var(--right); }
+.song-number { flex: none; width: 1.8em; text-align: center; font-size: 17px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.deck-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.songs .record-deck .small { min-height: 40px; margin: auto 0 0; padding: 4px 12px; font-size: 15px; }
+.songs .record-list .small { margin: 0; }
+
 /* Playhead, after Apple's own players: a thin track that firms up under the finger, times in tabular figures. */
 .pause-bars { width: 12px; height: 15px; border-inline: 4px solid currentColor; }
 .record-list li.take[data-playing='true'] { flex-wrap: wrap; }

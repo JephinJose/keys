@@ -153,7 +153,7 @@ test('lying down, every control fits without scrolling', async ({ page }, info) 
 test('Home is on every screen, also while choosing a sound', async ({ page }) => {
   await starters(page);
   const home = page.locator('.home');
-  for (const place of ['Tone', 'Presets', 'Record', 'Settings'] as const) {
+  for (const place of ['Tone', 'Presets', 'Record', 'Songs', 'Settings'] as const) {
     await nav(page, place);
     await nav(page, 'Home');
     await expect(home).toBeVisible();

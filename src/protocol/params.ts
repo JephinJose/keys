@@ -76,9 +76,11 @@ export const PARAMS = {
   metronomeTempoWrite: num(0x01000309, 10, 240, { length: 2, access: 'w' }),
   // fp30remote: "value always 0". Each write flips the metronome.
   metronomeToggle: num(0x01000509, 0, 0, { access: 'w' }),
-  // Each write starts or stops the song. On a real FP-30 it stopped a WAV on a USB stick, where writing recorderPlay did
-  // nothing. Starting one is still to be confirmed (HARDWARE_TESTS G2).
+  // Confirmed on a real FP-30 with WAV files on a USB stick, where writing recorderPlay did nothing. The switch starts or stops
+  // the song. Next and Previous choose one while none plays; on a playing song they only stop it.
   songToggle: num(0x01000505, 0, 0, { access: 'w' }),
+  songNext: num(0x0100050b, 0, 0, { access: 'w' }),
+  songPrevious: num(0x0100050a, 0, 0, { access: 'w' }),
 
   splitRightShift: unverified(0x01000216),
   dualTone1Shift: unverified(0x01000217),

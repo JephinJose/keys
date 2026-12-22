@@ -1,0 +1,170 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { KeysApp } from '../src/app';
+import { stickName } from '../src/piano/songPlayer';
+import type { DemoTransport } from '../src/transport/demo';
+import type { KeyValueStore } from '../src/util/storage';
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+const tick = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+const memory = (): KeyValueStore => {
+  const map = new Map<string, string>();
+  return { get: (k) => map.get(k) ?? null, set: (k, v) => void map.set(k, v) };
+};
+
+/** Songs 1 to 4, with the piano on the first and Keys knowing it. */
+const ready = async (count = 4) => {
+  const store = memory();
+  const app = new KeysApp('demo', store);
+  const link = app.rig.transport as DemoTransport;
+  const { piano } = link;
+  const connecting = app.connect('demo');
+  await tick(3000);
+  expect(await connecting).toBe(true);
+  for (let i = 0; i < count; i++) app.songs.add();
+  app.songs.here(0);
+  piano.received.length = 0;
+  /** What the app sent to the song switches: T, N and P. */
+  const sent = () => piano.received.map((m) => ({ '01 00 05 05': 'T', '01 00 05 0b': 'N', '01 00 05 0a': 'P' })[
+    m[7] === 0x12 ? [...m.slice(8, 12)].map((b) => b.toString(16).padStart(2, '0')).join(' ') : ''] ?? '').join('');
+  return { app, store, songs: app.songs, piano, sent };
+};
+const run = async (job: Promise<void>) => { await tick(20_000); await job; };
+
+describe('songs on the USB stick', () => {
+  it('names files so that each keeps its place', () => expect([stickName(0), stickName(11)]).toEqual(['R068_001.wav', 'R068_012.wav']));
+
+  it('steps to a song and starts it', async () => {
+    const { songs, piano, sent } = await ready();
+    await run(songs.play(2));
+    expect(sent()).toBe('NNT');
+    expect([piano.songSlot, piano.get('recorderPlay'), songs.at, songs.playing, songs.busy]).toEqual([2, 1, 2, true, false]);
+    expect(songs.since).not.toBeNull();
+    expect(piano.violations).toEqual([]);
+  });
+
+  it('stops a playing song before it steps, as the piano would only stop on Next', async () => {
+    const { songs, piano, sent } = await ready();
+    await run(songs.play(3));
+    piano.received.length = 0;
+    await run(songs.play(1));
+    expect(sent()).toBe('TPPT');
+    expect([piano.songSlot, piano.get('recorderPlay')]).toEqual([1, 1]);
+  });
+
+  it('next plays on when a song plays, and only chooses when none does', async () => {
+    const { songs, piano } = await ready();
+    await run(songs.step(1));
+    expect([piano.songSlot, piano.get('recorderPlay')]).toEqual([1, 0]);
+    await run(songs.start());
+    await run(songs.step(1));
+    expect([piano.songSlot, piano.get('recorderPlay')]).toEqual([2, 1]);
+  });
+
+  it('never steps past either end, where the silent helper files are', async () => {
+    const { songs, piano, sent } = await ready(2);
+    await run(songs.step(-1));
+    await run(songs.play(1));
+    piano.received.length = 0;
+    await run(songs.step(1));
+    expect(sent()).toBe('');
+    expect(piano.songSlot).toBe(1);
+  });
+
+  it('a newer tap takes over, and the count stays right', async () => {
+    const { songs, piano } = await ready();
+    const first = songs.play(3);
+    await tick(600); // on its way
+    const second = songs.play(0);
+    await run(first);
+    await second;
+    expect([songs.at, piano.songSlot, piano.get('recorderPlay'), songs.busy]).toEqual([0, 0, 1, false]);
+  });
+
+  it('a stop while a song starts leaves it stopped', async () => {
+    for (const ms of [0, 5, 40, 100, 200, 400]) {
+      const { songs, piano } = await ready();
+      const playing = songs.play(0);
+      await tick(ms);
+      const stopped = songs.stop();
+      await run(stopped);
+      await playing;
+      expect([ms, piano.get('recorderPlay'), songs.playing]).toEqual([ms, 0, false]);
+    }
+  });
+
+  it('asks which song is on before it can choose one', async () => {
+    const { songs, sent } = await ready();
+    songs.at = null;
+    await run(songs.play(2));
+    expect(songs.error).toContain('which song');
+    expect(sent()).toBe('');
+    songs.here(1);
+    await run(songs.play(2));
+    expect(sent()).toBe('NT');
+  });
+
+  it('looks for a song one place further on when the player hears nothing', async () => {
+    const { songs, piano } = await ready();
+    piano.songSlot = 7;
+    await run(songs.hunt());
+    expect([piano.songSlot, piano.get('recorderPlay'), songs.at]).toEqual([0, 1, null]);
+  });
+
+  it('notices when a song ends', async () => {
+    const { songs, piano } = await ready();
+    await run(songs.play(0));
+    piano.panelSet('recorderPlay', 0);
+    await run(songs.check());
+    expect([songs.playing, songs.since]).toEqual([false, null]);
+  });
+
+  it('says so when a song will not start', async () => {
+    const { songs, piano } = await ready();
+    piano.stuck.add('recorderPlay');
+    vi.spyOn(piano as unknown as { store: () => void }, 'store').mockImplementation(() => {});
+    await run(songs.play(0));
+    expect(songs.error).toContain('did not start');
+    expect([songs.playing, songs.busy]).toEqual([false, false]);
+  });
+
+  it('keeps titles and the place for next time, but is not sure of the place', async () => {
+    const { app, store, songs } = await ready();
+    songs.rename(1, '  Autumn Leaves ');
+    await run(songs.play(1));
+    const again = new KeysApp('demo', store).songs;
+    expect([again.titles, again.name(1), again.name(2), again.at, again.sure]).toEqual([['', 'Autumn Leaves', '', ''], 'Autumn Leaves', 'Song 3', 1, false]);
+    expect(songs.sure).toBe(true);
+    (app.rig.transport as DemoTransport).piano.powerCycle();
+    songs.linkLost();
+    expect([songs.at, songs.sure]).toEqual([1, false]);
+  });
+
+  it('forgets the place when its song is removed', async () => {
+    const { songs } = await ready(2);
+    await run(songs.play(1));
+    songs.removeLast();
+    expect([songs.titles.length, songs.at]).toEqual([1, null]);
+  });
+
+  it('starts empty from storage it cannot read', () => {
+    for (const json of ['{', 'null', '[]', '{"titles":5}', '{"titles":[1],"at":4}']) {
+      const { songs } = new KeysApp('demo', { get: (k) => (k === 'keys.songs' ? json : null), set: () => {} });
+      expect(songs.at).toBeNull();
+    }
+  });
+
+  it('Panic stops the song', async () => {
+    const { app, songs, piano } = await ready();
+    await run(songs.play(0));
+    app.panic();
+    await tick(5000);
+    expect(piano.get('recorderPlay')).toBe(0);
+  });
+});
