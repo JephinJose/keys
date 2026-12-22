@@ -1,10 +1,9 @@
 import type { Bytes } from '../protocol/bytes';
-import { CC } from '../protocol/channel';
 import { Listeners } from '../util/listeners';
 import type { PianoSession } from './session';
 
 /** Below this a resting pedal may jitter. */
-const PEDAL_DOWN = 16;
+export const PEDAL_DOWN = 16;
 
 /** What the player's hands and feet are doing right now. */
 export class KeyTracker {
@@ -28,13 +27,13 @@ export class KeyTracker {
     return (this.pedals.get(cc) ?? 0) >= PEDAL_DOWN;
   }
 
-  get handsUp(): boolean {
-    return this.held.size === 0 && (this.pedals.get(CC.sustain) ?? 0) < PEDAL_DOWN && (this.pedals.get(CC.sostenuto) ?? 0) < PEDAL_DOWN;
+  get keysUp(): boolean {
+    return this.held.size === 0;
   }
 
-  /** Resolves when nothing is held any more, at the latest after `maxMs`. */
-  waitHandsUp(maxMs: number, signal: AbortSignal): Promise<void> {
-    if (this.handsUp || signal.aborted) return Promise.resolve();
+  /** Resolves when no key is held any more, at the latest after `maxMs`. Pedals may stay down. */
+  waitKeysUp(maxMs: number, signal: AbortSignal): Promise<void> {
+    if (this.keysUp || signal.aborted) return Promise.resolve();
     return new Promise((resolve) => {
       const done = () => {
         clearTimeout(timer);
@@ -68,7 +67,7 @@ export class KeyTracker {
       this.pedals.set(msg[1], msg[2]);
       if (was !== this.pedalDown(msg[1])) this.changes.emit();
     } else return;
-    if (this.handsUp) this.lifted.emit();
+    if (this.keysUp) this.lifted.emit();
     if (kind !== 0xb0) this.changes.emit();
   }
 }

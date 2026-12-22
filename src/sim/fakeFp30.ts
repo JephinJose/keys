@@ -214,6 +214,8 @@ export class FakeFP30 {
       const [, controller, value] = bytes;
       this.gsControls.set(key, value);
       if (controller === CC.localControl) this.localControl = value >= 64;
+      // Assumed, and checked by HARDWARE_TESTS K6: the piano's own sound listens on channel 1 too.
+      if (controller === CC.sustain && channel === 1) this.panelPedal = value >= 64;
       if (controller === CC.sustain) {
         if (value >= 64) this.gsSustain.add(channel);
         else this.gsSustain.delete(channel);

@@ -24,7 +24,7 @@ export interface Recall {
 }
 
 /** How long a held chord may delay the switch to hidden sounds. */
-const HANDS_UP_MS = 2000;
+const KEYS_UP_MS = 2000;
 
 const fieldsOf = (values: PresetValues): PresetField[] => PRESET_FIELDS.filter((f) => values[f] !== undefined);
 
@@ -115,11 +115,11 @@ export class Recaller {
 
   private async sendExpanded(preset: Outgoing, run: Run): Promise<Pick<Recall, 'status' | 'failed'>> {
     const { signal } = run.abort;
-    const deadline = performance.now() + HANDS_UP_MS;
+    const deadline = performance.now() + KEYS_UP_MS;
     if (!this.player.playing) {
-      // The piano may never notice a release that happens after Local Control goes
-      // off, so let the old sound finish first.
-      await this.keys.waitHandsUp(HANDS_UP_MS, signal);
+      // The piano may never notice a key let go after Local Control goes off, so let
+      // the old sound finish first. A pedal needs no wait: the player lets it go later.
+      await this.keys.waitKeysUp(KEYS_UP_MS, signal);
     }
     // Usually right already, which keeps the change between two hidden presets quick.
     const result = await this.send(this.changesIn(run), run);

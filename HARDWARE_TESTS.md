@@ -147,7 +147,7 @@ New, then pick Wurly 200 (E-piano, with the USB sign). It plays straight away.
 | K3 | Use a drum kit on the left side | Drums, not a pitched sound | [ ] | [ ] | [ ] | [ ] |
 | K4 | In Stage view, hold a chord on one hidden sound and step to another | The chord keeps its old sound until you let go. New notes have the new sound | [ ] | [ ] | [ ] | [ ] |
 | K5 | Hold a chord on a **normal** preset, step to a hidden one, keep holding for 5 seconds, let go | It switches after about 2 seconds. **Write down if the old chord keeps ringing.** If it does, does Panic stop it? | [ ] | [ ] | [ ] | [ ] |
-| K6 | The same with the damper pedal held instead of the keys | As K5 | [ ] | [ ] | [ ] | [ ] |
+| K6 | On a **normal** preset, play a chord with the damper pedal down, let go of the keys but keep the pedal down, step to a hidden one, lift the pedal after 3 seconds | It switches at once. The old chord stops when you lift the pedal. **Write down if it keeps ringing**: then the piano's own sound does not hear the pedal from the app | [ ] | [ ] | [ ] | [ ] |
 | K7 | While a hidden sound plays, go to another app, then come back | The piano has its own sound while you are away. The hidden sound returns by itself on the main screen and in Stage view | n/a | [ ] | [ ] | [ ] |
 | K8 | While holding a note, pull the cable or switch Bluetooth off, then reconnect | No note hangs after reconnecting, and the hidden sound returns by itself in Stage view. Write down whether the keys are silent while the link is down | [ ] | [ ] | [ ] | [ ] |
 | K9 | Force-close the browser while a hidden sound plays | Write down if the piano stays silent. Opening Keys or FUNCTION + the lowest F should fix it | [ ] | [ ] | [ ] | [ ] |

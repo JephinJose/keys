@@ -10,7 +10,7 @@ import {
 import { centsFor } from '../presets/temperament';
 import { Listeners } from '../util/listeners';
 import type { KeysGuard } from './keysGuard';
-import type { KeyTracker } from './keyTracker';
+import { PEDAL_DOWN, type KeyTracker } from './keyTracker';
 import type { PianoSession } from './session';
 
 /**
@@ -59,6 +59,11 @@ export class ExpandedPlayer {
   private readonly effects = new Map<string, string>();
   /** The tuning of each set of channels. Null: unknown, so both are set before playing. */
   private tunings: [string, string] | null = null;
+  /**
+   * Pedals that were down on the piano's own sound when the keys were taken. With Local
+   * Control off the piano does not see them come up, so the app lets them go on channel 1.
+   */
+  private readonly owed = new Set<number>();
 
   constructor(
     private readonly session: PianoSession,
@@ -105,8 +110,9 @@ export class ExpandedPlayer {
 
     if (!this.playing) {
       // Again, because a key may have gone down while we were preparing.
-      await this.keys.waitHandsUp(deadline - performance.now(), signal);
+      await this.keys.waitKeysUp(deadline - performance.now(), signal);
       if (signal.aborted || !this.guard.take(() => this.stopped())) return false;
+      for (const pedal of [CC.sustain, CC.sostenuto]) if (this.keys.pedalDown(pedal)) this.owed.add(pedal);
     }
     this.fading = this.current;
     this.current = part;
@@ -222,6 +228,7 @@ export class ExpandedPlayer {
     }
     this.fading = null;
     this.current = null;
+    this.owed.clear(); // Local Control is back on: the piano sees its own pedal again
     this.changes.emit();
   }
 
@@ -261,6 +268,11 @@ export class ExpandedPlayer {
     const kind = msg[0] & 0xf0;
     if (kind !== 0x80 && kind !== 0x90 && kind !== 0xb0) return;
     if (kind === 0xb0) {
+      // Before the hidden sounds hear it: channel 1 may be one of theirs.
+      if (this.owed.has(msg[1]) && msg[2] < PEDAL_DOWN) {
+        this.owed.delete(msg[1]);
+        void this.session.queue.send(controlChange(1, msg[1], 0));
+      }
       if (!PEDALS.includes(msg[1]) || this.swallow(msg)) return;
       this.pedal(current, msg[1], msg[2]);
       if (this.fading) this.pedal(this.fading, msg[1], msg[2]);

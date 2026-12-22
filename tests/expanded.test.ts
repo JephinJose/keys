@@ -203,6 +203,33 @@ describe('changing presets while playing', () => {
     expect([piano.localControl, stage.soundStatus().kind]).toEqual([false, 'applied']);
   });
 
+  it('a held pedal does not hold up the switch: it is let go on the piano\'s own sound when it comes up', async () => {
+    const { stage, piano, go, down, up, pedal } = await gig();
+    await go(0);
+    await down(60);
+    await pedal(true);
+    await up(60);
+    stage.goTo(1);
+    await tick(300);
+    expect([piano.localControl, stage.soundStatus().kind, piano.panelPedal]).toEqual([false, 'applied', true]);
+    piano.received.length = 0;
+    await pedal(false);
+    expect(piano.received.map(toHex)).toContain('B0 40 00');
+    expect(piano.panelPedal).toBe(false);
+  });
+
+  it('a pedal pressed while hidden sounds play is theirs alone', async () => {
+    const { stage, piano, go, pedal } = await gig();
+    await go(0);
+    stage.goTo(2); // a set of channels without channel 1 once the next preset comes
+    await tick(700);
+    await go(1);
+    piano.received.length = 0;
+    await pedal(true);
+    await pedal(false);
+    expect(piano.received.map(toHex).filter((m) => m.startsWith('B0 40'))).toEqual([]);
+  });
+
   it('hidden to normal silences everything and gives the keys back first', async () => {
     const { stage, piano, go, down, pedal, sounding } = await gig();
     await go(2);
