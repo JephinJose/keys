@@ -301,6 +301,7 @@ function UsbSongTest({ app, show }: LabProps) {
 
 /** Presses rewind, forward and back to start on a WAV that speaks its time, and asks what that did. */
 function SongMoveTest({ app, show }: LabProps) {
+  useChanges(app.songs.onChange);
   const { session } = app.rig;
   const { busy, error, run } = useJob();
   /** null: not running. A step past the end never shows. */
@@ -332,6 +333,10 @@ function SongMoveTest({ app, show }: LabProps) {
         <>
           <p>Tests how far one press of rewind and forward goes in a WAV from the stick.</p>
           <p>Put the time check track on the stick and play it in Songs until it has passed 40 seconds. Then start the test here.</p>
+          {app.songs.jump && (
+            <p>Keys measured: one tap goes {(app.songs.jump.on / 1000).toFixed(2)} s on and {(app.songs.jump.back / 1000).toFixed(2)} s back.{' '}
+              <button type="button" class="small plain" onClick={() => app.songs.forgetJump()}>Measure again next time</button></p>
+          )}
           <p class="hint">Type the times you hear: without them the test cannot say how far it went. It writes nothing to the stick.</p>
         </>
       )}

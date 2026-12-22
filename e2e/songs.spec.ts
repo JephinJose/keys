@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { button, nav, noSidewaysScroll, startDemo, test } from './helpers';
 
 test('songs on the stick: give titles, find the place, and tap to play', async ({ page }, info) => {
@@ -151,17 +151,17 @@ test('a song that Keys made has a playhead, until a jump leaves the place unknow
   await startDemo(page);
   await nav(page, 'Songs');
   await button(page, 'Still on Misty').click();
-  const head = page.getByRole('progressbar', { name: 'Playhead' });
+  const head = page.getByRole('slider', { name: 'Playhead' });
   await expect(head).toHaveAttribute('aria-valuetext', '0:00 of 0:08');
   await button(page, 'Play Misty').click();
-  await expect(head).toHaveAttribute('aria-valuenow', '3');
+  await expect(head).toHaveAttribute('aria-valuetext', '0:03 of 0:08');
   for (const name of ['Pause', 'Forward', 'Wrong song?']) await expect(button(page, name)).toBeInViewport({ ratio: 1 });
   await noSidewaysScroll(page);
   await page.screenshot({ path: info.outputPath('songs-playhead.png') });
   await button(page, 'Forward').click();
   await expect(head).toHaveAttribute('aria-valuetext', 'Not known after a jump');
   await button(page, 'Stop').click();
-  await expect(head).toHaveAttribute('aria-valuenow', '0');
+  await expect(head).toHaveAttribute('aria-valuetext', '0:00 of 0:08');
   await button(page, 'Next').click();
   await expect(head).toHaveCount(0); // Keys never had this one's file
 
@@ -170,6 +170,57 @@ test('a song that Keys made has a playhead, until a jump leaves the place unknow
   await expect(button(page, 'Save R068_002.wav')).toBeVisible();
   await button(page, 'Done').click();
   await expect(head).toHaveCount(1);
+});
+
+/** Presses on the playhead at one share of its length, moves to another, and lets go. */
+const dragPlayhead = async (page: Page, from: number, to: number) => {
+  const box = (await page.locator('.deck-track').boundingBox())!;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width * from, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * to, y, { steps: 4 });
+  await page.mouse.up();
+};
+
+test('the playhead can be dragged, and the song follows', async ({ page }, info) => {
+  await page.addInitScript(() => localStorage.setItem('keys.songs', JSON.stringify({ titles: ['Misty'], lengths: [180_000], at: 0, jump: { on: 3000, back: 3000 } })));
+  await startDemo(page);
+  await nav(page, 'Songs');
+  await button(page, 'Still on Misty').click();
+  await button(page, 'Play Misty').click();
+  await expect(button(page, 'Pause')).toBeVisible();
+  const head = page.getByRole('slider', { name: 'Playhead' });
+  await dragPlayhead(page, 0.05, 0.25);
+  await expect(head).toHaveAttribute('aria-valuetext', /^0:4\d of 3:00$/);
+  await expect(page.getByText('Playing', { exact: true })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('songs-dragged.png') });
+  await button(page, 'Pause').click();
+  await dragPlayhead(page, 0.25, 0.1);
+  await expect(page.getByText('Paused', { exact: true })).toBeVisible();
+  await expect(head).toHaveAttribute('aria-valuetext', /^0:(1[6-9]|2[01]) of 3:00$/);
+  const before = await head.getAttribute('aria-valuetext');
+  await head.press('ArrowRight');
+  await expect(head).not.toHaveAttribute('aria-valuetext', before!);
+  await button(page, 'Forward').click();
+  await expect(head).toHaveAttribute('aria-valuetext', /^0:2\d of 3:00$/); // a tap keeps the time too
+});
+
+test('before the first drag Keys asks to measure the jumps, and can be stopped', async ({ page }, info) => {
+  await page.addInitScript(() => localStorage.setItem('keys.songs', JSON.stringify({ titles: ['Misty'], lengths: [180_000], at: 0 })));
+  await startDemo(page);
+  await nav(page, 'Songs');
+  await button(page, 'Still on Misty').click();
+  await dragPlayhead(page, 0, 0.5);
+  await expect(button(page, 'Measure')).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath('songs-measure.png') });
+  await button(page, 'Not now').click();
+  await expect(button(page, 'Forward')).toBeVisible();
+  await dragPlayhead(page, 0, 0.5);
+  await button(page, 'Measure').click();
+  await expect(page.getByText('Measuring', { exact: true })).toBeVisible();
+  await button(page, 'Cancel').click();
+  await expect(page.getByText('Stopped', { exact: true })).toBeVisible();
+  await expect(page.getByRole('slider', { name: 'Playhead' })).toHaveAttribute('aria-valuetext', '0:00 of 3:00');
 });
 
 test('a copied song file can be pasted, into its row or as new songs', async ({ page }) => {

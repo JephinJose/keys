@@ -8,6 +8,7 @@ const IDLE_MS = 30_000;
  * The device never locks while Keys is open. A web page cannot switch the display off,
  * so after 30 s without a key, a pedal or a touch the screen goes black, which on OLED
  * is the same as off. A key, a pedal or a touch brings it back; that touch does nothing else.
+ * It stays on while Keys measures the jumps in a song, as that is a minute of only watching.
  */
 export function Sleep({ app, awake, paused = false }: { app: KeysApp; awake: ScreenAwake; paused?: boolean }) {
   const [asleep, setAsleep] = useState(false);
@@ -33,7 +34,7 @@ export function Sleep({ app, awake, paused = false }: { app: KeysApp; awake: Scr
     };
     const stop = keys.onChange(wake);
     const tick = setInterval(() => {
-      if (pausedRef.current) last = Date.now();
+      if (pausedRef.current || app.songs.measuring) last = Date.now();
       else if (!sleeping.current && Date.now() - last > IDLE_MS) setAsleep(true);
     }, 1000);
     window.addEventListener('pointerdown', touch, true);
@@ -49,6 +50,6 @@ export function Sleep({ app, awake, paused = false }: { app: KeysApp; awake: Scr
       window.removeEventListener('click', click, true);
       window.removeEventListener('change', wake, true);
     };
-  }, [keys]);
+  }, [app, keys]);
   return asleep ? <div class="sleep" aria-hidden="true" /> : null;
 }

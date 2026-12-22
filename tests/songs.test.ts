@@ -208,6 +208,134 @@ describe('songs on the USB stick', () => {
     expect(sent()).toBe('FFF');
   });
 
+  /** Song 1 of 180 s, as on the simulated stick, and a piano that jumps this far. */
+  const measured = async (on: number, back = on) => {
+    const all = await ready();
+    all.piano.songJump = { on, back };
+    all.songs.setLength(0, 180_000);
+    const job = all.songs.measure(60_000);
+    await tick(150_000);
+    await job;
+    return all;
+  };
+
+  it.each([[5000, 5000], [3000, 3000], [1000, 1000], [10_000, 10_000], [2500, 5000], [4000, 2000]])(
+    'measures how far one press goes: %i ms on, %i ms back', async (on, back) => {
+      const { songs, piano, store } = await measured(on, back);
+      expect(songs.error).toBeNull();
+      expect(Math.abs(songs.jump!.on - on)).toBeLessThan(on * 0.03);
+      expect(Math.abs(songs.jump!.back - back)).toBeLessThan(back * 0.12);
+      // Was silent before, so it waits at the place, and the clock is right.
+      expect([songs.playing, songs.moved, songs.busy, songs.measuring, songs.heading]).toEqual([false, false, false, false, null]);
+      expect(Math.abs(piano.songPosition - 60_000)).toBeLessThan(on / 2 + 2000);
+      expect(Math.abs(piano.songPosition - songs.elapsed())).toBeLessThan(2000);
+      expect(new KeysApp('demo', store).songs.jump).toEqual(songs.jump);
+      expect(piano.violations).toEqual([]);
+    });
+
+  it('seeks on and back, playing or paused, and the clock stays right', async () => {
+    const { songs, piano } = await measured(5000);
+    const go = async (to: number, playing: boolean) => {
+      const before = Date.now();
+      const job = songs.seek(to);
+      expect(songs.heading).toBe(to);
+      while (songs.busy) await tick(50);
+      await job;
+      const late = playing ? Date.now() - before : 0;
+      expect(Math.abs(piano.songPosition - Math.min(to, 179_000))).toBeLessThan(5000 + late);
+      expect(Math.abs(piano.songPosition - songs.elapsed())).toBeLessThan(1500);
+      expect([songs.playing, piano.get('recorderPlay') === 1, songs.moved]).toEqual([playing, playing, false]);
+    };
+    for (const to of [120_000, 100_000, 10_000, 175_000]) await go(to, false);
+    await run(songs.seek(0));
+    expect([piano.songPosition, songs.elapsed(), songs.paused]).toEqual([0, 0, false]);
+    await run(songs.start());
+    for (const to of [90_000, 80_000, 5000, 150_000]) await go(to, true);
+  });
+
+  it('a second seek takes over from the first, and the song still plays on', async () => {
+    const { songs, piano } = await measured(5000);
+    await run(songs.start());
+    void songs.seek(10_000); // goes back to the start first
+    while (piano.get('recorderPlay')) await tick(20);
+    const job = songs.seek(100_000);
+    while (songs.busy) await tick(50);
+    await job;
+    expect(piano.get('recorderPlay')).toBe(1);
+    expect(Math.abs(piano.songPosition - 100_000)).toBeLessThan(9000);
+    const seeking = songs.seek(20_000);
+    await tick(300);
+    await run(songs.pause());
+    await seeking;
+    expect(piano.get('recorderPlay')).toBe(0); // a pause is a pause
+  });
+
+  it('a seek right after a pause waits for it, and one during a change of song is dropped', async () => {
+    const { songs, piano } = await measured(5000);
+    await run(songs.start());
+    const pausing = songs.pause();
+    const seeking = songs.seek(120_000);
+    await tick(10_000);
+    await Promise.all([pausing, seeking]);
+    expect(piano.get('recorderPlay')).toBe(0);
+    expect(Math.abs(piano.songPosition - 120_000)).toBeLessThan(3500);
+    const other = songs.play(2);
+    const late = songs.seek(60_000);
+    await tick(1500);
+    await Promise.all([other, late]);
+    expect([songs.at, piano.songSlot, piano.get('recorderPlay')]).toEqual([2, 2, 1]);
+    expect(piano.songPosition).toBeLessThan(2000);
+  });
+
+  it('plays on from the place when it played before measuring, and a tap keeps the time', async () => {
+    const { songs, piano } = await ready();
+    songs.setLength(0, 180_000);
+    await run(songs.start());
+    const job = songs.measure(60_000);
+    expect(songs.measuring).toBe(true);
+    while (songs.busy) await tick(50);
+    await job;
+    expect([songs.playing, piano.get('recorderPlay')]).toEqual([true, 1]);
+    const before = songs.elapsed();
+    const tap = songs.wind(-1);
+    songs.release();
+    await tick(500);
+    await tap;
+    expect(songs.moved).toBe(false);
+    expect(Math.abs(songs.elapsed() - (before + 500 - 3000))).toBeLessThan(200);
+  });
+
+  it('stops measuring when told to, and is back at the start', async () => {
+    for (const ms of [300, 3000, 8000, 12_000]) {
+      const { songs, piano } = await ready();
+      songs.setLength(0, 180_000);
+      const job = songs.measure(60_000);
+      await tick(ms);
+      expect(songs.measuring).toBe(true);
+      await run(songs.stop());
+      await job;
+      expect([songs.jump, songs.measuring, songs.busy, songs.moved, piano.get('recorderPlay'), piano.songPosition]).toEqual([null, false, false, false, 0, 0]);
+    }
+  });
+
+  it('gives up on a piano that does not stop at the end, and asks which song is on', async () => {
+    const { songs, piano } = await ready();
+    songs.setLength(0, 180_000);
+    piano.songLength = 100_000_000;
+    const job = songs.measure(60_000);
+    await tick(90_000);
+    await job;
+    expect(songs.error).toContain('could not measure');
+    expect([songs.jump, songs.sure, songs.measuring, piano.get('recorderPlay')]).toEqual([null, false, false, 0]);
+  });
+
+  it('does not measure with a very short song', async () => {
+    const { songs, sent } = await ready();
+    songs.setLength(0, 20_000);
+    await run(songs.measure(10_000));
+    expect([songs.error?.includes('too short'), sent()]).toEqual([true, '']);
+  });
+
   it('lets go when the piano goes away', async () => {
     const { app, songs } = await ready();
     await run(songs.play(0));
@@ -294,7 +422,7 @@ describe('songs on the USB stick', () => {
   });
 
   it('starts empty from storage it cannot read', () => {
-    for (const json of ['{', 'null', '[]', '{"titles":5}', '{"titles":[1],"at":4}', '{"titles":["a"],"lengths":{"0":"x"}}']) {
+    for (const json of ['{', 'null', '[]', '{"titles":5}', '{"titles":[1],"at":4}', '{"titles":["a"],"lengths":{"0":"x"}}', '{"jump":{"on":0,"back":"x"}}']) {
       const { songs } = new KeysApp('demo', { get: (k) => (k === 'keys.songs' ? json : null), set: () => {} });
       expect(songs.at).toBeNull();
     }

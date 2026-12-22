@@ -44,6 +44,8 @@ export function reportText(app: KeysApp): string {
     lines.push('', 'Preset recalls, newest first', ...recalls.map((r) =>
       `  ${r.name} over ${r.link}: ${r.status}, ${r.count} settings, ${Math.round(r.ms)} ms${r.failed.length ? `, failed: ${r.failed.join(', ')}` : ''}`));
   }
+  const { jump, measured } = app.songs;
+  if (jump || measured.length) lines.push('', `Song jumps: ${jump ? `${Math.round(jump.on)} ms on, ${Math.round(jump.back)} ms back` : 'not measured'}`, ...measured.map((m) => `  ${m}`));
   if (notes.length) lines.push('', 'Notes', ...notes.map((n) => `  ${n}`));
   if (app.errors.length) lines.push('', 'Errors', ...app.errors.map((e) => `  ${e}`));
   return lines.join('\n');

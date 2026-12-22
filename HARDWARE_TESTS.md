@@ -211,6 +211,7 @@ Can Keys run the WAV files on a stick in the piano? Formatting erases the stick,
 | G11 | Put a track that speaks its own time on the stick and play it past 40 seconds. Lab, Addresses, Start the rewind test, and answer its eight steps | Rewind, forward and back to start all move the song, playing or paused | [ ] | [x] | [ ] |
 | G12 | Play that track in Songs. Tap Forward once and note the times spoken before and after, do it three times, then the same with Rewind. Then hold Forward for five seconds | It moves on while held and plays on when let go. **Write down how many seconds one tap skips, and if it is always the same** | [ ] | [ ] | [ ] |
 | G13 | Play a song that Keys made, from its start to its end, without rewind or forward | The playhead reaches the right end within two seconds of the song's end | [ ] | [ ] | [ ] |
+| G14 | Play the "Time check" track, made by Keys. Drag the playhead, tap Measure and wait. Then drag to five places, on and back, while it plays and while it is paused | Measuring ends within a minute and the song goes to the place. The time shown is within two seconds of the time spoken. **If not, copy the report from Lab, Overview: it has the numbers** | [ ] | [ ] | [ ] |
 
 ## M. Piano and organ pads
 

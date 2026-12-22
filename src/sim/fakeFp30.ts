@@ -78,6 +78,12 @@ export class FakeFP30 {
   songSlot = 0;
   /** Presses forward less presses back since the start of the song. */
   songMoves = 0;
+  /** In ms: how long each song on the stick is, and how far one press moves. */
+  songLength = 180_000;
+  songJump = { on: 3000, back: 3000 };
+  private songAt = 0;
+  private songSince: number | null = null;
+  private songEnd: ReturnType<typeof setTimeout> | undefined;
 
   private memory = new Map<number, number>();
   private random: () => number;
@@ -87,6 +93,22 @@ export class FakeFP30 {
     this.options = { latencyMs: [2, 2], dropRate: 0, seed: 1, identity: FP30_IDENTITY, ...options };
     this.random = mulberry32(this.options.seed);
     this.loadDefaults();
+  }
+
+  /** Where the song is, in ms. The real one never says. */
+  get songPosition(): number {
+    return this.songAt + (this.songSince === null ? 0 : performance.now() - this.songSince);
+  }
+
+  /** Moves the song. At its end it stops, and is back at its start. */
+  private moveSong(to: number, playing = this.songSince !== null): void {
+    clearTimeout(this.songEnd);
+    this.songAt = Math.max(0, Math.min(this.songLength, to));
+    this.songSince = playing ? performance.now() : null;
+    if (playing) this.songEnd = setTimeout(() => {
+      this.moveSong(0, false);
+      this.store('recorderPlay', [0]);
+    }, this.songLength - this.songAt);
   }
 
   get<N extends ParamName>(name: N): ParamValue<N> {
@@ -133,6 +155,7 @@ export class FakeFP30 {
     this.gsTunings.clear();
     this.panelPedal = false;
     this.songSlot = 0;
+    this.moveSong(0, false);
     this.loadDefaults();
   }
 
@@ -211,11 +234,17 @@ export class FakeFP30 {
       else {
         this.songSlot = (this.songSlot + (name === 'songNext' ? 1 : this.songSlots - 1)) % this.songSlots;
         this.songMoves = 0;
+        this.moveSong(0);
       }
-    } else if (name === 'songForward') this.songMoves++;
-    else if (name === 'songRewind') this.songMoves = Math.max(0, this.songMoves - 1);
-    else if (name === 'songReset') {
+    } else if (name === 'songForward') {
+      this.songMoves++;
+      this.moveSong(this.songPosition + this.songJump.on);
+    } else if (name === 'songRewind') {
+      this.songMoves = Math.max(0, this.songMoves - 1);
+      this.moveSong(this.songPosition - this.songJump.back);
+    } else if (name === 'songReset') {
       this.songMoves = 0;
+      this.moveSong(0, false);
       this.store('recorderPlay', [0]);
     } else if (!this.stuck.has(READ_AS[name] ?? name)) this.store(READ_AS[name] ?? name, data);
   }
@@ -268,6 +297,7 @@ export class FakeFP30 {
   }
 
   private store(name: ParamName, data: ArrayLike<number>): void {
+    if (name === 'recorderPlay' && (data[0] === 1) !== (this.songSince !== null)) this.moveSong(this.songPosition, data[0] === 1);
     for (let i = 0; i < data.length; i++) this.memory.set(addressAdd(paramDef(name).address, i), data[i]);
   }
 

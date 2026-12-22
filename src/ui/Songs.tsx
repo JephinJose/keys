@@ -12,7 +12,7 @@ import { exportFile } from './share';
 
 /** How often the piano is asked whether the song still plays. */
 const CHECK_MS = 2000;
-/** iOS tells a web page nothing about a copied song (tried on iOS 27.3: a paste, and the clipboard API). */
+/** iOS keeps a copied song from web pages (tried on iOS 27.3 with a WAV and an M4A from Files: its own Paste menu, execCommand and the clipboard API). */
 const canPaste = !isIos();
 
 const length = (ms: number) => {
@@ -60,29 +60,51 @@ function Deck({ app, connected, asking, known, editing, find, cancel }: {
   const { at, playing, paused, since, winding } = songs;
   const busy = songs.busy && !songs.onlyWinds; // another tap may cut in on a wind
   const [, tick] = useState(0);
+  const [drag, setDrag] = useState<number | null>(null);
+  /** Where a drag wants to go while Keys cannot jump yet, and in which song. */
+  const [wanted, setWanted] = useState<{ at: number; to: number } | null>(null);
+  const offer = connected && !asking && !editing && !songs.measuring && !songs.jump && wanted !== null && wanted.at === at;
   useEffect(() => {
     if (since === null) return;
     const id = setInterval(() => tick((n) => n + 1), 500);
     return () => clearInterval(id);
   }, [since]);
-  const state = !connected ? 'Not connected' : winding ? (winding === 1 ? 'Forward' : 'Rewind') : busy ? 'Working' : playing ? 'Playing' : paused ? 'Paused' : 'Stopped';
+  const state = !connected ? 'Not connected' : songs.measuring ? 'Measuring' : winding ? (winding === 1 ? 'Forward' : 'Rewind') : busy ? 'Working' : playing ? 'Playing' : paused ? 'Paused' : 'Stopped';
   const hint = editing ? `With the stick in this device, ${canPaste ? 'choose or paste' : 'choose'} songs and save each on it, not in a folder, under the name Keys gives, like ${stickName(0)}. For one already there, a title is enough. Choose its file too to see the playhead.`
     : !connected ? 'Connect the piano to play the songs on its USB stick.'
     : asking ? 'On the piano, hold play and press C♯7, near the right end. Without that it plays its own recording. Then tap the song you hear.'
+    : songs.measuring ? 'You hear the song skip and stop a few times. Leave the piano alone until it is done.'
+    : offer ? 'To move the playhead, Keys first measures how far this piano jumps. It takes about a minute, and you hear the song skip. Only needed once.'
     : null;
+  const total = at === null ? null : songs.lengthOf(at);
+  /** Null: nobody knows. */
+  const place = drag ?? (!connected || asking ? 0 : songs.heading ?? (songs.moved ? null : songs.elapsed()));
+  const seek = (to: number) => {
+    if (songs.jump) void songs.seek(to);
+    else setWanted({ at: at!, to });
+  };
   const pause = <button type="button" onClick={() => void songs.pause()}><span class="pause-bars" />Pause</button>;
   return (
     <aside class="record-deck" data-live={connected && playing}>
       <div class="deck-display">
         <span class="deck-state">{state}</span>
         <strong class="deck-title">{asking ? 'Which song?' : at === null ? 'Songs' : songs.name(at)}</strong>
-        <span class="deck-time" aria-label="Time played">{connected && !asking && songs.moved ? '-:--' : length(connected && !asking ? songs.elapsed() : 0)}</span>
-        {!asking && !editing && at !== null && <Playhead total={songs.lengthOf(at)} at={!connected ? 0 : songs.moved ? null : songs.elapsed()} />}
+        <span class="deck-time" aria-label="Time played">{place === null || songs.measuring ? '-:--' : length(place)}</span>
+        {!asking && !editing && total !== null && (
+          <Playhead songs={songs} total={total} at={offer ? wanted.to : place} disabled={!connected || songs.measuring} drag={drag} setDrag={setDrag} seek={seek} />
+        )}
       </div>
       {asking || editing ? (
         <div class="deck-buttons">
           {connected && playing && pause}
           {asking && <button type="button" class="plain" disabled={busy} onClick={() => void songs.hunt()}>I hear nothing</button>}
+        </div>
+      ) : songs.measuring ? (
+        <div class="deck-buttons"><button type="button" class="plain" onClick={() => void songs.stop()}>Cancel</button></div>
+      ) : offer ? (
+        <div class="deck-buttons deck-pair">
+          <button type="button" disabled={busy} onClick={() => { setWanted(null); void songs.measure(wanted.to); }}>Measure</button>
+          <button type="button" class="plain" onClick={() => setWanted(null)}>Not now</button>
         </div>
       ) : (
         <>
@@ -104,23 +126,40 @@ function Deck({ app, connected, asking, known, editing, find, cancel }: {
       {hint && <p class="hint">{hint}</p>}
       {editing
         ? songs.titles.length > 0 && <button type="button" class="small plain" onClick={() => songs.removeLast()}>Remove song {songs.titles.length}</button>
-          : known && connected && (asking
+          : known && connected && !songs.measuring && !offer && (asking
           ? <button type="button" class="small plain" onClick={cancel}>{songs.sure ? 'Cancel' : `Still on ${songs.name(at!)}`}</button>
           : <button type="button" class="small plain" onClick={find}>Wrong song?</button>)}
     </aside>
   );
 }
 
-/** Where the song is. Not for dragging: the piano cannot be sent to a place. After a jump nobody knows, and only the length shows. */
-function Playhead({ total, at }: { total: number | null; at: number | null }) {
-  if (total === null) return null;
-  const now = at === null ? undefined : Math.min(at, total);
+/** Where the song is. Drag anywhere along it, or use the arrow keys for one jump; the song follows when you let go. */
+function Playhead({ songs, total, at, disabled, drag, setDrag, seek }: {
+  songs: SongPlayer; total: number; at: number | null; disabled: boolean; drag: number | null; setDrag: (ms: number | null) => void; seek: (ms: number) => void;
+}) {
+  const now = Math.min(drag ?? at ?? 0, total);
+  /** The finger moves it from anywhere on the line. On iPhone a slider only follows when its small knob is hit. */
+  const place = (e: PointerEvent) => {
+    const { left, width } = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    return Math.max(0, Math.min(1, (e.clientX - left) / width)) * total;
+  };
+  const key = (e: KeyboardEvent) => {
+    const by = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;
+    if (!by || !songs.jump || at === null) return;
+    e.preventDefault();
+    seek(Math.max(0, now + by * (by === 1 ? songs.jump.on : songs.jump.back)));
+  };
   return (
-    <div class="deck-progress">
-      <span class="deck-track" role="progressbar" aria-label="Playhead" aria-valuemin={0} aria-valuemax={Math.round(total / 1000)}
-        aria-valuenow={now === undefined ? undefined : Math.round(now / 1000)} aria-valuetext={now === undefined ? 'Not known after a jump' : `${length(now)} of ${length(total)}`}>
-        {now !== undefined && <span style={{ width: `${(now / total) * 100}%` }} />}
-      </span>
+    <div class="scrubber deck-progress" data-unknown={drag === null && at === null}>
+      <div class="deck-track" data-disabled={disabled}
+        onPointerDown={(e) => { if (disabled || e.button !== 0) return; e.currentTarget.setPointerCapture(e.pointerId); setDrag(place(e)); }}
+        onPointerMove={(e) => { if (drag !== null) setDrag(place(e)); }}
+        onPointerUp={(e) => { if (drag !== null) { setDrag(null); seek(place(e)); } }}
+        onPointerCancel={() => setDrag(null)}>
+        <input type="range" min={0} max={total} step={100} value={now} disabled={disabled} aria-label="Playhead"
+          aria-valuetext={drag === null && at === null ? 'Not known after a jump' : `${length(now)} of ${length(total)}`} style={{ '--p': `${(now / total) * 100}%` }}
+          onKeyDown={key} onChange={(e) => seek(Number(e.currentTarget.value))} />
+      </div>
       <span aria-label="Length">{length(total)}</span>
     </div>
   );
