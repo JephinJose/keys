@@ -176,16 +176,22 @@ New, then pick Wurly 200 (E-piano, with the USB sign). It plays straight away.
 Lab, Addresses. Tap Start fresh, change one thing on the piano (for example metronome volume), tap Read again,
 then Add to report. Useful ones: metronome volume, metronome tone, and headphones 3D ambience.
 
-### Songs on a USB stick
+### WAV files on a USB stick
 
-Can Keys run the songs on a stick in the piano? Put three songs you can tell apart (MIDI, or WAV at 44.1 kHz and 16-bit) on a stick,
-not in folders, and put it in the piano's USB MEMORY port. If the piano holds a recording you want to keep, save it first:
-hold FUNCTION and press the play button.
+Can Keys run the WAV files on a stick in the piano? Formatting erases the stick, so use an empty one.
+
+1. Format the stick on the piano (manual, page 6).
+2. If the piano holds a recording you want to keep, save it to another stick: hold FUNCTION and press the play button.
+3. On a computer, put three WAV files on it, 44.1 kHz and 16-bit, not in folders. Name them `R068_001.wav`, `R068_002.wav` and
+   `R068_003.wav`: [roland-usb](https://github.com/tifrueh/roland-usb) says the FP-30 reads no other names. Pick songs that start straight away.
+4. Put the stick in the USB MEMORY port, then hold the play button and press C♯7.
 
 | # | Do this | You should see or hear | USB Mac | USB iOS | Bluetooth iOS |
 |---|---|---|---|---|---|
-| G1 | Lab, Addresses, Start the USB song test. Start two songs from the piano as it asks | **Write down if the song number or the text changed between the two** | [ ] | [ ] | [ ] |
-| G2 | Answer what you hear after each command | It ends with "Done." and the song is stopped. Copy the report from Lab, Overview | [ ] | [ ] | [ ] |
+| G1 | Play all three songs from the piano | They play in the order of their numbers. **Write down if not** | [ ] | [ ] | [ ] |
+| G2 | Lab, Addresses, Start the WAV test. Start two songs from the piano as it asks | **Write down if the song number changed, and if anything moved while the song played** | [ ] | [ ] | [ ] |
+| G3 | Answer what you hear after each command, and tap at the first sound when it times the start | It ends with "Done." and the song is stopped. Copy the report from Lab, Overview | [ ] | [ ] | [ ] |
+| G4 | Add a fourth WAV with an ordinary name, such as `test.wav` | **Write down if the piano plays it** | [ ] | n/a | n/a |
 
 ## M. Piano and organ pads
 

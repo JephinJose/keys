@@ -1351,3 +1351,4 @@ button.folder { display: flex; align-items: center; gap: 12px; margin: 0; min-he
 /* Lab: the speaker switch search, one line per write. */
 .search-log { margin: 8px 0 0; padding-left: 2.4em; font-size: 12px; line-height: 1.4; }
 .search-log li { margin: 2px 0; }
+.together { break-inside: avoid; }

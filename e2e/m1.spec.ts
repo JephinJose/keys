@@ -71,24 +71,38 @@ test('unverified addresses can be written and read back', async ({ page }, info)
   await page.screenshot({ path: info.outputPath('addresses.png'), fullPage: true });
 });
 
-test('the USB song test asks after each command, and logs the answers', async ({ page }, info) => {
+test('the WAV test asks after each command, times the start, and logs it all', async ({ page }, info) => {
   await page.goto('/');
   await openDemoLab(page);
   await button(page, 'Addresses').click();
-  await button(page, 'Start the USB song test').click();
+  await button(page, 'Start the WAV test').click();
+  await page.waitForTimeout(400);
+  await expect(button(page, 'A song from the stick plays')).toBeInViewport();
   await button(page, 'A song from the stick plays').click();
   await button(page, 'The next song plays').click();
-  const steps = page.getByRole('group', { name: 'USB song test' });
-  const log = page.getByRole('list', { name: 'USB song test log' });
-  await expect(steps).toContainText('Did the song stop?', { timeout: 10_000 });
-  await steps.scrollIntoViewIfNeeded();
+  const test = page.getByRole('group', { name: 'WAV test' });
+  const log = page.getByRole('list', { name: 'WAV test log' });
+  await expect(test).toContainText('Did the song stop?', { timeout: 15_000 });
+  await button(page, 'Yes').click();
+  await expect(test).toContainText('Does the same song from the stick play again?', { timeout: 10_000 });
+  await button(page, 'Yes').click();
+  await expect(log).toContainText('Play/stop switch: not needed');
+  for (let i = 1; i <= 3; i++) {
+    await expect(test).toContainText(`Try ${i} of 3`);
+    await button(page, 'Start the song').click();
+    await button(page, 'I hear it').click();
+  }
+  await expect(log).toContainText('Start delay:');
+  await expect(test).toContainText('Did it go to the song before', { timeout: 10_000 });
+  // The question and every answer are on one page, or each command would need a page turn.
+  const [question, last] = await Promise.all([test.getByText('Did it go to the song before'), button(page, 'Stop the test')].map((x) => x.boundingBox()));
+  expect(Math.abs(question!.x - last!.x)).toBeLessThan(5);
+  expect(last!.y).toBeGreaterThan(question!.y);
+  await expect(button(page, 'Yes')).toBeInViewport();
   await noSidewaysScroll(page);
-  await page.screenshot({ path: info.outputPath('usb-songs.png') });
-  await button(page, 'Nothing happened').click();
-  await expect(steps).toContainText('Did it go to the song before', { timeout: 10_000 });
-  await expect(log).toContainText('Play: skipped');
+  await page.screenshot({ path: info.outputPath('wav-test.png') });
   await button(page, 'Stop the test').click();
-  await expect(button(page, 'Start the USB song test')).toBeVisible();
+  await expect(button(page, 'Start the WAV test')).toBeInViewport();
   await expect(log.getByRole('listitem').last()).toHaveText('Stopped.');
 });
 
