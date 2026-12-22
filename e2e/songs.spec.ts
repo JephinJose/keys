@@ -20,6 +20,7 @@ test('songs on the stick: give titles, find the place, and tap to play', async (
   // Keys cannot know which song the piano is on, so it asks first.
   await expect(page.getByRole('heading', { name: 'Tap the song you hear' })).toBeVisible();
   await expect(button(page, 'I hear nothing')).toBeEnabled();
+  await expect(button(page, 'Play')).toBeHidden(); // it would play the recording in the piano
   await page.waitForTimeout(300); // colours fade in
   await page.screenshot({ path: info.outputPath('songs-find.png') });
   await button(page, 'I hear Autumn Leaves').click();
@@ -44,6 +45,20 @@ test('songs on the stick: give titles, find the place, and tap to play', async (
   await button(page, 'Wrong song?').click();
   await button(page, 'I hear Blue Bossa').click();
   await expect(page.locator('.deck-title')).toHaveText('Blue Bossa');
+});
+
+test('after a reload Keys asks before it plays, and one tap says the piano stayed on', async ({ page }, info) => {
+  await page.addInitScript(() => localStorage.setItem('keys.songs', JSON.stringify({ titles: ['Misty', 'Wave'], at: 1 })));
+  await startDemo(page);
+  await nav(page, 'Songs');
+  await expect(page.getByRole('heading', { name: 'Tap the song you hear' })).toBeVisible();
+  await expect(button(page, 'Still on Wave')).toBeInViewport({ ratio: 1 });
+  await noSidewaysScroll(page);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: info.outputPath('songs-back.png') });
+  await button(page, 'Still on Wave').click();
+  await button(page, 'Play Wave').click();
+  await expect(page.locator('.deck-state')).toHaveText('Playing');
 });
 
 test('titles are kept, and without a piano nothing can be played', async ({ page }) => {

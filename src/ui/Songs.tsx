@@ -20,8 +20,8 @@ export function Songs({ app }: { app: KeysApp }) {
   const [editing, setEditing] = useState(songs.titles.length === 0);
   const [finding, setFinding] = useState(false);
   const connected = app.rig.session.snapshot.status === 'ready';
-  /** Until the count is known, a tap on a song says "this is the one I hear". */
-  const asking = !editing && songs.titles.length > 0 && (finding || songs.at === null);
+  /** Until the piano is known to be on the stick, and on which song, a tap says "this is the one I hear". */
+  const asking = connected && !editing && songs.titles.length > 0 && (finding || songs.at === null || !songs.sure);
 
   useEffect(() => {
     if (!connected) return;
@@ -35,7 +35,7 @@ export function Songs({ app }: { app: KeysApp }) {
       <h1 class="sr-only">Songs</h1>
       <div class="record-split">
         <Deck app={app} connected={connected} asking={asking} known={songs.at !== null} editing={editing}
-          find={() => { setEditing(false); setFinding(true); }} cancel={() => setFinding(false)} />
+          find={() => { setEditing(false); setFinding(true); }} cancel={() => { songs.stayedOn(); setFinding(false); }} />
         <section class="record-files" aria-label="Songs on the stick">
           <div class="record-crumb">
             <h2>{asking ? 'Tap the song you hear' : editing ? 'Titles' : 'USB stick'}</h2>
@@ -65,8 +65,7 @@ function Deck({ app, connected, asking, known, editing, find, cancel }: {
   const state = !connected ? 'Not connected' : busy ? 'Working' : playing ? 'Playing' : 'Stopped';
   const hint = editing ? `Name the files on the stick ${stickName(0)}, ${stickName(1)} and so on, without gaps and not in folders. They must be WAV files of 44.1 kHz and 16-bit.`
     : !connected ? 'Connect the piano to play the songs on its USB stick.'
-    : asking ? 'On the piano, hold the play button and press C♯7, the C♯ near the right end. Then tap the song you hear.'
-    : !songs.sure && known ? 'The piano was away. If the wrong song plays, tap Wrong song?'
+    : asking ? 'On the piano, hold the play button and press C♯7, the C♯ near the right end. Without that it plays its own recording. Then tap the song you hear.'
     : null;
   return (
     <aside class="record-deck" data-live={live}>
@@ -78,7 +77,7 @@ function Deck({ app, connected, asking, known, editing, find, cancel }: {
       <div class="deck-buttons">
         {playing
           ? <button type="button" class="stop" disabled={!connected} onClick={() => void songs.stop()}><span class="deck-square" />Stop</button>
-          : <button type="button" disabled={!connected || busy || (at === null && !asking)} onClick={() => void songs.start()}><span class="play-tri" />Play</button>}
+          : !asking && <button type="button" disabled={!connected || busy || at === null} onClick={() => void songs.start()}><span class="play-tri" />Play</button>}
         {asking ? (
           <button type="button" class="plain" disabled={!connected || busy} onClick={() => void songs.hunt()}>I hear nothing</button>
         ) : !editing && (
@@ -91,7 +90,7 @@ function Deck({ app, connected, asking, known, editing, find, cancel }: {
       {songs.error && <p role="alert">{songs.error}</p>}
       {hint && <p class="hint">{hint}</p>}
       {known && !editing && (asking
-        ? <button type="button" class="small plain" onClick={cancel}>Cancel</button>
+        ? <button type="button" class="small plain" onClick={cancel}>{songs.sure ? 'Cancel' : `Still on ${songs.name(at!)}`}</button>
         : <button type="button" class="small plain" disabled={!connected} onClick={find}>Wrong song?</button>)}
     </aside>
   );

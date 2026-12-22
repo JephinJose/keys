@@ -21,6 +21,8 @@ export const stickName = (index: number): string => `R068_${String(index + 1).pa
  * Known from a real FP-30: a switch starts and stops the song, and the piano says whether one plays.
  * Next and Previous choose a song, but only while none plays: on a playing song they just stop it.
  * The piano never says which song is chosen, so this counts along, and `here` puts the count right.
+ * Until the player holds play and presses C♯7, the switch plays the recording in the piano's own memory, and Keys
+ * knows no way to press that for them. So after the piano has been away, nothing plays before the player confirms.
  * The songs go round in a loop with silent helper files in it, so this never steps past either end.
  */
 export class SongPlayer {
@@ -28,7 +30,7 @@ export class SongPlayer {
   titles: string[] = [];
   /** The chosen song, or null when nobody knows. */
   at: number | null = null;
-  /** The piano has been away since the count was last known to be right. */
+  /** The player confirmed the song, and the piano has not been away since. */
   sure = false;
   playing = false;
   /** When the song started, on the clock of Date.now. */
@@ -110,6 +112,11 @@ export class SongPlayer {
     this.save();
   }
 
+  /** The piano was away but not switched off, so it still has the same song. */
+  stayedOn(): void {
+    if (this.at !== null) this.here(this.at);
+  }
+
   /** Nobody knows where the piano is, and it is silent: try the next place on the stick. */
   hunt(): Promise<void> {
     return this.command(async (session, current) => {
@@ -165,7 +172,7 @@ export class SongPlayer {
 
   /** Steps to a song with the piano silent. False when a newer command took over. */
   private async goTo(session: PianoSession, index: number, current: () => boolean): Promise<boolean> {
-    if (this.at === null) throw new Error('Tell Keys which song is on first.');
+    if (this.at === null || !this.sure) throw new Error('Tell Keys which song is on first.');
     await this.switchTo(session, false);
     while (this.at !== null && this.at !== index) {
       if (!current()) return false;

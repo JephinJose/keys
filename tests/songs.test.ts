@@ -110,6 +110,20 @@ describe('songs on the USB stick', () => {
     expect(sent()).toBe('NT');
   });
 
+  it('plays nothing after the piano was away, as it may be back on its own recording', async () => {
+    const { songs, piano, sent } = await ready();
+    await run(songs.play(1));
+    await run(songs.stop());
+    piano.received.length = 0;
+    songs.linkLost();
+    await run(songs.play(1));
+    expect(songs.error).toContain('which song');
+    expect(sent()).toBe('');
+    songs.stayedOn();
+    await run(songs.play(2));
+    expect([sent(), songs.at]).toEqual(['NT', 2]);
+  });
+
   it('looks for a song one place further on when the player hears nothing', async () => {
     const { songs, piano } = await ready();
     piano.songSlot = 7;
