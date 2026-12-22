@@ -1,4 +1,6 @@
 import type { PianoValues } from '../piano/liveState';
+import { sectionName } from '../multisplit/setup';
+import { followsTouch } from '../multisplit/touch';
 import { soundName, zonesOf, type ExpandedSetup } from '../presets/expanded';
 import { MODE, valuesToSend, type Preset, type PresetField } from '../presets/preset';
 import type { SessionStatus } from '../piano/session';
@@ -61,7 +63,8 @@ export const fieldList = (fields: PresetField[]): string =>
   fields.map((f) => FIELD_NAMES[f].toLowerCase()).join(', ');
 
 const describeSetup = (setup: ExpandedSetup): string => {
-  const zones = zonesOf(setup).map(({ layers }) => layers.map((l) => soundName(l.sound)).join(' + ') || 'no sound');
+  const zones = setup.multi ? setup.multi.sections.map(sectionName) : zonesOf(setup).map(({ layers }) => layers.map((l) => soundName(l.sound)).join(' + ') || 'no sound');
+  if (setup.multi && followsTouch(setup.multi) && zones.length === 1) return `${zones[0]}, by touch`;
   return zones.length === 1 ? zones[0] : `Split: ${zones.join(' | ')}`;
 };
 
@@ -79,7 +82,7 @@ const tones = (...list: (Tone | undefined)[]): string[] => list.flatMap((t) => (
 export function handsOf({ values, expanded }: { values: PianoValues | Preset['values']; expanded: ExpandedSetup | null }): { left: string[] | null; right: string[] } {
   if (expanded) {
     const names = (layers: ExpandedSetup['right']) => layers.map((l) => soundName(l.sound));
-    if (expanded.multi) return { left: null, right: expanded.multi.sections.flatMap((s) => names(s.layers)) };
+    if (expanded.multi) return { left: null, right: expanded.multi.sections.flatMap((s) => (s.touch ? [...new Set(names(s.layers))] : names(s.layers))) };
     return { left: expanded.split === null ? null : names(expanded.left), right: names(expanded.right) };
   }
   if (values.keyboardMode === MODE.split) return { left: tones(values.splitLeftTone), right: tones(values.tone) };

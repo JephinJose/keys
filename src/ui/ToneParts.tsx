@@ -1,11 +1,12 @@
 import type { ComponentChildren } from 'preact';
 
-export type Side = 'sounds' | 'settings';
+export type Side = 'touch' | 'sounds' | 'settings';
 
 /** The right half of the Tone page: the sounds to choose from, or how the preset is shaped. */
-export function SideTabs({ side, choose }: { side: Side; choose: (side: Side) => void }) {
+export function SideTabs({ side, choose, touch = false }: { side: Side; choose: (side: Side) => void; touch?: boolean }) {
   return (
     <div class="side-tabs" role="group" aria-label="Show">
+      {touch && <button type="button" aria-pressed={side === 'touch'} onClick={() => choose('touch')}>Touch</button>}
       <button type="button" aria-pressed={side === 'sounds'} onClick={() => choose('sounds')}>Sounds</button>
       <button type="button" aria-pressed={side === 'settings'} onClick={() => choose('settings')}>Settings</button>
     </div>

@@ -340,7 +340,7 @@ describe('as a preset', () => {
   });
 
   it('the format before it still opens, and damaged sections are repaired', () => {
-    expect(parseLibrary({ ...emptyLibrary(), schema: 4 }).schema).toBe(5);
+    expect([4, 5].map((schema) => parseLibrary({ ...emptyLibrary(), schema }).schema)).toEqual([6, 6]);
     let n = 0;
     const id = () => `n${++n}`;
     const fixed = sanitizeExpanded({ split: 60, left: [createLayer('a', PIANO)], multi: { sections: [{ layers: [{ sound: 'nope' }], octave: 9 }, {}], splits: ['x'] } }, id)!;

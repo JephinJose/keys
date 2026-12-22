@@ -1,7 +1,7 @@
 import type { KeysApp, Rig } from '../app';
 import { PEDAL_DOWN } from '../piano/keyTracker';
 import { applyAndVerify } from '../piano/recall';
-import { findSound, shapeVelocity, type Layer } from '../presets/expanded';
+import { findSound, velocityFor, type Layer } from '../presets/expanded';
 import { MODE } from '../presets/preset';
 import { centsFor } from '../presets/temperament';
 import type { Bytes } from '../protocol/bytes';
@@ -25,6 +25,8 @@ interface Voice {
   channel: number;
   /** Index of its section. */
   section: number;
+  /** Its place in the section: from soft to hard where the sound follows the touch. */
+  level: number;
   layer: Layer;
 }
 
@@ -261,11 +263,12 @@ export class MultiSplitPlayer {
   private press(part: Part, key: number, velocity: number): void {
     const at = sectionAt(part.setup, key);
     const started: { channel: number; note: number }[] = [];
-    for (const { channel, section, layer } of part.voices) {
+    for (const { channel, section, level, layer } of part.voices) {
       if (section !== at) continue;
       const note = noteFor(part.setup.sections[at], layer, key);
-      if (note === null) continue;
-      void this.rig.session.queue.send(noteOn(channel, note, shapeVelocity(velocity, layer.curve)));
+      const strength = velocityFor(layer, velocity, part.setup.sections[at].touch, level);
+      if (note === null || strength === null) continue;
+      void this.rig.session.queue.send(noteOn(channel, note, strength));
       started.push({ channel, note });
     }
     part.held.set(key, started);
@@ -293,7 +296,7 @@ export class MultiSplitPlayer {
 
 const assign = (setup: MultiSetup, set: number): Voice[] =>
   setup.sections
-    .flatMap(({ layers }, section) => layers.map((layer) => ({ section, layer })))
+    .flatMap(({ layers }, section) => layers.map((layer, level) => ({ section, level, layer })))
     .map((voice, i) => ({ ...voice, channel: CHANNEL_SETS[set][i] }));
 
 /** What a layer sets on its channel, besides the sound itself. */
@@ -303,6 +306,7 @@ const controlsOf = (layer: Layer): [cc: number, value: number][] => [
   [CC.chorusSend, layer.chorus],
   [CC.attack, (layer.attack ?? 0) + 64],
   [CC.release, (layer.release ?? 0) + 64],
+  [CC.cutoff, (layer.brightness ?? 0) + 64],
 ];
 
 function voiceMessages({ channel, layer }: Voice): Bytes[] {
@@ -313,7 +317,6 @@ function voiceMessages({ channel, layer }: Voice): Bytes[] {
     ...selectSound(channel, sound),
     controlChange(channel, CC.expression, 127),
     controlChange(channel, CC.pan, 64),
-    controlChange(channel, CC.cutoff, 64),
     ...controlsOf(layer).map(([cc, value]) => controlChange(channel, cc, value)),
   ];
 }

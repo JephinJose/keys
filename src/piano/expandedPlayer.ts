@@ -5,7 +5,7 @@ import {
   scaleTuning,
 } from '../protocol/gs';
 import {
-  EFFECTS, EQUALIZER, FLAT, SPEEDS, findSound, isFlat, layerNote, shapeVelocity, zoneAt, zonesOf, type ExpandedSetup, type Layer, type Zone,
+  EFFECTS, EQUALIZER, FLAT, MAX_SHAPE, SPEEDS, findSound, isFlat, layerNote, velocityFor, zoneAt, zonesOf, type ExpandedSetup, type Layer, type Zone,
 } from '../presets/expanded';
 import { centsFor } from '../presets/temperament';
 import { Listeners } from '../util/listeners';
@@ -24,11 +24,15 @@ const ALL_CHANNELS = Array.from({ length: 16 }, (_, i) => i + 1);
 const gain = (db: number): number => db + 15;
 const gainControl = (db: number): number => Math.round((gain(db) / 30) * 127);
 const shape = (value = 0): number => value + 64;
+const cutoffOf = (setup: ExpandedSetup, layer: Layer): number =>
+  shape(Math.max(-MAX_SHAPE, Math.min(MAX_SHAPE, (setup.brightness ?? 0) + (layer.brightness ?? 0))));
 const PEDALS: number[] = [CC.sustain, CC.sostenuto, CC.soft];
 
 interface Voice {
   channel: number;
   zone: Zone;
+  /** Its place in the zone: from soft to hard where the sound follows the touch. */
+  level: number;
   layer: Layer;
 }
 
@@ -146,7 +150,7 @@ export class ExpandedPlayer {
       if (layer.chorus !== old.chorus) void queue.send(controlChange(channel, CC.chorusSend, layer.chorus));
       if (layer.attack !== old.attack) void queue.send(controlChange(channel, CC.attack, shape(layer.attack)));
       if (layer.release !== old.release) void queue.send(controlChange(channel, CC.release, shape(layer.release)));
-      if (setup.brightness !== part.setup.brightness) void queue.send(controlChange(channel, CC.cutoff, shape(setup.brightness)));
+      if (cutoffOf(setup, layer) !== cutoffOf(part.setup, old)) void queue.send(controlChange(channel, CC.cutoff, cutoffOf(setup, layer)));
       if (!layer.pedal && old.pedal) for (const p of PEDALS) void queue.send(controlChange(channel, p, 0));
     });
     const { reverbType: oldReverb, chorusType: oldChorus, reverbTime: oldTime } = part.setup;
@@ -292,12 +296,15 @@ export class ExpandedPlayer {
   private play(part: Part, key: number, velocity: number): void {
     const zone = zoneAt(part.setup, key);
     const started: { channel: number; note: number }[] = [];
-    for (const { channel, zone: z, layer } of part.voices) {
+    const touch = typeof zone === 'number' ? part.setup.multi?.sections[zone]?.touch : undefined;
+    for (const { channel, zone: z, level, layer } of part.voices) {
       // Another key of a drum kit is another drum.
       const drums = findSound(layer.sound)?.set === 'Drums';
       const note = layerNote(layer, key + (drums ? 0 : part.transpose));
       if (z !== zone || note === null) continue;
-      void this.session.queue.send(noteOn(channel, note, shapeVelocity(velocity, layer.curve)));
+      const strength = velocityFor(layer, velocity, touch, level);
+      if (strength === null) continue;
+      void this.session.queue.send(noteOn(channel, note, strength));
       started.push({ channel, note });
     }
     part.held.set(key, started);
@@ -325,7 +332,7 @@ export class ExpandedPlayer {
 
 function assign(setup: ExpandedSetup, set: number): Voice[] {
   return zonesOf(setup)
-    .flatMap(({ zone, layers }) => layers.map((layer) => ({ zone, layer })))
+    .flatMap(({ zone, layers }) => layers.map((layer, level) => ({ zone, level, layer })))
     .map((v, i) => ({ ...v, channel: CHANNEL_SETS[set][i] }));
 }
 
@@ -341,7 +348,7 @@ function voiceMessages({ channel, layer }: Voice, setup: ExpandedSetup): Bytes[]
     controlChange(channel, CC.reverbSend, layer.reverb),
     controlChange(channel, CC.chorusSend, layer.chorus),
     // These survive a change of sound, so they are always set.
-    controlChange(channel, CC.cutoff, shape(setup.brightness)),
+    controlChange(channel, CC.cutoff, cutoffOf(setup, layer)),
     controlChange(channel, CC.attack, shape(layer.attack)),
     controlChange(channel, CC.release, shape(layer.release)),
   ];

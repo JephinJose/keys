@@ -40,7 +40,9 @@ export const createSetup = (name: string): MultiSetup => ({
 export const soundCount = (setup: Sections): number => setup.sections.reduce((n, s) => n + s.layers.length, 0);
 export const firstKey = ({ splits }: Sections, index: number): number => (index === 0 ? LOWEST : splits[index - 1]);
 export const lastKey = ({ splits }: Sections, index: number): number => (index === splits.length ? HIGHEST : splits[index] - 1);
-export const sectionName = ({ layers }: Section): string => layers.map((l) => soundName(l.sound)).join(' + ');
+/** Its sounds. Levels of touch often share one, which is then named once. */
+export const sectionName = ({ layers, touch }: Section): string =>
+  [...new Set(layers.map((l) => soundName(l.sound)))].join(touch && !touch.add ? ' / ' : ' + ');
 
 /** The note a layer plays for a key, or null when it falls off the keyboard. */
 export const noteFor = ({ octave }: Section, layer: Layer, key: number): number | null =>
@@ -59,12 +61,12 @@ export const canDivide = (setup: Sections, index: number): boolean =>
   lastKey(setup, index) - firstKey(setup, index) + 1 >= 2 * MIN_KEYS;
 
 /** Cuts a section in half. The new one is on the right. */
-export function divide<S extends Sections>(setup: S, index: number): S {
+export function divide<S extends Sections>(setup: S, index: number, made: Section = section(PIANO)): S {
   if (!canDivide(setup, index)) return setup;
   const middle = Math.ceil((firstKey(setup, index) + lastKey(setup, index) + 1) / 2);
   return {
     ...setup,
-    sections: spliced(setup.sections, index + 1, 0, section(PIANO)),
+    sections: spliced(setup.sections, index + 1, 0, made),
     splits: spliced(setup.splits, index, 0, middle),
   };
 }
@@ -93,7 +95,6 @@ export function withSound(layer: Layer, sound: string): Partial<Layer> {
 
 // --- saving ------------------------------------------------------------------
 
-const KEY = 'keys.multisplit';
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const text = (v: unknown, fallback: string): string => (typeof v === 'string' && v ? v.slice(0, 100) : fallback);
 
@@ -102,18 +103,25 @@ export function sanitizeSetup(raw: unknown): MultiSetup | null {
   return sections && isObject(raw) ? { id: text(raw.id, newId()), name: text(raw.name, 'Untitled'), ...sections } : null;
 }
 
+/** Where the setups of an experiment are kept, and what it starts with. */
+export interface Shelf {
+  key: string;
+  first: () => MultiSetup;
+}
+export const MULTI_SPLITS: Shelf = { key: 'keys.multisplit', first: () => createSetup('Multi-split 1') };
+
 /** Always at least one setup, with a valid one chosen. */
-export function loadSetups(store: KeyValueStore): MultiLibrary {
+export function loadSetups(store: KeyValueStore, { key, first }: Shelf = MULTI_SPLITS): MultiLibrary {
   let raw: unknown = null;
   try {
-    raw = JSON.parse(store.get(KEY) ?? 'null');
+    raw = JSON.parse(store.get(key) ?? 'null');
   } catch {
     // Unreadable: start again.
   }
   const setups = isObject(raw) && Array.isArray(raw.setups) ? raw.setups.map(sanitizeSetup).filter((s) => s !== null) : [];
-  if (setups.length === 0) setups.push(createSetup('Multi-split 1'));
+  if (setups.length === 0) setups.push(first());
   const chosen = isObject(raw) ? raw.chosen : null;
   return { setups, chosen: (setups.find((s) => s.id === chosen) ?? setups[0]).id };
 }
 
-export const saveSetups = (store: KeyValueStore, library: MultiLibrary): void => store.set(KEY, JSON.stringify(library));
+export const saveSetups = (store: KeyValueStore, library: MultiLibrary, { key }: Shelf = MULTI_SPLITS): void => store.set(key, JSON.stringify(library));

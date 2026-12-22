@@ -8,6 +8,8 @@ The Songs page, under Utilities, plays the WAV files on a USB stick in the piano
 
 Multi-split, also under Utilities, is an experiment: up to four sections on the keyboard, each with its own layers and octave, and six sounds in all. Its setups are saved on this device only. Save as preset puts a copy in a bank, which plays from its pad, is changed in Tone and syncs like any other preset.
 
+Touch tone, next to it, is an experiment as well: the sound follows how hard you strike a key. A section has up to three levels, soft to hard, each with its own sound, brightness and volume. You set where one gives way to the next, how wide they blend, and whether harder playing swaps the sound or adds to it. It can be split into sections and saved as a preset like a multi-split. It goes by the strike only: pressing a key further once it is down changes nothing.
+
 Sounds marked with a USB sign are in the FP-30 but not on its panel. Only an app can play them, so they need a cable. They also allow what the panel does not: an equalizer, effects, temperaments, and two sounds on the right with another on the left.
 
 Status: **complete and waiting for hardware tests**. Connection and Lab are confirmed on a real FP-30 over USB from a Mac. Presets, Stage view, hidden sounds and effects have only run on the simulated piano, and nothing has been tested on iPhone or iPad yet: see [HARDWARE_TESTS.md](HARDWARE_TESTS.md).
@@ -34,7 +36,7 @@ Live: https://jephinjose.github.io/keys/
 | `src/sim/` | The simulated FP-30. Its assumptions are listed at the top of the file. |
 | `src/presets/` | What a preset is, capture and recall. `family.ts` decides what counts as piano or organ, `convert.ts` finds the hidden version of a built-in sound and brighter pianos. |
 | `src/stage/` | Which preset is up, changes made while playing, the shared transpose, pedals, keeping the screen on. |
-| `src/multisplit/` | The experimental multi-split page: its setups and its own player. In a preset, the preset player plays it. |
+| `src/multisplit/` | The experimental Multi-split and Touch tone pages: their setups and their player. In a preset, the preset player plays it. |
 | `src/store/` | Saving, history, backup files. |
 | `src/lab/` | Timing tests and the MIDI log. |
 | `src/data/` | The GS sound list. |

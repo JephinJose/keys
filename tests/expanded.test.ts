@@ -502,7 +502,7 @@ describe('storage', () => {
     expect(copy.presets.find((p) => p.id === songs[2].id)!.expanded).toEqual(songs[2].expanded);
     expect(copy.favoriteSounds).toEqual([PAD]);
     const { favoriteSounds: _, ...old } = { ...emptyLibrary(), schema: 2, presets: [{ id: 'a', name: 'Old', values: { ambience: 1 } }] };
-    expect(parseLibrary(old)).toMatchObject({ schema: 5, favoriteSounds: [], presets: [{ id: 'a', expanded: null }] });
+    expect(parseLibrary(old)).toMatchObject({ schema: 6, favoriteSounds: [], presets: [{ id: 'a', expanded: null }] });
   });
   it('summarises in plain words', async () => {
     const { songs } = await gig();

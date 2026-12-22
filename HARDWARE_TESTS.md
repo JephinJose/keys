@@ -258,3 +258,19 @@ Use a USB cable.
 | P5 | Put the piano on Split, open Multi-split, then tap Stop | The piano has its own split again | [ ] | [ ] |
 | P6 | While it plays: Panic, a tone button on the piano, Back, and another app | Each time the piano has its own sound at once, and no note hangs | [ ] | [ ] |
 | P7 | Save it as a preset, then on Home tap its pad, set transpose to +3, and switch to other presets while holding a chord | It sounds 3 higher with the split points where they were. The chord keeps its sound until you let go | [ ] | [ ] |
+
+## Q. Touch tone (experimental, under Utilities)
+
+Use a USB cable. Set key touch to Medium first.
+
+| # | Do this | You should see or hear | USB Mac | USB iOS |
+|---|---|---|---|---|
+| Q1 | Open Utilities, Touch tone, and play one key from very soft to very hard | The piano goes from mellow to bright. The white line in the graph shows each strike. **Write down the softest and hardest number you can reach** | [ ] | [ ] |
+| Q2 | Play evenly, slowly getting louder through both points | No jump and no dip in loudness. **If there is one, write down at which number** | [ ] | [ ] |
+| Q3 | Set Soft to brightness -6 and Hard to +6 | The difference is clear. If not, write that down: this sound may ignore brightness | [ ] | [ ] |
+| Q4 | New, Strings and brass: play a soft chord, then a hard one | Strings alone, then strings with brass | [ ] | [ ] |
+| Q5 | Hold a chord, then move a point and change a brightness | The chord keeps its sounds until you let go. Its brightness may change at once | [ ] | [ ] |
+| Q6 | New, Bass and grand: play both sides soft and hard, with the pedal | Bass on the left, the grand changing with touch on the right. No note hangs | [ ] | [ ] |
+| Q7 | Save it as a preset, tap its pad on Home, and set transpose to +3 | It sounds 3 higher and still follows your touch | [ ] | [ ] |
+| Q8 | Open Lab, MIDI log. Hold a key, then press it harder | Expected: no new message. **If there is one, write it down**: the tone could then follow pressure too | [ ] | [ ] |
+| Q9 | Set key touch to Fix, then open Touch tone | The page says that every strike counts the same | [ ] | [ ] |

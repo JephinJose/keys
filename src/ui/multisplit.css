@@ -1,10 +1,11 @@
 /* Multi-split, an experiment under Utilities. Everything here starts with .ms- or .multisplit, so no other page is touched. */
 #app > main.utilities > button.ms-tile {
-  grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 60px; margin: 0; padding: 8px 16px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 76px; margin: 0; padding: 8px 16px;
   border-radius: 20px; background: var(--panel); color: var(--ink);
 }
 button.ms-tile strong { font-size: 18px; }
 button.ms-tile small { font-size: 14px; font-weight: 500; line-height: 1.3; color: var(--muted); }
+button.ms-tile i { display: block; font-style: normal; font-size: 12px; color: var(--right); }
 
 .s0 { --s: #64a8ff; } .s1 { --s: #ff9f0a; } .s2 { --s: #30d158; } .s3 { --s: #da8fff; }
 
@@ -63,7 +64,33 @@ span.ms-section { display: block; line-height: 36px; font-weight: 600; text-alig
 .multisplit .picker .sounds li { margin: 0 0 4px; }
 .multisplit .picker .sounds button { min-height: 44px; margin: 0; padding: 4px 10px; font-size: 15px; }
 
+/* Touch tone. The levels are shades of their section's colour: the harder, the brighter. */
+.l0, .ms-side.touch .layer-strip:nth-child(1) { --l: color-mix(in srgb, var(--s) 42%, #000); }
+.l1, .ms-side.touch .layer-strip:nth-child(2) { --l: color-mix(in srgb, var(--s) 70%, #000); }
+.l2, .ms-side.touch .layer-strip:nth-child(3) { --l: var(--s); }
+.multisplit .ms-side.touch .layer-strip { border-left-color: var(--l); }
+.tt { flex: 1; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.tt > .hint { margin: 0; }
+.tt-graph { flex: 1; display: flex; flex-direction: column; min-height: 0; max-height: 320px; }
+.tt-box { position: relative; flex: 1; min-height: 0; border-radius: 14px; background: var(--panel); }
+.tt-box svg { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 14px; }
+.tt-level { fill: var(--l); fill-opacity: 0.55; stroke: var(--l); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.tt-level[data-on='true'] { fill-opacity: 0.85; stroke: var(--ink); }
+.tt-name { position: absolute; inset-block: 0; display: flex; align-items: flex-end; justify-content: center; width: auto; min-height: 0; margin: 0; padding: 0 4px 8px; border-radius: 0; background: none; color: var(--ink); font-size: 14px; font-weight: 600; line-height: 1.1; text-shadow: 0 0 4px #000, 0 0 4px #000; }
+.tt-name[aria-pressed='true'] { background: none; color: var(--ink); }
+.tt-now { position: absolute; inset-block: 0; width: 2px; margin-left: -1px; background: var(--ink); pointer-events: none; }
+.tt-now:not([data-velocity]) { display: none; }
+.tt-now::before { content: attr(data-velocity); position: absolute; top: 4px; left: 6px; font-size: 13px; font-weight: 700; text-shadow: 0 0 4px #000, 0 0 4px #000; }
+.tt-now[data-side='left']::before { left: auto; right: 6px; }
+.tt-marks { display: flex; justify-content: space-between; padding: 2px 8px 0; color: var(--muted); font-family: Georgia, serif; font-size: 14px; font-weight: 700; }
+.tt .minis { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.3fr); gap: 4px 6px; }
+.tt .mini { grid-template-columns: auto minmax(0, 1fr) auto; }
+.overlay .tt-starters.pads { grid-template-columns: 1fr 1fr; grid-auto-rows: 96px; }
+
 @media (orientation: landscape) and (max-height: 500px) {
+  button.ms-tile { min-height: 62px; padding: 4px 12px; } button.ms-tile strong { font-size: 16px; } button.ms-tile small { font-size: 13px; line-height: 1.2; } button.ms-tile i { font-size: 11px; }
+  .overlay .tt-starters.pads { grid-auto-rows: 72px; }
+  .tt { gap: 4px; } .tt-marks { font-size: 12px; } .tt-name { padding-bottom: 4px; font-size: 12px; } .tt > .hint { font-size: 12px; }
   #app > main.multisplit { gap: 5px 10px; padding: 2px 8px 4px; }
   .multisplit .ms-bar > button, .multisplit .ms-bar > .chips button, .multisplit .ms-bar > .row button { min-height: 32px; padding: 0 10px; font-size: 13px; }
   .ms-sections { height: 26px; margin-bottom: 2px; } .ms-section { font-size: 12px; } span.ms-section { line-height: 24px; }
@@ -85,3 +112,18 @@ span.ms-section { display: block; line-height: 36px; font-weight: 600; text-alig
   .multisplit .picker .sounds small { display: none; }
   .multisplit .picker > .pager button { width: 32px; }
 }
+
+/* Under Safari's bars a phone has no room for a strip per sound: their names side by side, and the settings of the chosen one below. */
+@media (orientation: landscape) and (max-height: 360px) {
+  .multisplit .strips:has(.layer-strip + .layer-strip) { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px 4px; padding: 3px; border-radius: 12px; background: var(--panel); }
+  .multisplit .strips:has(.layer-strip + .layer-strip) > .layer-strip { display: contents; }
+  .multisplit .layer-strip + .layer-strip .layer-name, .multisplit .layer-strip:has(+ .layer-strip) .layer-name { grid-row: 1; grid-column: span 3; width: auto; min-width: 0; min-height: 34px; height: 34px; padding: 0 8px; }
+  .multisplit .strips:has(.layer-strip:nth-child(3)) .layer-strip .layer-name { grid-column: span 2; }
+  .multisplit .strips:has(.layer-strip + .layer-strip) .layer-strip:not(:has(.layer-name[aria-pressed='true'])) > :not(.layer-name) { display: none; }
+  .multisplit .strips:has(.layer-strip + .layer-strip) .mini { grid-row: 2; grid-column: span 2; justify-self: start; }
+  .multisplit .strips:has(.layer-strip + .layer-strip) .ms-remove { grid-row: 2; grid-column: span 2; justify-self: end; width: 34px; }
+  .multisplit .strips:has(.layer-strip + .layer-strip) ~ .hint.plain { display: none; }
+  .multisplit .ms-side > * { flex: none; }
+}
+/* The save sheet's rows are lower than a pad on Home. */
+.multisplit .save-sheet .pads .pad { min-height: 0; }

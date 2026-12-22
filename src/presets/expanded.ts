@@ -51,6 +51,8 @@ export interface Layer {
   /** Slower or faster than the sound's own, 0 when absent. */
   attack?: number;
   release?: number;
+  /** Darker or brighter than the rest of the preset, 0 when absent. */
+  brightness?: number;
 }
 
 /** The keyboard, from A0 to C8. */
@@ -62,11 +64,26 @@ export const MAX_OCTAVE = 3;
 /** The narrowest a section can get, in keys. */
 export const MIN_KEYS = 3;
 
+/**
+ * The sound follows how hard a key is struck: the layers of the section are its levels, from soft to hard.
+ * Workstations do the same with a velocity range and a fade for each layer.
+ */
+export interface Touch {
+  /** The velocity where every level but the first comes in, so always one fewer than there are layers. */
+  points: number[];
+  /** Over how many steps of velocity one level turns into the next. 0 switches at once. */
+  blend: number;
+  /** A harder strike adds the next level, instead of changing to it. */
+  add: boolean;
+}
+
 export interface Section {
   id: string;
   /** Moves all layers together, on top of the octave each has itself. */
   octave: number;
   layers: Layer[];
+  /** Absent: all layers sound together, however hard you play. */
+  touch?: Touch;
 }
 
 /** Several split points. */
@@ -132,6 +149,40 @@ const CURVE_POWER = { linear: 1, soft: 0.6, hard: 1.6 };
 export const shapeVelocity = (velocity: number, curve: Curve): number =>
   curve === 'organ' ? ORGAN_VELOCITY : Math.max(1, Math.min(127, Math.round(127 * (velocity / 127) ** CURVE_POWER[curve])));
 
+/** The softest and hardest places for a point, and the least distance between two. */
+export const [SOFTEST, HARDEST, POINT_GAP] = [10, 118, 10];
+export const MAX_BLEND = 60;
+
+/** Where the fade into level `index` + 1 starts and ends. It stays clear of the points beside it, so every level is heard alone somewhere. */
+function fadeAt({ points, blend }: Touch, index: number): [from: number, to: number] {
+  const at = points[index];
+  const room = Math.min(2 * (at - 1), 2 * (127 - at), ...[points[index - 1], points[index + 1]].filter((p) => p !== undefined).map((p) => Math.abs(p - at)));
+  const half = Math.min(blend, room) / 2;
+  return [at - half, at + half];
+}
+
+/** How loud a level is at this velocity, 0..1. Two levels that share a note keep their power together, so there is no dip between them. */
+export function touchGain(touch: Touch, level: number, velocity: number): number {
+  const risen = (index: number): number => {
+    const [from, to] = fadeAt(touch, index);
+    return to === from ? Number(velocity >= to) : Math.max(0, Math.min(1, (velocity - from) / (to - from)));
+  };
+  const up = level === 0 ? 1 : Math.sin((risen(level - 1) * Math.PI) / 2);
+  const down = touch.add || level >= touch.points.length ? 1 : Math.cos((risen(level) * Math.PI) / 2);
+  return up * down;
+}
+
+/**
+ * The velocity a layer gets, or null when it stays silent. A sound's level goes with the square of its
+ * velocity (the usual General MIDI curve), so a fade can be sent with each note and never touches held ones.
+ */
+export function velocityFor(layer: Layer, velocity: number, touch?: Touch, level = 0): number | null {
+  const shaped = shapeVelocity(velocity, layer.curve);
+  if (!touch) return shaped;
+  const gain = touchGain(touch, level, velocity);
+  return gain < 0.02 ? null : Math.max(1, Math.round(shaped * Math.sqrt(gain)));
+}
+
 /** The note a layer plays for a key, or null when it falls off the keyboard. */
 export function layerNote(layer: Layer, key: number): number | null {
   const note = key + layer.octave * 12 + layer.transpose;
@@ -165,6 +216,7 @@ function sanitizeLayers(raw: unknown, newId: () => string): Layer[] {
       effect: l.effect !== false,
       ...unless(0, 'attack', int(l.attack, -MAX_SHAPE, MAX_SHAPE, 0)),
       ...unless(0, 'release', int(l.release, -MAX_SHAPE, MAX_SHAPE, 0)),
+      ...unless(0, 'brightness', int(l.brightness, -MAX_SHAPE, MAX_SHAPE, 0)),
     }));
 }
 
@@ -192,6 +244,19 @@ const GRAND_SOUND = '1/0/68';
 const evenSplits = (sections: number): number[] =>
   Array.from({ length: sections - 1 }, (_, i) => LOWEST + Math.round(((i + 1) * (HIGHEST + 1 - LOWEST)) / sections));
 
+/** Points at equal distances, over the part of the range that is played most. */
+export const evenPoints = (levels: number): number[] =>
+  Array.from({ length: levels - 1 }, (_, i) => Math.round(30 + ((i + 1) * 80) / levels));
+
+function sanitizeTouch(raw: unknown, levels: number): { touch?: Touch } {
+  if (!isObject(raw)) return {};
+  const points = Array.isArray(raw.points) ? (raw.points as unknown[]) : [];
+  const edges = [SOFTEST - POINT_GAP, ...points, HARDEST + POINT_GAP];
+  const fits = points.length === levels - 1 && points.every(Number.isInteger) &&
+    edges.every((edge, i) => i === 0 || (edge as number) - (edges[i - 1] as number) >= POINT_GAP);
+  return { touch: { points: fits ? (points as number[]) : evenPoints(levels), blend: int(raw.blend, 0, MAX_BLEND, 24), add: raw.add === true } };
+}
+
 export function sanitizeSections(raw: unknown, newId: () => string): Sections | null {
   if (!isObject(raw) || !Array.isArray(raw.sections)) return null;
   const found = raw.sections.filter(isObject).slice(0, MAX_SECTIONS);
@@ -202,7 +267,7 @@ export function sanitizeSections(raw: unknown, newId: () => string): Sections | 
     const layers = sanitizeLayers(s.layers, newId).slice(0, room - (found.length - 1 - i));
     if (layers.length === 0) layers.push(createLayer(newId(), GRAND_SOUND));
     room -= layers.length;
-    return { id: typeof s.id === 'string' && s.id ? s.id.slice(0, 100) : newId(), octave: int(s.octave, -MAX_OCTAVE, MAX_OCTAVE, 0), layers };
+    return { id: typeof s.id === 'string' && s.id ? s.id.slice(0, 100) : newId(), octave: int(s.octave, -MAX_OCTAVE, MAX_OCTAVE, 0), layers, ...sanitizeTouch(s.touch, layers.length) };
   });
   const splits = Array.isArray(raw.splits) ? (raw.splits as unknown[]) : [];
   const edges = [LOWEST, ...splits, HIGHEST + 1];

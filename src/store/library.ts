@@ -1,7 +1,7 @@
 import { findSound, sanitizeExpanded } from '../presets/expanded';
 import { COLORS, newId, sanitizeValues, type Preset, type PresetColor } from '../presets/preset';
 
-export const SCHEMA = 5;
+export const SCHEMA = 6;
 export const MAX_FAVORITES = 12;
 /** Banks are setlists with a size: six of six, so a bank fits a phone without scrolling. */
 export const MAX_BANKS = 6;
@@ -47,6 +47,8 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
   3: (old) => ({ ...old, schema: 4, presets: (old.presets as unknown[]).map(withoutPlainTranspose) }),
   // Presets may be multi-splits. An older Keys would drop their sections and sync that back, so it must not open them.
   4: (old) => ({ ...old, schema: 5 }),
+  // The same for sections that follow the touch.
+  5: (old) => ({ ...old, schema: 6 }),
 };
 
 const withoutPlainTranspose = (raw: unknown): unknown => {

@@ -18,12 +18,12 @@ import { Settings } from './Settings';
 import { Record } from './Record';
 import { Sleep } from './Sleep';
 import { Songs } from './Songs';
-import { MultiSplit } from './MultiSplit';
+import { MultiSplit, TouchTone } from './MultiSplit';
 import { Utilities } from './Utilities';
 import { LazyPractice } from './practice/LazyPractice';
 
 type Screen =
-  | { name: 'main' | 'connect' | 'presets' | 'record' | 'songs' | 'multisplit' | 'utilities' | 'settings' | 'lab' | 'practice' }
+  | { name: 'main' | 'connect' | 'presets' | 'record' | 'songs' | 'multisplit' | 'touchtone' | 'utilities' | 'settings' | 'lab' | 'practice' }
   | { name: 'help'; from: 'connect' | 'settings' }
   | { name: 'editor'; id: string; from: 'main' | 'presets' | 'new'; fresh?: boolean };
 
@@ -86,7 +86,7 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
 
   /** The tab that is lit, also on the screens behind it. */
   const places: { [N in Screen['name']]?: Place } = { main: 'main', presets: 'presets', record: 'record' };
-  const parent = screen.name === 'help' ? screen.from : screen.name === 'editor' ? (screen.from === 'new' ? 'main' : screen.from) : screen.name === 'lab' || screen.name === 'practice' ? 'settings' : screen.name === 'songs' || screen.name === 'multisplit' || screen.name === 'settings' ? 'utilities' : 'main';
+  const parent = screen.name === 'help' ? screen.from : screen.name === 'editor' ? (screen.from === 'new' ? 'main' : screen.from) : screen.name === 'lab' || screen.name === 'practice' ? 'settings' : screen.name === 'songs' || screen.name === 'multisplit' || screen.name === 'touchtone' || screen.name === 'settings' ? 'utilities' : 'main';
   const back = () => {
     if (screen.name === 'connect') app.settings.set({ introSeen: true }); // once is enough
     go({ name: parent } as Screen);
@@ -120,9 +120,10 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
             openConnect={() => go({ name: 'connect' })} />
         )}
         {screen.name === 'record' && <Record app={app} />}
-        {screen.name === 'utilities' && <Utilities openSongs={() => go({ name: 'songs' })} openSettings={() => go({ name: 'settings' })} openMultiSplit={() => go({ name: 'multisplit' })} />}
+        {screen.name === 'utilities' && <Utilities openSongs={() => go({ name: 'songs' })} openSettings={() => go({ name: 'settings' })} openMultiSplit={() => go({ name: 'multisplit' })} openTouchTone={() => go({ name: 'touchtone' })} />}
         {screen.name === 'songs' && <Songs app={app} />}
         {screen.name === 'multisplit' && <MultiSplit app={app} />}
+        {screen.name === 'touchtone' && <TouchTone app={app} />}
         {screen.name === 'lab' && <Lab app={app} />}
         {screen.name === 'practice' && <LazyPractice app={app} />}
         {screen.name === 'help' && <Help />}
