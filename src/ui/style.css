@@ -308,7 +308,10 @@ button.panic, .home-bar .panic { background: var(--danger-fill); color: var(--da
 .hand { margin: 0; font-size: 16px; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
 .hand.left { color: var(--left); } .hand.right { color: var(--right); }
 .hand i { color: var(--muted); font-style: normal; } .hand .none { color: var(--muted); }
-.keyboard { display: block; width: 100%; height: 54px; border-radius: 8px; background: #000; }
+.keyboard { position: relative; display: block; width: 100%; height: 54px; border-radius: 8px; background: #000; overflow: hidden; container-type: inline-size; }
+.keyboard .keys { display: block; width: 100%; height: 100%; }
+.keyboard .octaves { position: absolute; inset: 0; pointer-events: none; }
+.keyboard .octaves span { position: absolute; bottom: 2px; text-align: center; font: 600 clamp(6px, 1.05cqw, 11px)/1 var(--panel-text, inherit); color: #8e8e93; }
 .keyboard .white { fill: #f2f2f7; } .keyboard .black { fill: #1c1c1e; }
 .keyboard .white.left { fill: #c9dcf0; }
 .keyboard .split-mark { fill: var(--right); }

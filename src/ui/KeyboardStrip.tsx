@@ -9,6 +9,7 @@ const ALL = Array.from({ length: HIGH - LOW + 1 }, (_, i) => LOW + i);
 const WHITES = ALL.filter((n) => !isBlack(n));
 const BLACKS = ALL.filter(isBlack);
 const W = 10;
+const CS = WHITES.filter((n) => n % 12 === 0);
 /** Left edge of a key in the drawing. */
 const x = (note: number): number => (isBlack(note) ? (WHITES.indexOf(note - 1) + 1) * W - 3 : WHITES.indexOf(note) * W);
 
@@ -59,7 +60,8 @@ export function KeyboardStrip({ split, keys, onSplit, min = LOW + 1, max = HIGH 
   };
   return (
     <>
-    <svg ref={svg} class={`keyboard ${onSplit ? 'touchable' : ''}`} viewBox={`0 0 ${WHITES.length * W} 60`} preserveAspectRatio="none"
+    <div class={`keyboard ${onSplit ? 'touchable' : ''}`}>
+    <svg ref={svg} class="keys" viewBox={`0 0 ${WHITES.length * W} 60`} preserveAspectRatio="none"
       role="img" aria-label={split === null ? 'One sound on all keys' : `Split at ${noteName(split)}`}
       onPointerDown={onSplit && ((e) => { e.currentTarget.setPointerCapture(e.pointerId); setSliding(true); pick(e); })}
       onPointerMove={onSplit && ((e) => { if (e.buttons) pick(e); })}
@@ -68,6 +70,11 @@ export function KeyboardStrip({ split, keys, onSplit, min = LOW + 1, max = HIGH 
       {split !== null && <rect class="split-mark" x={x(isBlack(split) ? split + 1 : split) - 0.9} y={0} width={1.8} height={60} />}
       {BLACKS.map((n) => <rect key={n} data-note={n} class={`black ${side(n)}`} x={x(n)} y={0} width={6} height={37} rx={0.8} />)}
     </svg>
+    {/* Over the drawing, which stretches to fit, so the letters keep their shape. */}
+    <div class="octaves" aria-hidden="true">
+      {CS.map((n) => <span key={n} style={{ left: `${(x(n) / (WHITES.length * W)) * 100}%`, width: `${100 / WHITES.length}%` }}>{noteName(n)}</span>)}
+    </div>
+    </div>
     {sliding && split !== null && (
       <div class="split-overlay" aria-live="polite">
         <small>Split at</small>
