@@ -8,6 +8,8 @@ export const MAX_LAYERS = 3;
 export const CURVES = ['linear', 'soft', 'hard', 'organ'] as const;
 export type Curve = (typeof CURVES)[number];
 export type ZoneName = 'left' | 'right';
+/** A number is a section of a multi-split, from the lowest keys up. */
+export type Zone = ZoneName | number;
 
 export const SPEEDS = { slow: 20, medium: 64, fast: 110 } as const;
 export type Speed = keyof typeof SPEEDS;
@@ -51,6 +53,30 @@ export interface Layer {
   release?: number;
 }
 
+/** The keyboard, from A0 to C8. */
+export const [LOWEST, HIGHEST] = [21, 108];
+export const MAX_SECTIONS = 4;
+/** A player has two sets of six channels, so a held chord can keep sounding while another setup takes over. */
+export const MAX_SOUNDS = 6;
+export const MAX_OCTAVE = 3;
+/** The narrowest a section can get, in keys. */
+export const MIN_KEYS = 3;
+
+export interface Section {
+  id: string;
+  /** Moves all layers together, on top of the octave each has itself. */
+  octave: number;
+  layers: Layer[];
+}
+
+/** Several split points. */
+export interface Sections {
+  /** From the lowest keys up. */
+  sections: Section[];
+  /** The first key of every section but the first, so always one fewer than there are sections. */
+  splits: number[];
+}
+
 export interface ExpandedSetup {
   /** First note of the right zone. Null: no split, and only the right zone plays. */
   split: number | null;
@@ -66,6 +92,8 @@ export interface ExpandedSetup {
   eq?: Eq;
   temperament?: Temperament;
   reverbTime?: number;
+  /** A multi-split. It plays instead of `left` and `right`, which are empty then. */
+  multi?: Sections;
 }
 
 export const createSetup = (right: Layer[]): ExpandedSetup => ({
@@ -81,10 +109,22 @@ export const createLayer = (id: string, sound: string): Layer => ({
   id, sound, volume: 100, octave: 0, transpose: 0, curve: 'linear', reverb: 40, chorus: 0, pedal: true, effect: true,
 });
 
-export const zonesOf = (s: ExpandedSetup): { zone: ZoneName; layers: Layer[] }[] =>
-  s.split === null
-    ? [{ zone: 'right', layers: s.right }]
-    : [{ zone: 'left', layers: s.left }, { zone: 'right', layers: s.right }];
+/** A preset's set-up for a multi-split. */
+export const multiSetup = ({ sections, splits }: Sections): ExpandedSetup => ({ ...createSetup([]), multi: { sections, splits } });
+
+/** What sounds where. The octave of a section is already in its layers. */
+export const zonesOf = (s: ExpandedSetup): { zone: Zone; layers: Layer[] }[] =>
+  s.multi ? s.multi.sections.map(({ octave, layers }, zone) => ({ zone, layers: layers.map((l) => ({ ...l, octave: l.octave + octave })) }))
+  : s.split === null ? [{ zone: 'right', layers: s.right }]
+  : [{ zone: 'left', layers: s.left }, { zone: 'right', layers: s.right }];
+
+export const sectionAt = ({ splits }: Sections, key: number): number => splits.filter((split) => key >= split).length;
+export const zoneAt = ({ multi, split }: ExpandedSetup, key: number): Zone =>
+  multi ? sectionAt(multi, key) : split !== null && key < split ? 'left' : 'right';
+
+/** The sound a preset goes by: the right hand's, or that of the highest section. */
+export const mainLayer = ({ multi, right }: ExpandedSetup): Layer | undefined =>
+  multi ? multi.sections[multi.sections.length - 1].layers[0] : right[0];
 
 /** An organ is equally loud however hard you play. */
 const ORGAN_VELOCITY = 100;
@@ -147,16 +187,41 @@ function sanitizeEffect(raw: unknown): ExpandedSetup['effect'] {
   return { type, speed: speeds.includes(raw.speed as Speed) ? (raw.speed as Speed) : speeds[0] };
 }
 
+const GRAND_SOUND = '1/0/68';
+/** Equal parts, for when the stored split points make no sense. */
+const evenSplits = (sections: number): number[] =>
+  Array.from({ length: sections - 1 }, (_, i) => LOWEST + Math.round(((i + 1) * (HIGHEST + 1 - LOWEST)) / sections));
+
+export function sanitizeSections(raw: unknown, newId: () => string): Sections | null {
+  if (!isObject(raw) || !Array.isArray(raw.sections)) return null;
+  const found = raw.sections.filter(isObject).slice(0, MAX_SECTIONS);
+  if (found.length === 0) return null;
+  let room = MAX_SOUNDS;
+  const sections = found.map((s, i): Section => {
+    // Every section after this one needs a sound as well.
+    const layers = sanitizeLayers(s.layers, newId).slice(0, room - (found.length - 1 - i));
+    if (layers.length === 0) layers.push(createLayer(newId(), GRAND_SOUND));
+    room -= layers.length;
+    return { id: typeof s.id === 'string' && s.id ? s.id.slice(0, 100) : newId(), octave: int(s.octave, -MAX_OCTAVE, MAX_OCTAVE, 0), layers };
+  });
+  const splits = Array.isArray(raw.splits) ? (raw.splits as unknown[]) : [];
+  const edges = [LOWEST, ...splits, HIGHEST + 1];
+  const fits = splits.length === sections.length - 1 && splits.every(Number.isInteger) &&
+    edges.every((edge, i) => i === 0 || (edge as number) - (edges[i - 1] as number) >= MIN_KEYS);
+  return { sections, splits: fits ? (splits as number[]) : evenSplits(sections.length) };
+}
+
 /** Clean up data from a file or storage. Null means this is a normal panel preset. */
 export function sanitizeExpanded(raw: unknown, newId: () => string): ExpandedSetup | null {
   if (!isObject(raw)) return null;
   const split = int(raw.split, 22, 108, -1);
   const reverb = int(raw.reverbType, 0, 7, -1);
   const chorus = int(raw.chorusType, 0, 7, -1);
+  const multi = sanitizeSections(raw.multi, newId);
   return {
-    split: split < 0 ? null : split,
-    left: sanitizeLayers(raw.left, newId),
-    right: sanitizeLayers(raw.right, newId),
+    split: multi || split < 0 ? null : split,
+    left: multi ? [] : sanitizeLayers(raw.left, newId),
+    right: multi ? [] : sanitizeLayers(raw.right, newId),
     reverbType: reverb < 0 ? null : reverb,
     chorusType: chorus < 0 ? null : chorus,
     effect: sanitizeEffect(raw.effect),
@@ -164,6 +229,7 @@ export function sanitizeExpanded(raw: unknown, newId: () => string): ExpandedSet
     ...sanitizeEq(raw.eq),
     ...sanitizeTemperament(raw.temperament),
     ...unless(-1, 'reverbTime', int(raw.reverbTime, 0, 127, -1)),
+    ...(multi && { multi }),
   };
 }
 

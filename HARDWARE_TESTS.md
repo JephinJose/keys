@@ -244,3 +244,17 @@ Can Keys run the WAV files on a stick in the piano? Formatting erases the stick,
 | N14 | Temperament: Meantone in C, play C major, then F♯ major | C is sweet, F♯ is sour | [ ] | [ ] | [ ] |
 | N15 | After N11 to N13, tap a normal preset | No trace of the equalizer or the temperament | [ ] | [ ] | [ ] |
 | N16 | Edit a piano, choose "Split, two on the right", play both hands | Two sounds on the right, another on the left | [ ] | [ ] | [ ] |
+
+## P. Multi-split (experimental, under Utilities)
+
+Use a USB cable.
+
+| # | Do this | You should see or hear | USB Mac | USB iOS |
+|---|---|---|---|---|
+| P1 | Open Utilities, Multi-split, and play low, middle and high keys | Bass, e-piano and strings, each only on its own keys. No double notes, no late feeling | [ ] | [ ] |
+| P2 | Split until there are four sections, add layers until there are six sounds, and play all of them | Every sound is heard. Write down any that stays silent | [ ] | [ ] |
+| P3 | Hold a chord, then change a sound, an octave and a split point | The chord keeps its sound until you let go. New notes have the new one | [ ] | [ ] |
+| P4 | Set transpose to +3 on Home, then open Multi-split | It sounds 3 higher. **Write down if the split points are 3 keys off** | [ ] | [ ] |
+| P5 | Put the piano on Split, open Multi-split, then tap Stop | The piano has its own split again | [ ] | [ ] |
+| P6 | While it plays: Panic, a tone button on the piano, Back, and another app | Each time the piano has its own sound at once, and no note hangs | [ ] | [ ] |
+| P7 | Save it as a preset, then on Home tap its pad, set transpose to +3, and switch to other presets while holding a chord | It sounds 3 higher with the split points where they were. The chord keeps its sound until you let go | [ ] | [ ] |

@@ -1,7 +1,7 @@
 import { GRAND_ID } from '../presets/preset';
 import { useRef, useState } from 'preact/hooks';
 import type { KeysApp } from '../app';
-import { soundName } from '../presets/expanded';
+import { mainLayer, soundName, type ExpandedSetup, type Sections } from '../presets/expanded';
 import { familyOf } from '../presets/family';
 import { type Preset, type PresetValues } from '../presets/preset';
 import { toneName } from '../protocol/tones';
@@ -12,10 +12,12 @@ import { useChanges } from './hooks';
 import { handsOf } from './labels';
 import type { Notice } from './MainScreen';
 import { PanelEditor, type Change } from './PanelEditor';
+import { SectionsEditor } from './SectionsEditor';
 
 
 export const mainSound = ({ values, expanded }: Pick<Preset, 'values' | 'expanded'>): string | null =>
-  expanded ? (expanded.right[0] ? soundName(expanded.right[0].sound) : null) : values.tone ? toneName(values.tone) : null;
+  expanded ? nameOf(mainLayer(expanded)) : values.tone ? toneName(values.tone) : null;
+const nameOf = (layer: ReturnType<typeof mainLayer>): string | null => (layer ? soundName(layer.sound) : null);
 
 export type Save = (patch: Partial<Pick<Preset, 'values' | 'expanded'>>) => void;
 
@@ -35,7 +37,7 @@ function Playing({ preset }: { preset: Pick<Preset, 'values' | 'expanded'> }) {
  * Save: as a new preset, or over one that exists. The preset opened here is put back as it
  * was, unless it is the one saved over: the changes go only where the player said.
  */
-function SaveSheet({ app, id, now, open, close, setNotice }: {
+export function SaveSheet({ app, id, now, open, close, setNotice }: {
   app: KeysApp;
   id: string;
   /** What plays, with the changes. */
@@ -192,6 +194,17 @@ export function Editor({ app, id, fresh = false, close, home, open, setNotice }:
     if (kept) save(kept);
     else make();
   };
+  const multi = expanded?.multi;
+  if (multi) {
+    const setup = (): ExpandedSetup => latest()?.expanded ?? expanded;
+    const now = (): Sections => setup().multi ?? multi;
+    return (
+      <main class="multisplit">
+        <div class="ms-bar">{head}{foot}</div>
+        <SectionsEditor app={app} setup={multi} now={now} change={(edit) => save({ expanded: { ...setup(), multi: edit(now()) } })} />
+      </main>
+    );
+  }
   const parts = { app, preset, save, live, head, foot, home, fresh, switchLayout };
   return (
     <main class={`editor f-${familyOf(preset)}`}>

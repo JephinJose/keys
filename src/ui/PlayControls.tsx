@@ -11,7 +11,7 @@ import { formatValue, signed } from './labels';
 import { hiddenReady } from '../link';
 import { RotaryButton } from './stage/RotaryButton';
 import { familyOfSound } from '../presets/family';
-import { zonesOf } from '../presets/expanded';
+import { mainLayer, zonesOf } from '../presets/expanded';
 
 /** Minus, a value, plus. Big enough to hit without looking for long. */
 export function Dial({ label, value, down, up, reset, disabled, note }: {
@@ -117,7 +117,10 @@ const REVERB_STEP = 16;
 
 const addReverb = (setup: ExpandedSetup, by: number): ExpandedSetup => {
   const move = (layers: ExpandedSetup['right']) => layers.map((l) => ({ ...l, reverb: Math.max(0, Math.min(127, l.reverb + by)) }));
-  return { ...setup, left: move(setup.left), right: move(setup.right) };
+  return {
+    ...setup, left: move(setup.left), right: move(setup.right),
+    ...(setup.multi && { multi: { ...setup.multi, sections: setup.multi.sections.map((s) => ({ ...s, layers: move(s.layers) })) } }),
+  };
 };
 
 /** Brightness and room, for whatever plays now. */
@@ -153,7 +156,7 @@ export function ToneDials({ app }: { app: KeysApp }) {
 
   const hidden = (now: ExpandedSetup) => {
     const brightness = now.brightness ?? 0;
-    const reverb = now.right[0]?.reverb ?? 0;
+    const reverb = mainLayer(now)?.reverb ?? 0;
     const brighter = (by: number) => () => {
       const next = brighten(now, by);
       stage.tweak({ expanded: next });

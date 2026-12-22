@@ -5,7 +5,7 @@ import {
   scaleTuning,
 } from '../protocol/gs';
 import {
-  EFFECTS, EQUALIZER, FLAT, SPEEDS, findSound, isFlat, layerNote, shapeVelocity, zonesOf, type ExpandedSetup, type Layer, type ZoneName,
+  EFFECTS, EQUALIZER, FLAT, SPEEDS, findSound, isFlat, layerNote, shapeVelocity, zoneAt, zonesOf, type ExpandedSetup, type Layer, type Zone,
 } from '../presets/expanded';
 import { centsFor } from '../presets/temperament';
 import { Listeners } from '../util/listeners';
@@ -28,7 +28,7 @@ const PEDALS: number[] = [CC.sustain, CC.sostenuto, CC.soft];
 
 interface Voice {
   channel: number;
-  zone: ZoneName;
+  zone: Zone;
   layer: Layer;
 }
 
@@ -128,7 +128,7 @@ export class ExpandedPlayer {
 
   /**
    * Apply an edit while playing. False when the sounds or zones changed, which
-   * needs start().
+   * needs start(). The split points of a multi-split may move: held keys remember their notes.
    */
   update(setup: ExpandedSetup, transpose = this.current?.transpose ?? 0): boolean {
     const part = this.current;
@@ -290,7 +290,7 @@ export class ExpandedPlayer {
   }
 
   private play(part: Part, key: number, velocity: number): void {
-    const zone: ZoneName = part.setup.split !== null && key < part.setup.split ? 'left' : 'right';
+    const zone = zoneAt(part.setup, key);
     const started: { channel: number; note: number }[] = [];
     for (const { channel, zone: z, layer } of part.voices) {
       // Another key of a drum kit is another drum.

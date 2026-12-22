@@ -1,0 +1,87 @@
+/* Multi-split, an experiment under Utilities. Everything here starts with .ms- or .multisplit, so no other page is touched. */
+#app > main.utilities > button.ms-tile {
+  grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 60px; margin: 0; padding: 8px 16px;
+  border-radius: 20px; background: var(--panel); color: var(--ink);
+}
+button.ms-tile strong { font-size: 18px; }
+button.ms-tile small { font-size: 14px; font-weight: 500; line-height: 1.3; color: var(--muted); }
+
+.s0 { --s: #64a8ff; } .s1 { --s: #ff9f0a; } .s2 { --s: #30d158; } .s3 { --s: #da8fff; }
+
+#app > main.multisplit {
+  position: relative; display: grid; grid-template: 'bar bar' auto 'keys keys' auto 'side main' minmax(0, 1fr) / minmax(0, 46%) minmax(0, 1fr);
+  gap: 8px 14px; padding: 4px 12px 8px;
+}
+.multisplit > .ms-bar { grid-area: bar; display: flex; gap: 6px; min-width: 0; }
+.multisplit .ms-bar .chips { flex: 1; }
+.multisplit .ms-bar > button, .multisplit .ms-bar > .chips button, .multisplit .ms-bar > .row button { flex: none; width: auto; min-height: 44px; margin: 0; padding: 0 14px; font-size: 15px; background: var(--fill); color: var(--ink); }
+.multisplit .ms-bar .chips button[aria-pressed='true'] { background: var(--ink); color: #000; }
+.multisplit .ms-bar > .ms-play { min-width: 72px; background: var(--right); color: #000; }
+
+.multisplit > .ms-keys { grid-area: keys; min-width: 0; }
+.ms-sections { position: relative; height: 38px; margin-bottom: 3px; }
+.ms-section {
+  position: absolute; inset-block: 0; width: auto; min-height: 0; margin: 0; padding: 0 8px; overflow: hidden; border: 1px solid #000; border-radius: 9px;
+  background: color-mix(in srgb, var(--s) 32%, #000); color: var(--ink); font-size: 14px; line-height: 1; white-space: nowrap; text-overflow: ellipsis;
+}
+span.ms-section { display: block; line-height: 36px; font-weight: 600; text-align: center; }
+.ms-section[aria-pressed='true'] { background: var(--s); color: #000; }
+.ms-bed { position: relative; }
+.multisplit .ms-bed .keyboard { height: 96px; margin: 0; }
+.ms-tint { position: absolute; inset-block: 0; background: var(--s); opacity: 0.16; pointer-events: none; }
+/* Wide enough for a finger, with only the line in its middle to see. */
+.ms-handle { position: absolute; inset-block: 0; width: 44px; margin-left: -22px; cursor: ew-resize; touch-action: none; }
+.ms-handle::before { content: ''; position: absolute; inset-block: 0; left: 20.5px; width: 3px; background: #ff453a; }
+.ms-handle::after { content: ''; position: absolute; top: 50%; left: 14px; width: 16px; height: 26px; margin-top: -13px; border-radius: 6px; background: #ff453a; box-shadow: 0 0 0 2px #000; }
+.ms-handle b { position: absolute; z-index: 2; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); padding: 4px 12px; border-radius: 10px; background: #ff453a; color: #fff; font-size: 20px; line-height: 1.2; }
+
+.multisplit > .ms-side { grid-area: side; display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.multisplit .ms-head { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 4px 8px; border-left: 4px solid var(--s); border-radius: 14px; background: var(--panel); }
+.multisplit .layer-strip { border-left-color: var(--s); }
+.multisplit .layer-name[aria-pressed='true'] { background: color-mix(in srgb, var(--s) 18%, transparent); box-shadow: inset 0 0 0 2px var(--s); color: var(--ink); }
+.multisplit .ms-remove { flex: none; align-self: center; width: 34px; min-height: 34px; margin: 0; padding: 0; border-radius: 9px; background: var(--fill); color: var(--muted); font-size: 14px; }
+.multisplit .ms-actions { display: flex; gap: 6px; }
+.multisplit .ms-actions button { flex: 1 1 auto; width: auto; min-height: 44px; margin: 0; padding: 0 8px; background: var(--fill); color: var(--ink); font-size: 14px; white-space: nowrap; }
+.multisplit .ms-actions .danger { color: var(--danger); background: var(--danger-fill); }
+.multisplit .ms-side .notice { margin: 0; padding: 4px 4px 4px 12px; flex-wrap: nowrap; font-size: 14px; }
+.multisplit .ms-side .notice button { min-height: 38px; padding: 0 12px; font-size: 14px; }
+/* A preset's own page: what plays, then Save, Rename and Delete. */
+.multisplit .ms-bar > .name-row { flex: 1; min-width: 0; }
+.multisplit .ms-bar > .editor-end { display: flex; gap: 6px; margin: 0; }
+.multisplit .ms-bar > .editor-end .danger { color: var(--danger); background: var(--danger-fill); }
+.multisplit .ms-side .hint { margin: 0; font-size: 13px; line-height: 1.3; }
+
+.multisplit > .ms-main { grid-area: main; display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; }
+.multisplit .ms-main > .tone-settings { flex: 1; min-height: 0; }
+.multisplit .ms-main > .pager { position: static; z-index: auto; transform: none; align-self: center; }
+/* The sounds are beside the keys here, not over the page, with the pages turning next to the groups. */
+.multisplit .picker { position: static; z-index: auto; flex: 1; display: grid; grid-template: 'groups pages' auto 'list list' minmax(0, 1fr) / minmax(0, 1fr) auto; gap: 6px; height: auto; min-height: 0; padding: 0; }
+.multisplit .picker > .sound-side { grid-area: groups; min-width: 0; }
+.multisplit .picker > .sound-list { grid-area: list; column-width: 170px; column-gap: 8px; height: 100%; }
+/* No layer of its own, or it shows through the sheets that open over the page. */
+.multisplit .picker > .pager { grid-area: pages; align-self: center; z-index: auto; }
+.multisplit .picker .sounds li { margin: 0 0 4px; }
+.multisplit .picker .sounds button { min-height: 44px; margin: 0; padding: 4px 10px; font-size: 15px; }
+
+@media (orientation: landscape) and (max-height: 500px) {
+  #app > main.multisplit { gap: 5px 10px; padding: 2px 8px 4px; }
+  .multisplit .ms-bar > button, .multisplit .ms-bar > .chips button, .multisplit .ms-bar > .row button { min-height: 32px; padding: 0 10px; font-size: 13px; }
+  .ms-sections { height: 26px; margin-bottom: 2px; } .ms-section { font-size: 12px; } span.ms-section { line-height: 24px; }
+  .multisplit .ms-bed .keyboard { height: 48px; }
+  .multisplit > .ms-side, .multisplit > .ms-main { gap: 4px; }
+  .multisplit .ms-head { gap: 2px 10px; padding: 2px 6px; }
+  .multisplit .ms-remove { width: 26px; min-height: 28px; }
+  .multisplit .ms-actions button { min-height: 32px; font-size: 12px; }
+  .multisplit .ms-side .hint { font-size: 11px; }
+  .multisplit .picker { gap: 4px; }
+  .multisplit .picker .sound-filters .chips { gap: 3px; } .multisplit .picker .sound-filters .chips button { min-height: 32px; padding: 0 4px; font-size: 12px; }
+  .multisplit .picker .sound-filters .chips button.more { flex-basis: 32px; }
+  .multisplit .side-tabs { padding: 2px; } .multisplit .side-tabs button { min-height: 30px; }
+  .multisplit .picker .sound-filters { margin: 0; }
+  /* Three across and one line each, so a page holds enough also under Safari's bars. The kind of sound is on the tab above. */
+  .multisplit .picker > .sound-list { column-width: 115px; }
+  .multisplit .picker .sounds button { min-height: 34px; padding: 2px 8px; font-size: 13px; }
+  .multisplit .picker .sounds button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .multisplit .picker .sounds small { display: none; }
+  .multisplit .picker > .pager button { width: 32px; }
+}

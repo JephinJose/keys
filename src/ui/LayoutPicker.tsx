@@ -36,6 +36,7 @@ export function LayoutPicker({ value, usb, choose }: { value: Layout | undefined
 
 /** The layout a preset plays: none for one that leaves the keyboard as it is. */
 export function layoutOf({ values, expanded }: Pick<Preset, 'values' | 'expanded'>): Layout | undefined {
+  if (expanded?.multi) return undefined;
   if (expanded) {
     const split = expanded.split !== null;
     return expanded.right.length > 1 ? (split ? 'split2' : 'two') : split ? 'split' : 'one';

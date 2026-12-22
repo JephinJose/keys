@@ -1,4 +1,4 @@
-import { findSound } from './expanded';
+import { findSound, mainLayer } from './expanded';
 import { MODE, type Preset } from './preset';
 import type { Tone } from '../protocol/tones';
 
@@ -19,9 +19,9 @@ export function familyOfSound(key: string): Family {
   return /piano|clav/i.test(category) ? 'piano' : 'other';
 }
 
-/** Decided by the main sound: the right hand in a split, the first sound in a layer. */
+/** Decided by the main sound: the right hand in a split, the highest section in a multi-split, the first sound in a layer. */
 export function familyOf({ values, expanded }: Pick<Preset, 'values' | 'expanded'>): Family {
-  if (expanded) return expanded.right[0] ? familyOfSound(expanded.right[0].sound) : 'other';
+  if (expanded) return familyOfSound(mainLayer(expanded)?.sound ?? '');
   if (values.tone) return familyOfTone(values.tone);
   return values.keyboardMode === MODE.twin ? 'piano' : 'other'; // twin only plays piano
 }

@@ -18,6 +18,7 @@ import { Pads } from './Pads';
 import { MetronomeTray, SpeakerTray } from './Metronome';
 import { EffectKeys, ToneDials, TransposeDial, VolumeSlider } from './PlayControls';
 import { canResend } from './SoundState';
+import { SplitKeyboard } from './SplitKeyboard';
 
 export interface Notice {
   text: string;
@@ -43,6 +44,7 @@ export function Keybed({ app, chord = false }: { app: KeysApp; chord?: boolean }
     <div class={`keybed${chord ? ' chorded' : ''}`}>
       {chord && <Sustain app={app} />}
       <div class="keymain">
+      {preset?.expanded?.multi ? <SplitKeyboard setup={preset.expanded.multi} keys={keys} /> : <>
       {(preset || session.snapshot.status === 'ready') && (
         <div class="hands" style={split === null ? {} : { gridTemplateColumns: `${share}fr ${1 - share}fr` }}>
           {split !== null && side('left', left ?? [])}
@@ -50,6 +52,7 @@ export function Keybed({ app, chord = false }: { app: KeysApp; chord?: boolean }
         </div>
       )}
       <KeyboardStrip split={split} keys={keys} />
+      </>}
       </div>
       {chord && <Chord app={app} />}
     </div>

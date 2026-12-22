@@ -62,7 +62,7 @@ export const fieldList = (fields: PresetField[]): string =>
 
 const describeSetup = (setup: ExpandedSetup): string => {
   const zones = zonesOf(setup).map(({ layers }) => layers.map((l) => soundName(l.sound)).join(' + ') || 'no sound');
-  return setup.split === null ? zones[0] : `Split: ${zones.join(' | ')}`;
+  return zones.length === 1 ? zones[0] : `Split: ${zones.join(' | ')}`;
 };
 
 /** The piano's own default, F♯3. */
@@ -75,10 +75,11 @@ export const splitOf = ({ values, expanded }: Pick<Preset, 'values' | 'expanded'
 
 const tones = (...list: (Tone | undefined)[]): string[] => list.flatMap((t) => (t ? [toneName(t)] : []));
 
-/** The sounds under each hand, for a quick look. `left` is null when there is no split. */
+/** The sounds under each hand, for a quick look. `left` is null when there is no split. A multi-split has more than hands: all its sounds, from the low keys up. */
 export function handsOf({ values, expanded }: { values: PianoValues | Preset['values']; expanded: ExpandedSetup | null }): { left: string[] | null; right: string[] } {
   if (expanded) {
     const names = (layers: ExpandedSetup['right']) => layers.map((l) => soundName(l.sound));
+    if (expanded.multi) return { left: null, right: expanded.multi.sections.flatMap((s) => names(s.layers)) };
     return { left: expanded.split === null ? null : names(expanded.left), right: names(expanded.right) };
   }
   if (values.keyboardMode === MODE.split) return { left: tones(values.splitLeftTone), right: tones(values.tone) };

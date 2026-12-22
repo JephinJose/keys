@@ -352,8 +352,10 @@ export class Stage {
 
   /** After a lost link or a trip to another app, hidden sounds need to be started again. */
   resume(): void {
-    const { session, player } = this.app.rig;
-    if (this.on && this.wantsKeys && !player.playing && session.snapshot.status === 'ready') this.apply();
+    const { session, player, recaller: { last } } = this.app.rig;
+    // Saved over on the Multi-split page: the piano still has the preset as it was.
+    const replaced = this.selected && this.current?.expanded != null && last?.presetId === this.current.id && !last.expanded;
+    if (this.on && (this.wantsKeys || replaced) && !player.playing && session.snapshot.status === 'ready') this.apply();
   }
 
   /** Send the current preset, now or when the piano is back. */
