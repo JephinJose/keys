@@ -153,7 +153,7 @@ test('lying down, every control fits without scrolling', async ({ page }, info) 
 test('Home is on every screen, also while choosing a sound', async ({ page }) => {
   await starters(page);
   const home = page.locator('.home');
-  for (const place of ['Tone', 'Presets', 'Record', 'Songs', 'Settings'] as const) {
+  for (const place of ['Tone', 'Presets', 'Record', 'Utilities', 'Songs', 'Settings'] as const) {
     await nav(page, place);
     await nav(page, 'Home');
     await expect(home).toBeVisible();
@@ -236,6 +236,18 @@ test('the tap after waking still works, as on iOS where the black screen gets no
   await expect(page.locator('.sleep')).toHaveCount(0);
   await nav(page, 'Settings');
   await expect(page.locator('main.settings')).toBeVisible();
+});
+
+test('coming back with a chosen file wakes the screen', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/');
+  await toMain(page);
+  await nav(page, 'Songs');
+  await button(page, 'Add a song').click();
+  await page.clock.fastForward(32_000);
+  await expect(page.locator('.sleep')).toBeVisible();
+  await page.getByLabel('File for song 1', { exact: true }).setInputFiles({ name: 'notes.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('not a song') });
+  await expect(page.locator('.sleep')).toHaveCount(0);
 });
 
 test('recording shows in the top bar until stopped', async ({ page }) => {

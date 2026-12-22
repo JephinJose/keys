@@ -24,7 +24,7 @@ If you only have five minutes, do J1, J6 and K5: those are the ones the simulate
 
 Run this on the real FP-30. Tick a box or write what happened instead.
 
-**When you finish each link, open Settings, Lab, Overview and tap Copy report.** Paste the reports back.
+**When you finish each link, open Utilities, Settings, Lab, Overview and tap Copy report.** Paste the reports back.
 Do this before closing or reloading Keys: the report is not saved.
 
 App: https://jephinjose.github.io/keys/
@@ -124,7 +124,7 @@ Two tones from the same group are tested in H5.
 | H6 | Tap three presets quickly one after another | The piano ends on the last one, and only its pad is lit | [ ] | [ ] | [ ] | [ ] |
 | H7 | Hold a chord and tap a preset | Write down what happens to the sound | [ ] | [ ] | [ ] | [ ] |
 | H8 | Close Keys completely and open it again | All presets are still there | [ ] | [ ] | [ ] | [ ] |
-| H9 | Settings, Export backup, then Import backup with that file | The file can be saved and opened again | [ ] | [ ] | [ ] | [ ] |
+| H9 | Utilities, Settings, Export backup, then Import backup with that file | The file can be saved and opened again | [ ] | [ ] | [ ] | [ ] |
 
 The Lab report now lists your last 20 recalls with times, so one report at the end is enough.
 
@@ -142,7 +142,7 @@ Make at least four presets that sound clearly different. Tap the first one, then
 | J6 | Switch the piano off, tap Next twice, switch it on | It reconnects and the new song goes out by itself | [ ] | [ ] | [ ] | [ ] |
 | J7 | Hold a chord with the pedal down, then hold Panic | Sound stops. Write it down if the piano's own sound keeps ringing | [ ] | [ ] | [ ] | [ ] |
 | J8 | Brush over Panic with your hand | Nothing happens | [ ] | [ ] | [ ] | [ ] |
-| J9 | In Settings, choose the highest key as the Next key, then press it in Stage view | Steps to the next song. The note sounds too | [ ] | [ ] | [ ] | [ ] |
+| J9 | In Utilities, Settings, choose the highest key as the Next key, then press it in Stage view | Steps to the next song. The note sounds too | [ ] | [ ] | [ ] | [ ] |
 | J10 | Play a full rehearsal with it | Write down anything that made you look twice | [ ] | [ ] | [ ] | [ ] |
 
 ## K. Hidden sounds (M4)
@@ -202,11 +202,13 @@ Can Keys run the WAV files on a stick in the piano? Formatting erases the stick,
 | G2 | Lab, Addresses, Start the WAV test. Start Song 2 from the piano as it asks, then leave the piano alone | It stops and starts the song by itself | [ ] | [ ] | [ ] |
 | G3 | Tap the song you hear after each command, and tap at the first sound when it times the start | It ends with "Done." and the song is stopped. **Copy the report from Lab, Overview: it says if Next, Previous and the song number work** | [ ] | [ ] | [ ] |
 | G4 | Songs: add four titles, start a song on the piano, tap the one you hear, then tap song 4 and song 1 in turn, ten times | The right song plays each time. **If not, the piano misses quick steps: write down which song played** | [ ] | [x] | [ ] |
-| G5 | Stop a song halfway, wait, and play it again from Songs | **Write down if it goes on where it was or starts over** | [ ] | [ ] | [ ] |
+| G5 | Pause a song halfway in Songs, wait, and tap Play | It goes on where it was | [ ] | [x] | [ ] |
 | G6 | Let a song play to its end with Songs open | It says Stopped within two seconds. **Write down if the piano goes on to the next song** | [ ] | [x] | [ ] |
 | G7 | Switch the piano off and on, open Songs, then hold play and press C♯7 as it asks | It plays a song from the stick, and Songs plays nothing before you tap the one you hear | [ ] | [ ] | [ ] |
 | G8 | Play the recording in the piano's memory (just press play after switching on). Lab, Addresses, Start the WAV test, tap Song 2 plays, then stop the test | **Copy line 1 of the log.** If the song number is not 0 0 0, Keys can tell the recording from the stick | [ ] | [ ] | [ ] |
-| G9 | On the iPhone, with the stick in it: Songs, Edit list, Add a song, Choose file, pick an MP3 or M4A, then Save and choose the stick. Put the stick in the piano and play it | Keys saves R068_00N.wav, and the piano plays the whole song at the right speed and pitch. **Write down if the share sheet does not open** | n/a | [ ] | [ ] |
+| G9 | On the iPhone, with the stick in it: Songs, Edit list, Add a song, Choose file, pick an MP3 or M4A, then Save and choose the stick. Put the stick in the piano and play it | Keys saves R068_00N.wav, and the piano plays the whole song at the right speed and pitch. **Write down if the share sheet does not open** | n/a | [x] | [ ] |
+| G10 | Tap Stop halfway through a song, wait until it says Stopped, then tap Play. Do this for the first, a middle and the last song | The same song starts from its beginning. **Write down if it goes on where it was, or if another song plays** | [ ] | [ ] | [ ] |
+| G11 | Put a track that speaks its own time on the stick and play it past 40 seconds. Lab, Addresses, Start the rewind test, and answer its eight steps | **Copy the report from Lab, Overview: it says if the app can move within a song** | [ ] | [ ] | [ ] |
 
 ## M. Piano and organ pads
 
@@ -223,7 +225,7 @@ Can Keys run the WAV files on a stick in the piano? Formatting erases the stick,
 
 | # | Do this | You should see or hear | USB Mac | USB iOS | Bluetooth iOS |
 |---|---|---|---|---|---|
-| N1 | Look at the top left after connecting with a cable | "Ready (USB)". Write down what it says if not, and the name under Settings | [ ] | [ ] | n/a |
+| N1 | Look at the top left after connecting with a cable | "Ready (USB)". Write down what it says if not, and the name under Utilities, Settings | [ ] | [ ] | n/a |
 | N2 | Connect over Bluetooth and open New | Sounds with the USB sign are grey | n/a | n/a | [ ] |
 | N3 | Play with transpose at 0, on a normal and on a hidden preset | Exactly the keys you press light up | [ ] | [ ] | [ ] |
 | N4 | The same with transpose at +3 | The same keys light up. Write down if they are 3 keys off | [ ] | [ ] | [ ] |

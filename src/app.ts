@@ -161,7 +161,7 @@ export class KeysApp {
     const { recaller, session } = this.rig;
     // A take playing back would go on sending notes. First, so its settings go back before the keys do.
     this.recorder.stopPlaying();
-    if (this.songs.playing || this.songs.busy) void this.songs.stop();
+    if (this.songs.playing || this.songs.busy) void this.songs.pause(); // at once: a stop takes two steps more
     this.stage.letGo();
     recaller.letGo();
     if (session.transport.state !== 'connected') return false;

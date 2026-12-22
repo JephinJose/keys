@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KeysApp } from '../src/app';
+import { MOVE_STEPS, describeMove, runMove } from '../src/lab/songMoves';
 import { stickName } from '../src/piano/songPlayer';
 import { encodeWav } from '../src/piano/wav';
 import type { DemoTransport } from '../src/transport/demo';
@@ -88,12 +89,12 @@ describe('songs on the USB stick', () => {
     expect([songs.at, piano.songSlot, piano.get('recorderPlay'), songs.busy]).toEqual([0, 0, 1, false]);
   });
 
-  it('a stop while a song starts leaves it stopped', async () => {
+  it('a pause while a song starts leaves it paused', async () => {
     for (const ms of [0, 5, 40, 100, 200, 400]) {
       const { songs, piano } = await ready();
       const playing = songs.play(0);
       await tick(ms);
-      const stopped = songs.stop();
+      const stopped = songs.pause();
       await run(stopped);
       await playing;
       expect([ms, piano.get('recorderPlay'), songs.playing]).toEqual([ms, 0, false]);
@@ -114,7 +115,7 @@ describe('songs on the USB stick', () => {
   it('plays nothing after the piano was away, as it may be back on its own recording', async () => {
     const { songs, piano, sent } = await ready();
     await run(songs.play(1));
-    await run(songs.stop());
+    await run(songs.pause());
     piano.received.length = 0;
     songs.linkLost();
     await run(songs.play(1));
@@ -130,6 +131,59 @@ describe('songs on the USB stick', () => {
     piano.songSlot = 7;
     await run(songs.hunt());
     expect([piano.songSlot, piano.get('recorderPlay'), songs.at]).toEqual([0, 1, null]);
+  });
+
+  it('goes on counting where it was paused', async () => {
+    const { songs } = await ready();
+    await run(songs.play(0)); // 20 s
+    const pausing = songs.pause();
+    await tick(1000);
+    await pausing;
+    const at = songs.elapsed();
+    expect(at).toBeGreaterThan(19_500);
+    expect(at).toBeLessThan(20_500);
+    expect([songs.playing, songs.paused]).toEqual([false, true]);
+    await tick(60_000);
+    await run(songs.check());
+    expect(songs.elapsed()).toBe(at);
+    await run(songs.start());
+    expect(songs.elapsed()).toBeGreaterThan(at + 19_500);
+    expect(songs.elapsed()).toBeLessThan(at + 20_500);
+  });
+
+  it('stop pauses, then goes one song on and back to load it afresh', async () => {
+    const { songs, piano, sent } = await ready();
+    await run(songs.play(2));
+    piano.received.length = 0;
+    await run(songs.stop());
+    expect(sent()).toBe('TNP');
+    expect([piano.songSlot, songs.at, piano.get('recorderPlay'), songs.elapsed(), songs.paused]).toEqual([2, 2, 0, 0, false]);
+  });
+
+  it('a stop on the last song comes back through the loop, and a tap during it cannot upset the count', async () => {
+    for (const ms of [0, 100, 200, 300, 500, 700, 900]) {
+      const { songs, piano } = await ready();
+      piano.songSlots = 4;
+      await run(songs.play(3));
+      const stopping = songs.stop();
+      await tick(ms);
+      const playing = songs.play(1);
+      await run(playing);
+      await stopping;
+      expect([ms, songs.at, piano.songSlot, piano.get('recorderPlay')]).toEqual([ms, 1, 1, 1]);
+    }
+  });
+
+  it('counts from 0 in another song, and after one has ended', async () => {
+    const { songs, piano } = await ready();
+    await run(songs.play(0));
+    await run(songs.pause());
+    await run(songs.step(1));
+    expect(songs.elapsed()).toBe(0);
+    await run(songs.start());
+    piano.panelSet('recorderPlay', 0);
+    await run(songs.check());
+    expect([songs.elapsed(), songs.paused]).toEqual([0, false]);
   });
 
   it('notices when a song ends', async () => {
@@ -198,4 +252,24 @@ describe('files for the stick', () => {
   it('play one channel on both sides', () => expect(samples(encodeWav([Float32Array.of(0.5)]))).toEqual([16384, 16384]));
   it('are turned down when too loud, not clipped', () =>
     expect(samples(encodeWav([Float32Array.of(2, 1, -2)]))).toEqual([32767, 32767, 16384, 16384, -32768, -32768]));
+});
+
+describe('moving within a song, in Lab', () => {
+  it('presses once, or as a held button, and leaves the song playing', async () => {
+    const { app, piano } = await ready();
+    const { session } = app.rig;
+    const moves = () => piano.received.filter((m) => m[7] === 0x12 && m[10] === 5 && m[11] < 3).map((m) => `${m[11]}:${m[12]}`);
+    piano.panelSet('recorderPlay', 1);
+    await run(runMove(session, MOVE_STEPS[0]));
+    expect(moves()).toEqual(['1:0']);
+    piano.received.length = 0;
+    await run(runMove(session, MOVE_STEPS[5]));
+    expect(moves()).toEqual(['0:0', ...Array(9).fill('0:1')]);
+    expect(piano.get('recorderPlay')).toBe(1);
+    expect(piano.violations).toEqual([]);
+  });
+  it('says in the report how far it went', () => {
+    expect(describeMove(MOVE_STEPS[1], 'Jumped ahead', '40', '55')).toBe('Forward held, while playing (10 times): jumped ahead, from 40 to 55.');
+    expect(describeMove(MOVE_STEPS[0], 'Silence', '', '')).toBe('Forward once, while playing: silence.');
+  });
 });

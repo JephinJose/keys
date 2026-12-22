@@ -23,8 +23,11 @@ export const noSidewaysScroll = async (page: Page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
 /** The bar of places, on every screen. */
-export const nav = (page: Page, name: 'Home' | 'Tone' | 'Presets' | 'Record' | 'Songs' | 'Settings') =>
-  page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true }).click();
+export const nav = (page: Page, name: 'Home' | 'Tone' | 'Presets' | 'Record' | 'Utilities' | 'Songs' | 'Settings') => {
+  const press = (item: string) => page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: item, exact: true }).click();
+  // Songs and Settings are tiles on Utilities.
+  return name === 'Songs' || name === 'Settings' ? press('Utilities').then(() => page.locator('.utilities').getByRole('button', { name, exact: true }).click()) : press(name);
+};
 /** Every sound in one list: the chip behind ›. */
 export async function allSounds(page: Page) {
   await openSounds(page);

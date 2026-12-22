@@ -167,3 +167,27 @@ test('in plain Safari on iPhone: explains what to install', async ({ page }) => 
   await expect(page.getByRole('link', { name: 'Open in MIDIWeb' })).toHaveAttribute('href', /^midiweb:\/\/open-url\?url=http/);
   await expect(button(page, 'Connect')).toBeHidden();
 });
+
+test('the rewind test presses each button, and logs where the song went', async ({ page }, info) => {
+  await page.goto('/');
+  await openDemoLab(page);
+  await button(page, 'Play or stop a song').click();
+  await button(page, 'Addresses').click();
+  await button(page, 'Start the rewind test').click();
+  const test = page.getByRole('group', { name: 'Rewind test' });
+  const log = page.getByRole('list', { name: 'Rewind test log' });
+  await expect(test).toContainText('1 of 8: Forward once, while playing');
+  await page.getByLabel('The last time it spoke').fill('40');
+  await button(page, 'Press it now').click();
+  await page.getByLabel('The next time it speaks').fill('50');
+  // The question and every answer are on one page.
+  for (const name of ['Went on as before', 'Another song', 'Stop the rewind test']) await expect(button(page, name)).toBeInViewport();
+  await noSidewaysScroll(page);
+  await page.screenshot({ path: info.outputPath('rewind-test.png') });
+  await button(page, 'Jumped ahead').click();
+  await expect(log).toContainText('Forward once, while playing: jumped ahead, from 40 to 50.');
+  await expect(test).toContainText('2 of 8');
+  await button(page, 'Stop the rewind test').click();
+  await expect(button(page, 'Start the rewind test')).toBeInViewport();
+  await expect(log.getByRole('listitem').last()).toHaveText('Stopped.');
+});

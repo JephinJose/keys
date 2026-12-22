@@ -30,17 +30,26 @@ test('songs on the stick: give titles, find the place, and tap to play', async (
   await expect(page.locator('.deck-state')).toHaveText('Playing');
   await expect(page.locator('.deck-title')).toHaveText('Misty');
   await expect(page.getByLabel('Time played')).not.toHaveText('0:00');
-  for (const name of ['Stop', 'Previous', 'Next', 'Wrong song?', 'Play Wave']) await expect(button(page, name)).toBeInViewport({ ratio: 1 });
+  for (const name of ['Pause', 'Stop', 'Previous', 'Next', 'Wrong song?', 'Play Wave']) await expect(button(page, name)).toBeInViewport({ ratio: 1 });
+  const volume = page.getByRole('slider', { name: 'Volume' });
+  await expect(volume).toBeInViewport({ ratio: 1 });
+  await volume.fill('30');
+  await expect(page.locator('.volume output')).toHaveText('30');
   await noSidewaysScroll(page);
   await page.screenshot({ path: info.outputPath('songs.png') });
 
   await button(page, 'Next').click();
-  await expect(button(page, 'Stop Wave')).toBeVisible();
+  await expect(button(page, 'Pause Wave')).toBeVisible();
   await expect(button(page, 'Next')).toBeDisabled(); // the last one: the silent files come after it
   await nav(page, 'Home');
   await nav(page, 'Songs');
-  await expect(button(page, 'Stop Wave')).toBeVisible();
+  await expect(button(page, 'Pause Wave')).toBeVisible();
+  await expect(page.getByLabel('Time played')).not.toHaveText('0:00');
+  await button(page, 'Pause').click();
+  await expect(page.locator('.deck-state')).toHaveText('Paused');
+  await expect(page.getByLabel('Time played')).not.toHaveText('0:00');
   await button(page, 'Stop').click();
+  await expect(page.getByLabel('Time played')).toHaveText('0:00');
   await expect(page.locator('.deck-state')).toHaveText('Stopped');
 
   await button(page, 'Wrong song?').click();
@@ -94,7 +103,7 @@ test('any song on this device becomes a file the piano can play', async ({ page 
   await page.goto('/');
   await nav(page, 'Songs'); // no piano needed: on an iPhone the stick is in its place
   await button(page, 'Add a song').click();
-  await page.getByLabel('File for song 1').setInputFiles({ name: 'Autumn Leaves.wav', mimeType: 'audio/wav', buffer: studioWav() });
+  await page.getByLabel('File for song 1', { exact: true }).setInputFiles({ name: 'Autumn Leaves.wav', mimeType: 'audio/wav', buffer: studioWav() });
   await expect(page.getByLabel('Title of song 1')).toHaveValue('Autumn Leaves');
   const saving = page.waitForEvent('download');
   await expect(button(page, 'Save R068_001.wav')).toBeInViewport({ ratio: 1 });
@@ -113,8 +122,98 @@ test('any song on this device becomes a file the piano can play', async ({ page 
   expect(Math.abs(crossings - 220)).toBeLessThanOrEqual(2); // and as high
   await expect(button(page, 'Save R068_001.wav')).toHaveText('Save again');
 
-  await page.getByLabel('File for song 2').setInputFiles({ name: 'notes.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('not a song') });
+  await page.getByLabel('File for song 2', { exact: true }).setInputFiles({ name: 'notes.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('not a song') });
   await expect(page.getByRole('alert')).toContainText('cannot read this file');
+});
+
+test('several songs chosen at once become rows of their own', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('keys.settings', JSON.stringify({ introSeen: true })));
+  await page.goto('/');
+  await nav(page, 'Songs');
+  await button(page, 'Add a song').click();
+  await page.getByLabel('File for song 1', { exact: true }).setInputFiles(['Misty', 'Wave', 'Blue Bossa'].map((name) => ({ name: `${name}.wav`, mimeType: 'audio/wav', buffer: studioWav() })));
+  for (const [i, name] of ['Misty', 'Wave', 'Blue Bossa'].entries()) await expect(page.getByLabel(`Title of song ${i + 1}`)).toHaveValue(name);
+  await expect(button(page, 'Save R068_003.wav')).toBeInViewport();
+});
+
+test('a copied song file can be pasted, into its row or as new songs', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('keys.settings', JSON.stringify({ introSeen: true })));
+  await page.goto('/');
+  await nav(page, 'Songs');
+  await button(page, 'Add a song').click();
+  const paste = (selector: string, names: string[]) => page.evaluate(({ selector, names, bytes }) => {
+    const data = new DataTransfer();
+    for (const name of names) data.items.add(new File([new Uint8Array(bytes)], name, { type: 'audio/wav' }));
+    document.querySelector(selector)!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  }, { selector, names, bytes: [...studioWav()] });
+  await paste('[data-song="0"] input', ['Misty.wav']);
+  await expect(button(page, 'Save R068_001.wav')).toBeVisible();
+  await expect(page.getByLabel('Title of song 1')).toHaveValue('Misty');
+  await paste('body', ['Wave.wav', 'Blue Bossa.wav']);
+  await expect(page.getByLabel('Title of song 2')).toHaveValue('Wave');
+  await expect(page.getByLabel('Title of song 3')).toHaveValue('Blue Bossa');
+  await expect(button(page, 'Save R068_003.wav')).toBeInViewport();
+});
+
+test('Paste is offered only where a browser passes a copied song on', async ({ page, browser }) => {
+  await page.goto('/');
+  await page.evaluate(() => localStorage.setItem('keys.settings', JSON.stringify({ introSeen: true })));
+  await page.reload();
+  await nav(page, 'Songs');
+  await button(page, 'Add a song').click();
+  await expect(button(page, 'Paste file for song 1')).toBeVisible();
+
+  const iphone = await browser.newPage({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15', viewport: page.viewportSize()! });
+  await iphone.addInitScript(() => localStorage.setItem('keys.settings', JSON.stringify({ introSeen: true })));
+  await iphone.goto(page.url());
+  await nav(iphone, 'Songs');
+  await button(iphone, 'Add a song').click();
+  await expect(iphone.getByLabel('File for song 1', { exact: true })).toBeAttached();
+  await expect(button(iphone, 'Paste file for song 1')).toHaveCount(0);
+  await iphone.close();
+});
+
+test('the list turns in whole pages, and follows the song', async ({ page }, info) => {
+  await page.addInitScript(() => localStorage.setItem('keys.songs', JSON.stringify({ titles: Array.from({ length: 23 }, (_, i) => `Tune ${i + 1}`), at: 0 })));
+  await startDemo(page);
+  await nav(page, 'Songs');
+  await button(page, 'Still on Tune 1').click();
+  const rows = page.locator('.rows li:visible');
+  const panel = page.locator('.record-files');
+  const seen: string[] = [];
+  for (;;) {
+    const box = (await panel.boundingBox())!;
+    for (const row of await rows.all()) {
+      const r = (await row.boundingBox())!;
+      expect(r.y + r.height).toBeLessThanOrEqual(box.y + box.height); // never half a row
+      seen.push((await row.locator('.row-words').innerText()));
+    }
+    const next = button(page, 'Next page');
+    if (await next.isDisabled()) break;
+    await next.click();
+  }
+  expect(seen).toEqual(Array.from({ length: 23 }, (_, i) => `Tune ${i + 1}`));
+  await noSidewaysScroll(page);
+  await page.screenshot({ path: info.outputPath('songs-pages.png') });
+  await button(page, 'Next').click(); // chooses Tune 2: back to its page
+  await expect(button(page, 'Play Tune 2')).toBeVisible();
+  await button(page, 'Edit list').click();
+  await button(page, 'Add a song').click();
+  await expect(page.getByLabel('Title of song 24')).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath('songs-edit-pages.png') });
+});
+
+test('Utilities leads to Songs and Settings, and Back returns to it', async ({ page }, info) => {
+  await startDemo(page);
+  await nav(page, 'Utilities');
+  await page.screenshot({ path: info.outputPath('utilities.png') });
+  for (const place of ['Songs', 'Settings'] as const) {
+    await page.locator('.utilities').getByRole('button', { name: place, exact: true }).click();
+    await expect(page.getByRole('heading', { name: place, level: 1 })).toBeAttached();
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Utilities' })).toHaveAttribute('aria-current', 'page');
+    await button(page, 'Back').click();
+    await expect(page.locator('.utilities')).toBeVisible();
+  }
 });
 
 test('on iPhone a song goes to the share sheet as a WAV with its name', async ({ page }) => {
@@ -128,7 +227,7 @@ test('on iPhone a song goes to the share sheet as a WAV with its name', async ({
   await page.goto('/');
   await nav(page, 'Songs');
   await button(page, 'Add a song').click();
-  await page.getByLabel('File for song 1').setInputFiles({ name: 'a.wav', mimeType: 'audio/wav', buffer: studioWav() });
+  await page.getByLabel('File for song 1', { exact: true }).setInputFiles({ name: 'a.wav', mimeType: 'audio/wav', buffer: studioWav() });
   const save = button(page, 'Save R068_001.wav');
   await save.click();
   await expect(save).toHaveText('Save'); // closed without saving

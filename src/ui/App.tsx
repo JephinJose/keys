@@ -18,10 +18,11 @@ import { Settings } from './Settings';
 import { Record } from './Record';
 import { Sleep } from './Sleep';
 import { Songs } from './Songs';
+import { Utilities } from './Utilities';
 import { LazyPractice } from './practice/LazyPractice';
 
 type Screen =
-  | { name: 'main' | 'connect' | 'presets' | 'record' | 'songs' | 'settings' | 'lab' | 'practice' }
+  | { name: 'main' | 'connect' | 'presets' | 'record' | 'songs' | 'utilities' | 'settings' | 'lab' | 'practice' }
   | { name: 'help'; from: 'connect' | 'settings' }
   | { name: 'editor'; id: string; from: 'main' | 'presets' | 'new'; fresh?: boolean };
 
@@ -83,8 +84,8 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
   const tone = () => edit(stage.selected && stage.current ? stage.current.id : GRAND_ID, true, 'new');
 
   /** The tab that is lit, also on the screens behind it. */
-  const places: { [N in Screen['name']]?: Place } = { main: 'main', presets: 'presets', record: 'record', songs: 'songs' };
-  const parent = screen.name === 'help' ? screen.from : screen.name === 'editor' ? (screen.from === 'new' ? 'main' : screen.from) : screen.name === 'lab' || screen.name === 'practice' ? 'settings' : 'main';
+  const places: { [N in Screen['name']]?: Place } = { main: 'main', presets: 'presets', record: 'record' };
+  const parent = screen.name === 'help' ? screen.from : screen.name === 'editor' ? (screen.from === 'new' ? 'main' : screen.from) : screen.name === 'lab' || screen.name === 'practice' ? 'settings' : screen.name === 'songs' || screen.name === 'settings' ? 'utilities' : 'main';
   const back = () => {
     if (screen.name === 'connect') app.settings.set({ introSeen: true }); // once is enough
     go({ name: parent } as Screen);
@@ -118,12 +119,13 @@ export function App({ app, awake }: { app: KeysApp; awake: ScreenAwake }) {
             openConnect={() => go({ name: 'connect' })} />
         )}
         {screen.name === 'record' && <Record app={app} />}
+        {screen.name === 'utilities' && <Utilities openSongs={() => go({ name: 'songs' })} openSettings={() => go({ name: 'settings' })} />}
         {screen.name === 'songs' && <Songs app={app} />}
         {screen.name === 'lab' && <Lab app={app} />}
         {screen.name === 'practice' && <LazyPractice app={app} />}
         {screen.name === 'help' && <Help />}
       </ErrorBoundary>
-      <NavBar place={(screen.name === 'editor' ? screen.from : places[screen.name]) ?? (screen.name === 'connect' ? null : 'settings')}
+      <NavBar place={(screen.name === 'editor' ? screen.from : places[screen.name]) ?? (screen.name === 'connect' ? null : 'utilities')}
         go={(place) => {
           if (screen.name === 'connect') app.settings.set({ introSeen: true });
           if (place === 'new') tone();

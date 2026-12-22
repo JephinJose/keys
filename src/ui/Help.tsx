@@ -55,7 +55,7 @@ export function Help() {
         </details>
         <details>
           <summary>Some sounds are grey</summary>
-          <p>Sounds with the USB sign are inside the FP-30, but only an app can play them. Connect the piano with a USB cable. If you use Bluetooth and accept late notes, switch them on in Settings.</p>
+          <p>Sounds with the USB sign are inside the FP-30, but only an app can play them. Connect the piano with a USB cable. If you use Bluetooth and accept late notes, switch them on under Utilities, Settings.</p>
         </details>
         <details>
           <summary>Where are the lid, string resonance and key noise?</summary>

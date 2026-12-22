@@ -17,6 +17,8 @@ export const HomeIcon = () => <Icon><path d="M4 11.5 12 4l8 7.5M6.5 9.5V20h11V9.
 export const NewIcon = () => <Icon><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" /></Icon>;
 export const ListIcon = () => <Icon><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" /></Icon>;
 export const RecordIcon = () => <Icon><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3.5" fill="currentColor" /></Icon>;
+/** Four tiles. */
+export const UtilitiesIcon = () => <Icon><path d="M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h6v6h-6z" /></Icon>;
 /** A list with a play sign: the songs on the stick. */
 export const SongsIcon = () => <Icon><path d="M4 6h16M4 12h7M4 18h7M15 11.5v7l5.5-3.5z" /></Icon>;
 export const SettingsIcon = () => <Icon><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.5" /><circle cx="8" cy="17" r="2.5" /></Icon>;

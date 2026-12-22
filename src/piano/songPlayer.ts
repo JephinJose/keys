@@ -18,8 +18,8 @@ export const stickName = (index: number): string => `R068_${String(index + 1).pa
 /**
  * Plays the WAV files on a USB stick in the piano, by number.
  *
- * Known from a real FP-30: a switch starts and stops the song, and the piano says whether one plays.
- * Next and Previous choose a song, but only while none plays: on a playing song they just stop it.
+ * Known from a real FP-30: a switch plays and pauses the song, and the piano says whether one plays.
+ * Next and Previous choose a song, but only while none plays: on a playing song they just pause it.
  * The piano never says which song is chosen, so this counts along, and `here` puts the count right.
  * Until the player holds play and presses C♯7, the switch plays the recording in the piano's own memory, and Keys
  * knows no way to press that for them. So after the piano has been away, nothing plays before the player confirms.
@@ -33,8 +33,10 @@ export class SongPlayer {
   /** The player confirmed the song, and the piano has not been away since. */
   sure = false;
   playing = false;
-  /** When the song started, on the clock of Date.now. */
+  /** When it last began to play, on the clock of Date.now. */
   since: number | null = null;
+  /** What had played before that, in ms: more than 0 while paused. */
+  private played = 0;
   busy = false;
   error: string | null = null;
 
@@ -50,6 +52,15 @@ export class SongPlayer {
       if (Array.isArray(raw.titles)) this.titles = raw.titles.slice(0, MAX_SONGS).map((t: unknown) => (typeof t === 'string' ? t : ''));
       if (Number.isInteger(raw.at) && raw.at >= 0 && raw.at < this.titles.length) this.at = raw.at;
     } catch { /* unreadable: start with an empty list */ }
+  }
+
+  /** How far into the song, in ms. The piano does not say, so this is Keys' own count. */
+  elapsed(now = Date.now()): number {
+    return this.played + (this.since === null ? 0 : Math.max(0, now - this.since));
+  }
+
+  get paused(): boolean {
+    return !this.playing && this.played > 0;
   }
 
   name(index: number): string {
@@ -77,7 +88,7 @@ export class SongPlayer {
 
   // --- playing ----------------------------------------------------------------
 
-  /** Chooses a song and starts it from silence. */
+  /** Chooses a song and plays it. One that was paused goes on where it was. */
   play(index: number): Promise<void> {
     return this.command(async (session, current) => {
       if (!(await this.goTo(session, index, current))) return;
@@ -85,13 +96,32 @@ export class SongPlayer {
     });
   }
 
-  /** Starts whatever is chosen on the piano, known or not. */
+  /** Plays whatever is chosen on the piano, known or not. */
   start(): Promise<void> {
     return this.command((session) => this.switchTo(session, true));
   }
 
-  stop(): Promise<void> {
+  pause(): Promise<void> {
     return this.command((session) => this.switchTo(session, false));
+  }
+
+  /** Back to the start, silent. The piano has only a pause, but it forgets where it was when another song is chosen. */
+  stop(): Promise<void> {
+    return this.command(async (session, current) => {
+      await this.switchTo(session, false);
+      if (!current() || this.at === null || !this.sure) return;
+      try {
+        await this.send(session, 'songNext');
+        await delay(STEP_MS);
+        await this.send(session, 'songPrevious'); // whatever came in between, or the count would be off
+      } catch (e) {
+        this.at = null;
+        throw e;
+      }
+      this.played = 0;
+      this.changes.emit();
+      await delay(STEP_MS);
+    });
   }
 
   /** One song on or back. A playing song makes way for the other; without one, it is only chosen. */
@@ -179,6 +209,7 @@ export class SongPlayer {
       const by = index > this.at ? 1 : -1;
       await this.send(session, by === 1 ? 'songNext' : 'songPrevious');
       this.at += by;
+      this.played = 0;
       this.changes.emit();
       await delay(STEP_MS);
     }
@@ -190,26 +221,32 @@ export class SongPlayer {
     if ((await this.look(session)) === on) return;
     await this.send(session, 'songToggle');
     const sent = Date.now();
+    const played = this.elapsed(sent);
     while (Date.now() - sent < SWITCH_MS) {
       await delay(LOOK_MS);
-      if ((await this.look(session)) !== on) continue;
-      if (on) this.since = sent;
-      return;
+      if ((await this.ask(session)) === on) return this.heard(on, played, sent);
     }
-    throw new Error(on ? 'The song did not start. It must be a WAV of 44.1 kHz and 16-bit, on a stick in the piano.' : 'The song did not stop. Press play on the piano.');
+    throw new Error(on ? 'The song did not start. It must be a WAV of 44.1 kHz and 16-bit, on a stick in the piano.' : 'The song did not pause. Press play on the piano.');
   }
 
-  private async look(session: PianoSession): Promise<boolean> {
+  private async ask(session: PianoSession): Promise<boolean> {
     const playing = await session.readParam('recorderPlay');
     if (playing === null) throw new Error('The piano did not say whether a song plays. Try again.');
-    this.heard(playing === 1);
     return playing === 1;
   }
 
-  private heard(playing: boolean): void {
+  private async look(session: PianoSession): Promise<boolean> {
+    const playing = await this.ask(session);
+    this.heard(playing);
+    return playing;
+  }
+
+  /** A change Keys did not make: most likely the song ended, so the next one counts from 0. */
+  private heard(playing: boolean, played = 0, since = Date.now()): void {
     if (playing === this.playing) return;
     this.playing = playing;
-    this.since = playing ? Date.now() : null;
+    this.played = played;
+    this.since = playing ? since : null;
     this.changes.emit();
   }
 

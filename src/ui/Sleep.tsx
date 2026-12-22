@@ -39,12 +39,15 @@ export function Sleep({ app, awake, paused = false }: { app: KeysApp; awake: Scr
     window.addEventListener('pointerdown', touch, true);
     window.addEventListener('keydown', touch, true);
     window.addEventListener('click', click, true);
+    // Back from choosing a file, which can take longer than the screen stays on.
+    window.addEventListener('change', wake, true);
     return () => {
       stop();
       clearInterval(tick);
       window.removeEventListener('pointerdown', touch, true);
       window.removeEventListener('keydown', touch, true);
       window.removeEventListener('click', click, true);
+      window.removeEventListener('change', wake, true);
     };
   }, [keys]);
   return asleep ? <div class="sleep" aria-hidden="true" /> : null;

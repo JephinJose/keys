@@ -11,9 +11,10 @@ import {
   DELAY_TRIES, SONG_STEPS, STICK_NAMES, answersFor, describeDelays, describeSong, describeStep, needsSwitch, runSongStep, setPlaying,
   startTimed, type AskedStep, type Heard, type SongStep, type StepResult,
 } from '../../lab/usbSongs';
+import { MOVE_ANSWERS, MOVE_STEPS, describeMove, runMove, type Moved } from '../../lab/songMoves';
 import { toneName, type Tone } from '../../protocol/tones';
 
-const UNVERIFIED = PARAM_NAMES.filter((n) => !paramDef(n).verified);
+const UNVERIFIED = PARAM_NAMES.filter((n) => !paramDef(n).verified && paramDef(n).access !== 'w');
 
 const ownerOf = (address: number): string =>
   PARAM_NAMES.find((n) => {
@@ -298,6 +299,65 @@ function UsbSongTest({ app, show }: LabProps) {
   );
 }
 
+/** Presses rewind, forward and back to start on a WAV that speaks its time, and asks what that did. */
+function SongMoveTest({ app, show }: LabProps) {
+  const { session } = app.rig;
+  const { busy, error, run } = useJob();
+  /** null: not running. A step past the end never shows. */
+  const [at, setAt] = useState<number | null>(null);
+  const [pressed, setPressed] = useState(false);
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [log, setLog] = useState<string[]>([]);
+  const note = (line: string) => { setLog((lines) => [...lines, line]); app.findings.notes.push(`Moving in a WAV: ${line}`); };
+  const shown = useRef(false);
+  useLayoutEffect(() => {
+    if (at !== null || shown.current) show(at !== null ? '.move-test .together' : '.move-test');
+    shown.current = at !== null;
+  }, [at, pressed]);
+  const step = at === null ? null : MOVE_STEPS[at];
+  const press = () => run(async () => { await runMove(session, step!); setPressed(true); });
+  const answer = (moved: Moved) => {
+    note(describeMove(step!, moved, from, to));
+    setPressed(false); setFrom(''); setTo('');
+    setAt(at! + 1 < MOVE_STEPS.length ? at! + 1 : null);
+  };
+  const time = (label: string, value: string, set: (v: string) => void) => (
+    <label>{label}<input type="text" inputMode="numeric" value={value} placeholder="Seconds" onInput={(e) => set(e.currentTarget.value)} /></label>
+  );
+  return (
+    <section class="move-test">
+      <h2>Rewind and forward in a WAV</h2>
+      {!step && (
+        <>
+          <p>Other Roland pianos can rewind and wind on in a song. This tests whether this one does so with a WAV from the stick.</p>
+          <p>Put the time check track on the stick and play it in Songs until it has passed 40 seconds. Then start the test here.</p>
+          <p class="hint">Untested: the piano might do something else. This test writes nothing to the stick.</p>
+        </>
+      )}
+      {error && <p role="alert">{error}</p>}
+      {!step ? <div class="row"><button type="button" onClick={() => { setLog([]); setAt(0); }}>Start the rewind test</button></div> : (
+        <div class="together" role="group" aria-label="Rewind test">
+          <p><strong>{at! + 1} of {MOVE_STEPS.length}: {step.name}</strong></p>
+          {!pressed ? (
+            <>
+              {time('The last time it spoke', from, setFrom)}
+              <div class="row"><button type="button" disabled={busy} onClick={press}>{busy ? 'Working…' : 'Press it now'}</button></div>
+            </>
+          ) : (
+            <>
+              {time('The next time it speaks', to, setTo)}
+              <div class="row">{MOVE_ANSWERS.map((moved) => <button type="button" key={moved} onClick={() => answer(moved)}>{moved}</button>)}</div>
+            </>
+          )}
+          <div class="row"><button type="button" class="plain" disabled={busy} onClick={() => { note('Stopped.'); setPressed(false); setAt(null); }}>Stop the rewind test</button></div>
+        </div>
+      )}
+      {log.length > 0 && <ol class="mono search-log" aria-label="Rewind test log">{log.map((line, i) => <li key={i}>{line}</li>)}</ol>}
+    </section>
+  );
+}
+
 export function Addresses({ app, show }: LabProps) {
   const { session } = app.rig;
   const { state } = session;
@@ -321,6 +381,7 @@ export function Addresses({ app, show }: LabProps) {
       <SpeakerSearch app={app} />
       <LightTest app={app} />
       <UsbSongTest app={app} show={show} />
+      <SongMoveTest app={app} show={show} />
       <section>
         <h2>Watch for changes</h2>
         <p>Tap Start fresh, change one thing on the piano, then tap Read again. Only what moved is listed.</p>

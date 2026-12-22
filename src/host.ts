@@ -19,12 +19,15 @@ export interface Host {
   webBluetooth: boolean;
 }
 
+/** iPadOS calls itself a Mac; only the touch points give it away. */
+export const isIos = ({ navigator: nav }: Window = window): boolean =>
+  /iPhone|iPad|iPod/.test(nav.userAgent) || (/Macintosh/.test(nav.userAgent) && nav.maxTouchPoints > 1);
+
 export function detectHost(win: Window = window): Host {
   const nav = win.navigator;
   const webMidi = typeof nav.requestMIDIAccess === 'function';
   const webBluetooth = 'bluetooth' in nav && !!nav.bluetooth;
-  // iPadOS calls itself a Mac; only the touch points give it away.
-  const ios = /iPhone|iPad|iPod/.test(nav.userAgent) || (/Macintosh/.test(nav.userAgent) && nav.maxTouchPoints > 1);
+  const ios = isIos(win);
   const bluefy = webBluetooth && 'setScreenDimEnabled' in nav.bluetooth;
   const is = (kind: HostKind, label: string): Host => ({ kind, label, webMidi, webBluetooth });
 

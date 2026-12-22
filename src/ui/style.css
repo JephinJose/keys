@@ -752,7 +752,7 @@ img, svg { -webkit-user-drag: none; }
 }
 
 /* The top bar: thin, like a menu bar. Small things only. */
-#app > header.topbar { display: flex; align-items: center; gap: 8px; width: 100%; max-width: none; min-height: var(--bar); height: var(--bar); margin: 0; padding: 0 12px; flex: none; }
+#app > header.topbar { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; width: 100%; max-width: none; min-height: var(--bar); height: var(--bar); margin: 0; padding: 0 12px; flex: none; }
 .topbar-gap { flex: 1; }
 .topbar button { width: auto; min-height: 0; height: calc(var(--bar) - 8px); margin: 0; padding: 0 12px; border-radius: 9px; font-size: 14px; }
 .topbar .back { background: var(--fill); color: var(--ink); }
@@ -1121,20 +1121,45 @@ button.folder { display: flex; align-items: center; gap: 12px; margin: 0; min-he
 .record-files .chips .sync { display: grid; place-items: center; padding: 4px 12px; color: var(--muted); }
 .record-files .chips .sync svg { width: 28px; height: 28px; }
 
-/* Songs on the stick: the Record page's deck and list, with rows that are one big button. */
-.record-list ol { list-style: none; margin: 0; padding: 0; }
-.songs .record-list li:has(> .song) { padding: 0; }
-button.song { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; margin: 0; padding: 6px 14px 6px 8px; border-radius: 12px; background: none; color: var(--ink); text-align: left; }
+/* Songs on the stick: the Record page's deck and list, with rows that are one big button, in whole pages. */
+.songs .rows { list-style: none; margin: 0; padding: 0; overflow: hidden; column-width: auto; }
+.songs .rows li { height: 56px; padding: 0 8px; }
+.songs .rows li[hidden] { display: none; }
+.songs .rows li:has(> .song) { padding: 0; }
+button.song { display: flex; align-items: center; gap: 10px; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0 14px 0 8px; border-radius: 12px; background: none; color: var(--ink); text-align: left; }
 button.song .icon { flex: none; width: 24px; height: 24px; color: var(--muted); }
+button.song .pause-bars { flex: none; margin-right: 6px; }
 button.song[aria-current] .row-words { color: var(--right); }
 .song-number { flex: none; width: 1.8em; text-align: center; font-size: 17px; font-variant-numeric: tabular-nums; color: var(--muted); }
-.deck-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.songs .record-deck .small { min-height: 40px; margin: auto 0 0; padding: 4px 12px; font-size: 15px; }
-.songs .record-list .small { margin: 0; }
-.songs .record-list li:has(> [role='alert']) { flex-wrap: wrap; }
-.songs .record-list li > [role='alert'] { flex-basis: 100%; margin: 0; font-size: 14px; }
-.songs .record-list label.small { flex: none; width: auto; display: grid; place-items: center; background: var(--fill); color: var(--ink); }
-.songs .record-list .save { background: var(--right); color: #000; }
+.deck-buttons.deck-pair { grid-template-columns: 1fr 1fr; }
+.songs .record-deck > .small { min-height: 40px; margin: auto 0 0; padding: 4px 12px; font-size: 15px; }
+.songs .record-deck label.volume:not(.button) { background: var(--raised); border-radius: 12px; }
+.songs .record-files > [role='alert'], .songs .record-files > .hint { flex: none; margin: 0 2px; font-size: 14px; }
+.songs .rows .small { flex: none; width: auto; margin: 0; padding: 4px 10px; background: var(--fill); color: var(--ink); }
+.songs .rows label.small { display: grid; place-items: center; }
+.songs .rows .save { background: var(--right); color: #000; }
+.songs .converting { flex: none; padding: 0 10px; font-size: 15px; color: var(--muted); }
+.songs .pager { position: static; transform: none; flex: none; margin: 0; background: var(--raised); }
+.songs .pager button { height: 40px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  /* In Safari its own bar leaves an iPhone 330 px: everything still has to fit. */
+  .songs .record-deck, .songs .record-files { padding: 8px; gap: 6px; }
+  .songs .rows li { height: 44px; margin-bottom: 6px; }
+  .songs .deck-display { padding: 5px 10px; } .songs .deck-state { font-size: 12px; } .songs .deck-title { font-size: 19px; } .songs .deck-time { font-size: 26px; }
+  .songs .record-deck .deck-buttons { gap: 6px; } .songs .record-deck .deck-buttons button { min-height: 42px; padding: 4px 6px; font-size: 17px; }
+  .songs .record-deck label.volume:not(.button) { min-height: 44px; padding: 5px 10px 0; } .songs .volume input { height: 24px; }
+  .songs .record-deck > .small { min-height: 36px; }
+  .songs .record-deck .hint { font-size: 14px; line-height: 1.25; }
+  .songs .rows .small { min-height: 36px; padding: 2px 9px; font-size: 14px; } .songs .rows input[type='text'] { min-height: 36px; padding: 2px 10px; font-size: 16px; }
+  .songs .record-crumb .small { min-height: 38px; } .songs .pager button { height: 34px; }
+}
+
+/* Utilities: two big tiles. */
+#app > main.utilities { display: grid; grid-template-columns: 1fr 1fr; align-content: center; gap: 12px; max-width: 900px; margin: 0 auto; padding: 12px; }
+button.utility { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 200px; margin: 0; padding: 16px; border-radius: 20px; background: var(--panel); color: var(--ink); }
+button.utility .icon { width: 56px; height: 56px; color: var(--right); }
+button.utility strong { font-size: 24px; } button.utility small { font-size: 15px; font-weight: 500; line-height: 1.3; color: var(--muted); }
+@media (max-width: 699px) and (orientation: portrait) { #app > main.utilities { grid-template-columns: 1fr; } }
 
 /* Playhead, after Apple's own players: a thin track that firms up under the finger, times in tabular figures. */
 .pause-bars { width: 12px; height: 15px; border-inline: 4px solid currentColor; }

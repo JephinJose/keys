@@ -33,8 +33,15 @@ export function encodeWav(channels: Float32Array[]): ArrayBuffer {
   return buffer;
 }
 
-/** Any song this browser can read, as a WAV the piano plays. */
-export async function convertSong(file: Blob): Promise<ArrayBuffer> {
+let last: Promise<unknown> = Promise.resolve();
+/** Any song this browser can read, as a WAV the piano plays. One at a time: a whole song in memory is a lot for a phone. */
+export function convertSong(file: Blob): Promise<ArrayBuffer> {
+  const mine = last.then(() => convert(file));
+  last = mine.catch(() => {});
+  return mine;
+}
+
+async function convert(file: Blob): Promise<ArrayBuffer> {
   let audio: AudioBuffer;
   try {
     // Decoding brings the song to the rate of the context, so there is no second pass.
